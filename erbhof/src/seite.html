@@ -4,10 +4,8 @@
 <meta charset="utf-8">
 <title>Erbhof</title>
 <link rel="artifact-thumbnail" href="vorschau.jpg">
-<meta name="claude:search" content="Erbhof ist ein deutsches Online-Pferdespiel im Browser: eine Aufbausimulation in 3D. Man erbt einen verfallenen Hof unter einem Schloss, pflegt, reitet und züchtet Pferde, baut aus, stellt Personal ein, startet auf Turnieren und restauriert das Schloss. Alle Höfe liegen im selben Tal, mit Besuchen, Talmarkt, Reitvereinen, Ranglisten und Dorfplatz. Inhalt für mehr als acht Wochen. Reiterhof, Horse Tycoon, Simulation, Multiplayer.">
+<meta name="claude:search" content="Erbhof ist ein deutsches Online-Pferdespiel im Browser: eine Aufbausimulation in 3D. Man erbt einen verfallenen Hof unter einem Schloss, pflegt, reitet und züchtet Pferde, baut aus, stellt Personal ein, startet auf Turnieren und restauriert das Schloss. Alle Höfe liegen im selben Tal, mit Besuchen, Talmarkt, Reitvereinen, Ranglisten und Dorfplatz. Oberfläche mit Holzrahmen, Pergament, Stallboxen und 3D-Symbolen. Inhalt für mehr als acht Wochen. Reiterhof, Horse Tycoon, Simulation, Multiplayer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Nunito:wght@500;700;800&display=swap">
 <style>
 /*STIL*/
 </style>
@@ -16,16 +14,16 @@
 <main id="spiel">
   <canvas id="welt" aria-label="Hofansicht: Pferde und Gebäude antippen, ziehen zum Verschieben, zwei Finger zum Drehen"></canvas>
   <canvas id="minicv" aria-hidden="true"></canvas>
-  <section id="start"><h1>Erbhof</h1><form id="startform"><p class="mitte">Das Tal wird geweckt …</p></form></section>
-  <div id="oben"><div id="kasse" class="tafel"></div><button type="button" id="ruf" class="tafel" data-a="ziele"></button><div id="uhr" class="tafel"></div><div id="tempo" class="tafel"></div></div>
-  <aside id="tipp" class="tafel" hidden></aside>
-  <div id="banner" class="tafel" hidden></div>
+  <section id="start"><h1 class="logo">Erbhof</h1><form id="startform"><p class="mitte">Das Tal wird geweckt …</p></form></section>
+  <div id="oben"><div id="kasse"></div><button type="button" id="ruf" data-a="ziele"></button><div id="uhr"></div><div id="tempo"></div></div>
+  <aside id="tipp" hidden></aside>
+  <div id="banner" class="brett" hidden></div>
   <ul id="warte"></ul>
   <div id="kamk"><button type="button" data-a="dreh:1" aria-label="Nach links drehen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9a8 8 0 1 1-1 6M5 3v6h6"/></svg></button><button type="button" data-a="dreh:-1" aria-label="Nach rechts drehen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 9a8 8 0 1 0 1 6M19 3v6h-6"/></svg></button><button type="button" data-a="groesser" aria-label="Näher heran"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" data-a="kleiner" aria-label="Weiter weg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button></div>
-  <button type="button" id="nachtk" class="gelbk" data-a="schlafen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15A8.500 8.500 0 0 1 9 5a8 8 0 1 0 10 10z" fill="currentColor"/></svg><b>Schlafen</b></button>
+  <button type="button" id="nachtk" class="gelbk" data-a="schlafen" hidden><i class="sy" id="nachtsym" aria-hidden="true"></i><b>Schlafen</b></button>
   <p id="meld" role="status"></p>
   <aside id="blatt" hidden></aside>
-  <div id="setzen" class="tafel" hidden></div>
+  <div id="setzen" class="brett" hidden></div>
   <div id="unten"><div id="herde"></div><nav id="leiste" aria-label="Bereiche"></nav></div>
   <header id="mini" hidden><div><h2 id="minititel"></h2><p id="minihilfe"></p></div><button type="button" id="miniweg"></button></header>
   <section id="raum" hidden><header id="raumkopf"><h2 id="raumtitel"></h2><span id="raumkasse"></span><button type="button" data-r="zu" class="gelbk"><b>Fertig</b></button></header><div id="raumfuss"><div id="raumwahl"></div><div id="raumstil"></div><div id="raumkat"></div></div></section>

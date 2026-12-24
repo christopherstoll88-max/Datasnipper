@@ -7,8 +7,11 @@ interface Mini { titel: string; hilfe: string; knopf: string; ende: MiniEnde; bi
 
 const rr = (g: G, x: number, y: number, w: number, h: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
 const kreis = (g: G, x: number, y: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-const WORT = (g: G, t: string, x: number, y: number, gr = 24, f = '#fff') => { g.textAlign = 'center'; g.font = `700 ${gr}px "Bree Serif",Georgia,serif`; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = 'rgba(42,20,32,.75)'; g.strokeText(t, x, y); g.fillStyle = f; g.fillText(t, x, y); };
-const strecke3 = (g: G, w: number, a: number) => { rr(g, 16, 12, w - 32, 12, 6, 'rgba(42,20,32,.45)'); rr(g, 18, 14, Math.max(8, (w - 36) * klemm(a, 0, 1)), 8, 4, '#ffc933'); };
+const WORT = (g: G, t: string, x: number, y: number, gr = 24, f = '#fff') => { g.textAlign = 'center'; g.font = `${gr}px Lilita,"Arial Black",sans-serif`; g.lineJoin = 'round'; g.lineWidth = Math.max(5, gr * .26); g.strokeStyle = '#3d1a12'; g.strokeText(t, x, y); g.fillStyle = f; g.fillText(t, x, y); };
+/** Dunkle Rinne mit Rand und Glanz, wie die Balken auf den Tafeln. */
+const rinne = (g: G, x: number, y: number, w: number, h: number) => { rr(g, x - 3, y - 3, w + 6, h + 8, h / 2 + 4, 'rgba(30,10,6,.35)'); rr(g, x - 3, y - 3, w + 6, h + 6, h / 2 + 3, '#3d1a12'); rr(g, x, y, w, h, h / 2, '#5a2c16'); rr(g, x + 1, y + h * .16, w - 2, h * .84, h * .42, '#6e3a1e'); };
+const fuellung = (g: G, x: number, y: number, w: number, h: number, f: string) => { rr(g, x, y, w, h, Math.min(h, w) / 2, f); if (w > 12) rr(g, x + 5, y + 2.5, w - 10, h * .3, h * .15, 'rgba(255,255,255,.45)'); };
+const strecke3 = (g: G, w: number, a: number) => { const b = Math.min(w - 60, 520), x = (w - b) / 2, k = klemm(a, 0, 1); rinne(g, x, 16, b, 16); fuellung(g, x, 16, Math.max(16, b * k), 16, '#ffc21f'); const m = x + Math.max(16, b * k); kreis(g, m - 4, 24, 15, '#3d1a12'); kreis(g, m - 4, 24, 12, '#ffe07a'); kreis(g, m - 4, 24, 6, '#d8332c'); };
 
 function reiterAuf(f: PferdFigur, b: MenschBild): MenschFigur { const m = new MenschFigur({ hose: '#efe8d8', ...b }, 2); m.scale.setScalar(1 / PFERD_MASS / (f.bild.groesse || 1)); m.position.y = -.9; m.pose('reitet', 0, 0); f.sitz.add(m); f.sattel.visible = true; f.halfter.visible = false; return m; }
 const ichBild = (s: Spielstand, helm = false): MenschBild => ({ jacke: s.jacke, haar: s.haar, haut: s.haut, frisur: 'zopf', ...(helm ? { helm: true } : s.hut ? { hut: HUT_FARBE[s.hut] } : {}) });
@@ -117,7 +120,7 @@ function miniAusritt(p: Pferd, s: Spielstand, ende: MiniEnde, o: { parcours?: st
       begleiter.forEach((q, i) => { const a = (X * .86 + 2 + i * 3.1); q.position.set(a, G.min ? -.12 : 0, -3.2 - i * .9); q.pose({ gang: 'galopp', phase: ph * .95 + i * .3 }, t + i); }); leute.slice(0, 2).forEach((g, i) => { g.position.y = Math.abs(Math.sin(t * 4 + i * 1.6)) * .05 * (y > 0 ? 2.4 : 1); });
       const h = hochkant(); if (h) w.schau(X - 2.1, 2.1, 5.3, X + .75, .75, -.3, 50); else w.schau(X - 1.5, 1.75, 5.2, X + 1.5, .72, -.5, 36); w.zeige(dt, 8.5); if (x >= LAENGE && !zu) { zu = true; const q = guete(); setTimeout(() => ende(q), 1100); }
     },
-    hud(g, b) { strecke3(g, b, x / LAENGE); if (!parcours) { kreis(g, 30, 46, 9, '#d8332c'); g.textAlign = 'left'; g.font = '800 17px Nunito,sans-serif'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(42,20,32,.75)'; g.lineWidth = 4; const q = String(fund.filter(k => !k.da).length); g.strokeText(q, 46, 52); g.fillText(q, 46, 52); } if (zu) WORT(g, guete() > .85 ? 'Fehlerfrei!' : guete() > .5 ? 'Gut geritten' : 'Geschafft', b / 2, 74, 30, '#ffe9a0'); else if (stolper > .1) WORT(g, 'Hoppla', b / 2, 74, 24); },
+    hud(g, b) { strecke3(g, b, x / LAENGE); if (!parcours) { symZeichne(g, 'apfel', b / 2 - 18, 62, 34); WORT(g, String(fund.filter(k => !k.da).length), b / 2 + 16, 70, 24); } if (zu) WORT(g, guete() > .85 ? 'Fehlerfrei!' : guete() > .5 ? 'Gut geritten' : 'Geschafft', b / 2, 116, 34, '#ffe9a0'); else if (stolper > .1) WORT(g, 'Hoppla', b / 2, 116, 28); },
   };
 }
 
@@ -139,7 +142,7 @@ function miniBoden(s: Spielstand, p: Pferd, ende: MiniEnde): Mini {
     },
     hud(g, b, h) {
       const bx = 24, bw = b - 48, by = h - 58; WORT(g, pause > 0 ? ['Nicht verstanden', 'Fast', 'Sehr gut'][treff * 2] : LEKTION[Math.min(3, punkte.length)], b / 2, 36, 28); for (let i = 0; i < 4; i++) { kreis(g, b / 2 - 42 + i * 28, 60, 10, 'rgba(42,20,32,.55)'); kreis(g, b / 2 - 42 + i * 28, 60, 7, i < punkte.length ? ['#c06a6a', '#e8b84a', '#5fc070'][punkte[i] * 2] : 'rgba(255,255,255,.35)'); }
-      rr(g, bx, by, bw, 34, 17, '#6b1d3a'); const px = (v: number) => bx + 10 + klemm(v, 0, 1) * (bw - 20), feld = (r: number, c: string) => rr(g, px(ziel - r), by + 4, px(ziel + r) - px(ziel - r), 26, 10, c); feld(br, '#c99a2a'); feld(br / 2, '#ffc933'); const q = bx + 10 + pos() * (bw - 20); rr(g, q - 5, by - 7, 10, 48, 5, '#2a1420'); rr(g, q - 3, by - 5, 6, 44, 3, '#fff');
+      rinne(g, bx, by, bw, 34); const px = (v: number) => bx + 10 + klemm(v, 0, 1) * (bw - 20), feld = (r: number, c: string) => rr(g, px(ziel - r), by + 4, px(ziel + r) - px(ziel - r), 26, 10, c); feld(br, '#e39a1c'); feld(br / 2, '#ffd23f'); rr(g, bx + 8, by + 4, bw - 16, 9, 5, 'rgba(255,255,255,.22)'); const q = bx + 10 + pos() * (bw - 20); rr(g, q - 5, by - 7, 10, 48, 5, '#2a1420'); rr(g, q - 3, by - 5, 6, 44, 3, '#fff');
     },
   };
 }
@@ -164,8 +167,8 @@ function miniDressur(p: Pferd, s: Spielstand, titel: string, ende: MiniEnde, kun
       const h = hochkant(); if (h) w.schau(misch(VX, X, .75), 1.9, Z + 5.6, misch(VX, X, .85), .5, Z * .6, 46); else w.schau(misch(VX, X, .45) + .4, 1.75, 5.7, misch(VX, X, .6), .52, -.5, 34); w.zeige(dt, 7.5);
     },
     hud(g, b, h) {
-      const n = takt.filter(k => k.ok !== undefined).length, L = lekt[Math.min(7, Math.floor(n / 2))]; WORT(g, zu ? 'Applaus!' : LEKTIONEN[L]?.name || L, b / 2, 38, 28); const y = h - 52, rx = Math.min(110, b * .24); rr(g, 14, y - 30, b - 28, 60, 30, 'rgba(107,29,58,.93)'); g.beginPath(); g.arc(rx, y, 23, 0, 7); g.lineWidth = 5; g.strokeStyle = blitz > 0 ? '#fff' : '#ffc933'; g.stroke();
-      for (const k of takt) { const x = rx + (k.t - t) * 150; if (k.ok !== undefined || x > b - 34) continue; g.beginPath(); g.arc(x, y - 1, 12, 2.2, 7.2); g.lineWidth = 8; g.strokeStyle = '#ffc933'; g.stroke(); g.lineWidth = 2; g.strokeStyle = '#8a5a10'; g.stroke(); } if (blitz > 0) WORT(g, wort, rx + 10, y - 44, 24); if (!zu && takt.every(k => k.ok !== undefined)) { zu = true; const q = takt.reduce((a, k) => a + k.ok!, 0) / takt.length; setTimeout(() => ende(q), 1300); }
+      const n = takt.filter(k => k.ok !== undefined).length, L = lekt[Math.min(7, Math.floor(n / 2))]; WORT(g, zu ? 'Applaus!' : LEKTIONEN[L]?.name || L, b / 2, 38, 28); const y = h - 52, rx = Math.min(110, b * .24); rinne(g, 17, y - 30, b - 34, 58); g.beginPath(); g.arc(rx, y, 23, 0, 7); g.lineWidth = 9; g.strokeStyle = '#3d1a12'; g.stroke(); g.lineWidth = 5; g.strokeStyle = blitz > 0 ? '#fff' : '#ffc933'; g.stroke();
+      for (const k of takt) { const x = rx + (k.t - t) * 150; if (k.ok !== undefined || x > b - 34) continue; symZeichne(g, 'huf', x, y, 44); } if (blitz > 0) WORT(g, wort, rx + 10, y - 44, 24); if (!zu && takt.every(k => k.ok !== undefined)) { zu = true; const q = takt.reduce((a, k) => a + k.ok!, 0) / takt.length; setTimeout(() => ende(q), 1300); }
     },
   };
 }

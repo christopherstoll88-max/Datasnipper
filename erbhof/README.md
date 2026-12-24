@@ -14,6 +14,8 @@ Aufbausimulation mit Pferden, online gespielt: Konten, Spielstand auf dem Server
 - `src/2a-form.ts` bis `2h-leben.ts`: 3D-Grafik (Formen, Pferde, Menschen, Gebäude, Landschaft, Räume, Dorfplatz)
 - `src/3-mini.ts`: Minispiele, `src/3c-netz.ts`: Verbindung zum Server
 - `src/4-ui.ts`, `4b-ui.ts`, `4c-ui.ts`: Blätter und Listen, `src/5a-leben.ts`, `5b-main.ts`: Leben auf dem Hof, Ablauf, Eingabe
+- `src/stil.css`: Aussehen der Oberfläche. `url(bild:NAME)` und `url(schrift:NAME)` holen Dateien aus `src/bilder/` und `src/schriften/`, `bauen.mjs` bettet sie ein
+- `werkzeug/`: 3D-Modelle der Symbole, Rahmen, Schilder und des Logos. `node werkzeug/symbole.mjs [symbole|flaechen]` rechnet daraus die Bilder in `src/bilder/` neu (braucht Playwright)
 - `server/server.mjs`: Konten, Prüfung aller Befehle, Tal, Handel, Post, Dorfplatz
 
 Der Server entscheidet: Er rechnet jedes Befehlspaket nach und weist ab, was nicht zu den Regeln oder zur vergangenen Zeit passt. Der Browser zeigt das Ergebnis sofort und übernimmt bei Abweichung den Stand des Servers.
