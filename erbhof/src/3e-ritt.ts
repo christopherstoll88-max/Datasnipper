@@ -127,11 +127,14 @@ type KamArt = 'hinter' | 'neben' | 'vor';
 const KAM_NAME: Record<KamArt, string> = { hinter: 'Kamera hinter dem Pferd', neben: 'Kamera neben dem Pferd', vor: 'Kamera vor dem Pferd' };
 /** Weiche Kamerafahrt von der alten Lage in die neue, egal welche Ansicht danach die Kamera stellt. */
 class Kamerafahrt {
-  private von: { p: THREE.Vector3; q: THREE.Quaternion; f: number; t: number; d: number } | null = null;
-  los(cam: THREE.PerspectiveCamera, dauer = 1.3) { this.von = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov, t: 0, d: dauer }; }
+  private von: { p: THREE.Vector3; auf: THREE.Vector3; f: number; t: number; d: number } | null = null; private a = new THREE.Vector3(); private b = new THREE.Vector3();
+  los(cam: THREE.PerspectiveCamera, dauer = 1.3) { const r = cam.getWorldDirection(this.a), w = r.y < -.04 ? klemm((cam.position.y - .6) / -r.y, 3, 60) : 6; this.von = { p: cam.position.clone(), auf: cam.position.clone().add(r.multiplyScalar(w)), f: cam.fov, t: 0, d: dauer }; }
   get laeuft() { return !!this.von; }
-  wende(cam: THREE.PerspectiveCamera, dt: number) {
-    const v = this.von; if (!v) return; v.t += dt / v.d; if (v.t >= 1) { this.von = null; return; } const g = v.t * v.t * (3 - 2 * v.t), weit = v.p.distanceTo(cam.position); cam.position.lerpVectors(v.p, cam.position, g); cam.position.y += Math.sin(Math.PI * g) * Math.max(0, weit - 24) * .16; cam.position.y = Math.max(cam.position.y, hoehe(cam.position.x, cam.position.z) + .7); cam.quaternion.copy(v.q.clone().slerp(cam.quaternion, g)); cam.fov = misch(v.f, cam.fov, g); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  /** Kreist um die Mitte (das Pferd, die Figur) in die neue Lage, statt sich auf der Stelle zu drehen. */
+  wende(cam: THREE.PerspectiveCamera, dt: number, mx: number, my: number, mz: number) {
+    const v = this.von; if (!v) return; v.t += dt / v.d; if (v.t >= 1) { this.von = null; return; } const g = v.t * v.t * (3 - 2 * v.t), neu = cam.position, weit = Math.hypot(v.p.x - neu.x, v.p.z - neu.z), auf = this.b.copy(neu).add(cam.getWorldDirection(this.a).multiplyScalar(Math.max(3, Math.hypot(neu.x - mx, neu.z - mz)))); auf.lerpVectors(v.auf, auf, 1 - (1 - g) * (1 - g));
+    if (weit > 45) { neu.lerpVectors(v.p, neu, g); neu.y += Math.sin(Math.PI * g) * (weit - 24) * .16; } else { const a0 = Math.atan2(v.p.z - mz, v.p.x - mx), r0 = Math.hypot(v.p.x - mx, v.p.z - mz), a1 = Math.atan2(neu.z - mz, neu.x - mx), r1 = Math.hypot(neu.x - mx, neu.z - mz), a = a0 + winkel(a1 - a0) * g, r = misch(r0, r1, g), y = misch(v.p.y, neu.y, g) + Math.sin(Math.PI * g) * .5; neu.set(mx + Math.cos(a) * r, y, mz + Math.sin(a) * r); }
+    neu.y = Math.max(neu.y, hoehe(neu.x, neu.z) + .9, my + .8); cam.lookAt(auf); cam.fov = misch(v.f, cam.fov, g); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 }
 /** Kamera am Pferd. Folgt weich, bleibt über dem Boden und rückt vor Hauswänden näher. */
@@ -142,8 +145,8 @@ class RittKamera {
   stelle(cam: THREE.PerspectiveCamera, r: Ritt, dt: number, hoch: boolean) {
     const k = (n: number) => this.frisch ? 1 : 1 - Math.exp(-dt * n), renn = klemm(r.v / GANG_V[4], 0, 1), w = this.art === 'hinter' ? 0 : this.art === 'neben' ? 1.45 * this.seite : Math.PI - .42 * this.seite; if (this.frisch) { this.yaw = r.blick; this.y = r.y; this.winkel = w; }
     this.yaw = winkel(this.yaw + winkel(r.blick - this.yaw) * k(this.art === 'hinter' ? 3.4 : 5)); this.winkel += (w - this.winkel) * k(4.2); this.y += (r.y - this.y) * k(5.5); const D = (this.art === 'hinter' ? hoch ? 4.1 : 3.7 : this.art === 'neben' ? hoch ? 4.3 : 3.6 : hoch ? 4.4 : 3.8) + renn * .55, H = this.art === 'hinter' ? 1.98 : this.art === 'neben' ? 1.25 : 1.3; this.abstand += (D - this.abstand) * k(4); this.hoehe += (H - this.hoehe) * k(4);
-    const a = this.yaw + this.winkel, rx = -Math.cos(a), rz = Math.sin(a), vorX = Math.cos(this.yaw), vorZ = -Math.sin(this.yaw); let frei = 1; for (let i = 2; i <= 10; i++) { const t = i / 10; if (!r.raster.frei(r.x + rx * this.abstand * t, r.z + rz * this.abstand * t, .18, true)) { frei = Math.max(.3, t - .12); break; } } this.weit += (frei - this.weit) * k(frei < this.weit ? 14 : 2.5);
-    const d = this.abstand * this.weit, px = r.x + rx * d, pz = r.z + rz * d, voraus = this.art === 'hinter' ? 2.3 + renn * .8 : this.art === 'neben' ? .5 : .1, bodenK = reitHoehe(px, pz); this.pos.set(px, Math.max(this.y + this.hoehe + (1 - this.weit) * .5, Math.max(bodenK, FLUSS_Y) + .6), pz);
+    const a = this.yaw + this.winkel, rx = -Math.cos(a), rz = Math.sin(a), vorX = Math.cos(this.yaw), vorZ = -Math.sin(this.yaw); let frei = 1; for (let i = 2; i <= 10; i++) { const t = i / 10; if (!r.raster.frei(r.x + rx * this.abstand * t, r.z + rz * this.abstand * t, .18, true)) { frei = Math.max(.42, t - .12); break; } } this.weit += (frei - this.weit) * k(frei < this.weit ? 14 : 2.5);
+    const d = this.abstand * this.weit, px = r.x + rx * d, pz = r.z + rz * d, voraus = this.art === 'hinter' ? 2.3 + renn * .8 : this.art === 'neben' ? .5 : .1, bodenK = reitHoehe(px, pz); this.pos.set(px, Math.max(this.y + this.hoehe + (1 - this.weit) * 2.1, Math.max(bodenK, FLUSS_Y) + .6), pz);
     this.auf.set(r.x + vorX * voraus, this.y + (this.art === 'hinter' ? hoch ? .98 : .92 : .78), r.z + vorZ * voraus); cam.position.copy(this.pos); cam.lookAt(this.auf); cam.fov = (hoch ? 54 : 42) + renn * 7; this.frisch = false;
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
@@ -156,6 +159,6 @@ function hofKloetze(s: Spielstand): Klotz[] {
 /** Freie Stelle nahe [zx, zz], von der man durch das Hoftor kommt, mit der Blickrichtung zum Tor. */
 function startStelle(r: Klotzraster, br: number, zx: number, zz: number): [number, number, number] {
   const K = .5, nx = Math.ceil((br + 4) / K), nz = 36, id = (i: number, k: number) => k * nx + i, von = new Map<number, number>(), q: number[] = [], i0 = Math.round(8.65 / K), k0 = Math.round(15.2 / K); von.set(id(i0, k0), -1); q.push(id(i0, k0)); let best = q[0], bd = 1e9;
-  for (let n = 0; n < q.length; n++) { const i = q[n] % nx, k = (q[n] - i) / nx, x = i * K - 2, z = k * K - 1.5, d = Math.hypot(x - zx, z - zz) + (z > 13.4 ? 3 : 0); if (d < bd) { bd = d; best = q[n]; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = k + b, m = id(u, v); if (u < 0 || v < 0 || u >= nx || v >= nz || von.has(m) || !r.frei(u * K - 2, v * K - 1.5, REIT_R + .1)) continue; von.set(m, q[n]); q.push(m); } }
+  for (let n = 0; n < q.length; n++) { const i = q[n] % nx, k = (q[n] - i) / nx, x = i * K - 2, z = k * K - 1.5, v0 = von.get(q[n])!, vx = v0 < 0 ? x : v0 % nx * K - 2, vz = v0 < 0 ? z : Math.floor(v0 / nx) * K - 1.5, dv = Math.hypot(vx - x, vz - z) || 1, d = Math.hypot(x - zx, z - zz) + (z > 13.4 ? 3 : 0) + (r.frei(x - (vx - x) / dv * 3, z - (vz - z) / dv * 3, .3) && r.frei(x - (vx - x) / dv * 1.6, z - (vz - z) / dv * 1.6, .3) ? 0 : 2.5); if (d < bd) { bd = d; best = q[n]; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = k + b, m = id(u, v); if (u < 0 || v < 0 || u >= nx || v >= nz || von.has(m) || !r.frei(u * K - 2, v * K - 1.5, REIT_R + .1)) continue; von.set(m, q[n]); q.push(m); } }
   let m = best; for (let i = 0; i < 4 && (von.get(m) ?? -1) >= 0; i++) m = von.get(m)!; const ort = (n: number): [number, number] => [n % nx * K - 2, Math.floor(n / nx) * K - 1.5], [x, z] = ort(best), [a, b] = ort(m); return [x, z, m === best ? -Math.PI / 2 : richtung(a - x, b - z)];
 }

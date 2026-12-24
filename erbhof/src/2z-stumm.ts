@@ -4,10 +4,6 @@ const reitHoehe = (x: number, z: number) => { const v = (z + 3.3) / 3.4; return 
 const bodenArt = (x: number, z: number): Bodenart => Math.abs(z - STRASSE_Z) < .7 ? 'kies' : 'gras';
 const landKloetze = (_s: Spielstand): Klotz[] => [...DICKICHT.wald, ...DICKICHT.hecke, ...DICKICHT.mauer].map(([x, z, r]) => ({ x, z, r }));
 const kann = (p: Pferd, h: Huerde) => p.wert[h.wert] >= h.ab;
-type Kartenzeichen = { x: number; z: number; art: 'ich' | 'fund' | 'hufeisen' | 'reiter' | 'zu' | 'ziel'; blick?: number; name?: string };
-const talKarte = (g: CanvasRenderingContext2D, o: { x: number; z: number; blick: number; b: number; h: number; mass: number; rund: boolean; zeichen: Kartenzeichen[] }) => { g.fillStyle = '#3d1a12'; g.beginPath(); g.arc(o.b / 2, o.h / 2, o.b / 2, 0, 7); g.fill(); g.fillStyle = '#8ab85a'; g.beginPath(); g.arc(o.b / 2, o.h / 2, o.b / 2 - 5, 0, 7); g.fill(); };
-const funkelMalen = (g: CanvasRenderingContext2D, x: number, y: number, art: 'fund' | 'hufeisen', gr: number, _z: number) => { g.fillStyle = art === 'fund' ? '#ffcf2e' : '#fff'; g.beginPath(); g.arc(x, y, gr / 3, 0, 7); g.fill(); };
-const revierName = (x: number, z: number, hof: string) => x > -1 && x < HOFBREITE + 1 && z > -1 && z < 14 ? 'Hof ' + hof : Math.hypot(x - 66, z + 24) < 14 ? 'Dorfplatz' : 'Landstraße';
 const klang = { wecke() { }, stelle(_o: { toene: boolean; musik: boolean; laut: number }) { }, ritt(_o: { gang: Gangart; phase: number; boden: Bodenart; tempo: number }) { }, ereignis(_a: 'schnauben' | 'wiehern' | 'absprung' | 'landung' | 'wasser' | 'fund' | 'hufeisen' | 'knopf' | 'verweigert' | 'glocke') { }, umgebung(_o: { wetter: string; jz: number; min: number; wald: number; wasser: number; dorf: number; drinnen: boolean; reitet: boolean }) { } };
 class DorfWelt { gruppe = new THREE.Group(); lampen: Lampe[] = []; kamine: V3[] = []; bereit = true; baue(_s: number, _j: number) { } schritt(_x: number, _z: number, _t: number, _d: number, _m: number) { } }
 const dorfKloetze = (): Klotz[] => [], dorfLeute = (_w: HofWelt, _z: number, _d: number, _m: number): { id: string; x: number; z: number; y: number }[] => [];
