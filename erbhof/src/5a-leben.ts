@@ -72,7 +72,7 @@ class Hofleben {
     const t = boxTueren(s); s.pferde.filter(p => p.ort === 'stall').forEach((p, i) => {
       if (!t[i] || p.id === o.ohne) return; let q = this.box.get(p.id); if (!q) this.box.set(p.id, q = weidepferd(0, 0, 0, '')); const z = t[i][1] - .27 * gr(p), st = stimmungVon(p, { min: s.min, wetter: s.wetter === 'gewitter' ? 'gewitter' : 'wolken', nah: o.ohne ? 9 : Math.hypot(this.ich.x - t[i][0], this.ich.z - z) });
       if (!o.ruhe && (q.tut += dt) > q.dauer || o.halt === p.id && q.ruhe) { q.zuletzt = q.ruhe; q.ruhe = o.halt === p.id ? undefined : ruheWahl(p, st, { min: s.min, wetter: 'wolken', jz: 3, box: true, zuletzt: q.zuletzt }); const [c, d] = q.ruhe ? RUHE_DAUER[q.ruhe] : [3, 8]; q.tut = 0; q.dauer = c + Math.random() * (d - c); }
-      w.pferdStelle(p.id, pferdBild(p), t[i][0], z, -Math.PI / 2, { gang: 'steht', phase: 0, ruhe: q.ruhe, tut: q.tut, rest: q.dauer - q.tut, seit: q.ruhe ? 0 : Math.sin(zeit * .24 + i * 2) * .45, stimmung: st, zu: o.ohne ? undefined : [this.ich.x, this.ich.z] }, zeit, klemm(1 - p.bed.sauber / 55, 0, 1), false, undefined, true);
+      w.pferdStelle(p.id, pferdBild(p), t[i][0], z, -Math.PI / 2, { gang: 'steht', phase: 0, ruhe: q.ruhe, tut: q.tut, rest: q.dauer - q.tut, seit: q.ruhe ? 0 : Math.sin(zeit * .24 + i * 2) * .45, kopf: q.ruhe === 'schauen' || q.ruhe === 'flehmen' ? -.34 : -.1, stimmung: st, zu: o.ohne ? undefined : [this.ich.x, this.ich.z] }, zeit, klemm(1 - p.bed.sauber / 55, 0, 1), false, undefined, true);
     });
     // Menschen
     if (!o.ohne) w.menschStelle({ id: 'ich', bild: o.bild, x: this.ich.x, z: this.ich.z, blick: this.ich.blick, haltung: this.ich.ziel.length ? 'geht' : o.haltung, phase: this.ich.ziel.length ? this.ich.phase : zeit }, zeit);
