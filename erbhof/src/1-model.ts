@@ -5,7 +5,8 @@ type Wert = 'ausdauer' | 'tempo' | 'springen' | 'rittig' | 'gehorsam';
 type Bauart = 'haus' | 'stall' | 'koppel' | 'wiese' | 'heuboden' | 'sattel' | 'mist' | 'wasser'
   | 'baum' | 'bank' | 'blumen' | 'laterne' | 'halle'
   | 'platz' | 'estall' | 'paddock' | 'wasch' | 'stueb' | 'parkplatz' | 'gutshaus' | 'zucht' | 'hengst' | 'tplatz' | 'gelaende' | 'laden' | 'feld'
-  | 'marstall' | 'reitbahn' | 'remise' | 'park' | 'weg' | 'brunnen' | 'hecke';
+  | 'marstall' | 'reitbahn' | 'remise' | 'park' | 'weg' | 'brunnen' | 'hecke'
+  | 'teich' | 'schmiede' | 'statue' | 'glocken' | 'scheuche' | 'lichter' | 'fahne' | 'strohballen' | 'vogelhaus' | 'rosenbogen' | 'strandkorb' | 'kuerbis' | 'bienen' | 'schneemann' | 'maibaum' | 'tulpen' | 'siegerpodest' | 'brunnenrose' | 'lampions' | 'pavillon' | 'schwan' | 'jubelbogen';
 
 interface Pferd {
   id: string; name: string; rasse: string; alter: number; art: 'Stute' | 'Wallach' | 'Hengst';
@@ -36,7 +37,8 @@ const BED_NAME: Record<Bed, string> = { futter: 'Futter', wasser: 'Wasser', saub
 const WERT_NAME: Record<Wert, string> = { gehorsam: 'Gehorsam', rittig: 'Rittigkeit', ausdauer: 'Ausdauer', tempo: 'Schnelligkeit', springen: 'Springvermögen' };
 const BEDS = Object.keys(BED_NAME) as Bed[], WERTE = Object.keys(WERT_NAME) as Wert[];
 
-interface BauInfo { name: string; w: number; h: number; preis: number; info: string; deko?: boolean; max?: number; stufe?: number }
+/** frei: steht erst im Katalog, wenn es verdient wurde (Kalender oder Nebengeschichte). */
+interface BauInfo { name: string; w: number; h: number; preis: number; info: string; deko?: boolean; max?: number; stufe?: number; frei?: boolean }
 const BAUTEN: Record<Bauart, BauInfo> = {
   haus: { name: 'Bauernhaus', w: 3, h: 2, preis: 0, info: 'Das Haus der Großtante.' },
   stall: { name: 'Stall', w: 3, h: 2, preis: 320, info: 'Zwei weitere Boxen.', max: 4 },
@@ -70,6 +72,28 @@ const BAUTEN: Record<Bauart, BauInfo> = {
   park: { name: 'Schlosspark', w: 4, h: 4, preis: 1200, info: 'Bringt jeden Tag Ansehen.', max: 1, stufe: 4 },
   weg: { name: 'Weg', w: 1, h: 1, preis: 5, info: 'Feiner Kies.', deko: true, stufe: 2 },
   hecke: { name: 'Hecke', w: 1, h: 1, preis: 12, info: 'Sauber geschnitten.', deko: true, stufe: 2 },
+  teich: { name: 'Teich', w: 3, h: 3, preis: 380, info: 'Schilf, Seerosen und Platz für Enten.', deko: true, max: 1, stufe: 2 },
+  schmiede: { name: 'Hofschmiede', w: 2, h: 2, preis: 900, info: 'Hufe halten doppelt so lange, der Beschlag kostet die Hälfte.', max: 1, stufe: 3 },
+  statue: { name: 'Reiterstandbild', w: 1, h: 1, preis: 300, info: 'Ein Pferd in Bronze.', deko: true, frei: true },
+  glocken: { name: 'Hofglocke', w: 1, h: 1, preis: 120, info: 'Läutet zum Feierabend.', deko: true, frei: true },
+  scheuche: { name: 'Vogelscheuche', w: 1, h: 1, preis: 30, info: 'Trägt eine alte Jacke von Bauer Hinrichs.', deko: true, frei: true },
+  lichter: { name: 'Lichterkette', w: 1, h: 1, preis: 40, info: 'Leuchtet am Abend bunt.', deko: true, frei: true },
+  fahne: { name: 'Hoffahne', w: 1, h: 1, preis: 40, info: 'Weht über dem Hof.', deko: true, frei: true },
+  strohballen: { name: 'Strohballen mit Kürbis', w: 1, h: 1, preis: 20, info: 'Für die Erntezeit.', deko: true, frei: true },
+  vogelhaus: { name: 'Vogelhaus', w: 1, h: 1, preis: 25, info: 'Meisen und Rotkehlchen kommen von allein.', deko: true, frei: true },
+  rosenbogen: { name: 'Rosenbogen', w: 1, h: 1, preis: 60, info: 'Blüht von Mai bis Oktober.', deko: true, frei: true },
+  strandkorb: { name: 'Strandkorb', w: 1, h: 1, preis: 80, info: 'Mit Blick auf die Koppel.', deko: true, frei: true },
+  kuerbis: { name: 'Kürbisse', w: 1, h: 1, preis: 20, info: 'Fünf Stück, frisch vom Feld.', deko: true, frei: true },
+  bienen: { name: 'Bienenstöcke', w: 1, h: 1, preis: 70, info: 'Zwei Völker, sehr fleißig.', deko: true, frei: true },
+  schneemann: { name: 'Schneemann', w: 1, h: 1, preis: 20, info: 'Schmilzt hier nie.', deko: true, frei: true },
+  maibaum: { name: 'Maibaum', w: 1, h: 1, preis: 90, info: 'Mit Bändern in drei Farben.', deko: true, frei: true },
+  tulpen: { name: 'Tulpenbeet', w: 1, h: 1, preis: 35, info: 'Dreißig Zwiebeln in Reih und Glied.', deko: true, frei: true },
+  siegerpodest: { name: 'Siegerpodest', w: 1, h: 1, preis: 90, info: 'Platz eins ist immer frei.', deko: true, frei: true },
+  brunnenrose: { name: 'Rosenbrunnen', w: 1, h: 1, preis: 160, info: 'Mit Blüten bis zum Rand.', deko: true, frei: true },
+  lampions: { name: 'Lampions', w: 1, h: 1, preis: 50, info: 'Für lange Sommerabende.', deko: true, frei: true },
+  pavillon: { name: 'Pavillon', w: 1, h: 1, preis: 220, info: 'Acht Säulen und ein Kupferdach.', deko: true, frei: true },
+  schwan: { name: 'Schwanenteich', w: 1, h: 1, preis: 140, info: 'Klein, aber mit Schwan.', deko: true, frei: true },
+  jubelbogen: { name: 'Jubiläumsbogen', w: 1, h: 1, preis: 260, info: 'Zum dreihundertsten Geburtstag des Schlosses.', deko: true, frei: true },
   brunnen: { name: 'Springbrunnen', w: 1, h: 1, preis: 180, info: 'Plätschert leise.', deko: true, stufe: 3 },
 };
 

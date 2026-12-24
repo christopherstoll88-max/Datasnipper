@@ -1,0 +1,7 @@
+{
+  "name": "erbhof",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node bauen.mjs" },
+  "devDependencies": { "@types/three": "0.188.0", "esbuild": "^0.28.0", "three": "0.188.0" }
+}

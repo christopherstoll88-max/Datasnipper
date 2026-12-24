@@ -1,8 +1,11 @@
-// Übersetzt src/*.ts und legt alles in eine einzige Datei: dist/index.html
-import { execSync } from 'node:child_process'; import fs from 'node:fs';
-const hier = new URL('.', import.meta.url), lies = p => fs.readFileSync(new URL(p, hier), 'utf8');
+// Übersetzt src/*.ts, bündelt die benutzten Teile von three.js und legt alles in eine einzige Datei: dist/index.html
+import { execSync } from 'node:child_process'; import fs from 'node:fs'; import { buildSync } from 'esbuild'; import * as T from 'three'; import { fileURLToPath } from 'node:url';
+const hier = fileURLToPath(new URL('.', import.meta.url)), lies = p => fs.readFileSync(hier + p, 'utf8');
 execSync('tsc -p .', { cwd: hier, stdio: 'inherit' });
-const js = fs.readdirSync(new URL('src', hier)).filter(f => f.endsWith('.ts')).sort().map(f => lies('build/' + f.replace('.ts', '.js'))).join('\n').replace(/"use strict";\n/g, '');
-fs.mkdirSync(new URL('dist', hier), { recursive: true });
-fs.writeFileSync(new URL('dist/index.html', hier), lies('src/seite.html').replace('/*STIL*/', () => lies('src/stil.css').trim()).replace('/*SPIEL*/', () => '"use strict";\n' + js));
-console.log('dist/index.html', Math.round(fs.statSync(new URL('dist/index.html', hier)).size / 1024), 'KB');
+const js = fs.readdirSync(hier + 'src').filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts')).sort().map(f => lies('build/' + f.replace('.ts', '.js'))).join('\n').replace(/"use strict";\n/g, '');
+const namen = [...new Set([...js.matchAll(/\bTHREE\.(\w+)/g)].map(m => m[1]))].filter(n => n in T).sort();
+const drei = buildSync({ stdin: { contents: `export {${namen}} from 'three'`, resolveDir: hier }, bundle: true, minify: true, format: 'iife', globalName: 'THREE', write: false, legalComments: 'inline' }).outputFiles[0].text;
+fs.mkdirSync(hier + 'dist', { recursive: true }); fs.writeFileSync(hier + 'build/three.js', drei);
+const klein = buildSync({ stdin: { contents: js, loader: 'js' }, minifyWhitespace: true, minifySyntax: true, write: false, target: 'es2021' }).outputFiles[0].text;
+fs.writeFileSync(hier + 'dist/index.html', lies('src/seite.html').replace('/*STIL*/', () => lies('src/stil.css').trim()).replace('/*DREI*/', () => drei.replace(/<\/script/gi, '<\\/script')).replace('/*SPIEL*/', () => '"use strict";\n' + klein));
+console.log('dist/index.html', Math.round(fs.statSync(hier + 'dist/index.html').size / 1024), 'KB, three.js', Math.round(drei.length / 1024), 'KB');
