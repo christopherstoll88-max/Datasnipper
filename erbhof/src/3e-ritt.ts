@@ -26,7 +26,12 @@ const LEER_KLOTZ: Klotz[] = [];
 const REITWEGE = () => [...WEGE, { id: 'allee', name: 'Allee', art: 'kies' as Bodenart, b: 1.2, p: ALLEE as Ort[] }];
 const winkel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-const GANG_V = [0, 1.15, 2.9, 5, 7.3], REIT_R = .42;
+/** Tempo je Gang in Einheiten je Sekunde (eine Einheit sind knapp zwei Meter). */
+const GANG_V = [0, 1.05, 2.45, 4.4, 6.5], REIT_R = .42;
+/** Gang nach dem wirklichen Tempo, für Haltung, Klang und Netz. */
+const gangVon = (v: number): Gangart => v < .12 ? 0 : v < 1.8 ? 1 : v < 3.4 ? 2 : v < 5.35 ? 3 : 4, GANG_BILD: Gang[] = ['steht', 'schritt', 'trab', 'galopp', 'renn'];
+/** Schritte je Sekunde bei diesem Tempo. */
+const gangTakt = (v: number) => [0, .4 + v * .78, .95 + v * .23, 1.05 + v * .185, 1.3 + v * .155][gangVon(v)];
 type RittEreignis = { art: 'absprung' | 'landung' | 'wasser' | 'verweigert' | 'rand' | 'tief' | 'anlauf' | 'puste' | 'dorf'; h?: Huerde };
 
 /** Pferd und Reiterin unterwegs. schritt() rechnet ein Bild weiter, alles andere liest nur. */
@@ -36,23 +41,23 @@ class Ritt {
   constructor(public p: Pferd, x: number, z: number, blick: number, public raster: Klotzraster) { this.x = x; this.z = z; this.blick = blick; this.y = reitHoehe(x, z); this.boden = bodenArt(x, z); }
   get flott() { return .93 + this.p.wert.tempo * .0022; }
   /** Gang im Bild, nach dem wirklichen Tempo. */
-  get bildGang(): Gang { return this.sprung ? 'sprung' : this.zurueck > 0 ? 'rueck' : this.v < .12 ? Math.abs(this.lenkt) > .15 ? 'schritt' : 'steht' : this.v < 2 ? 'schritt' : this.v < 3.95 ? 'trab' : this.v < 6.1 ? 'galopp' : 'renn'; }
+  get bildGang(): Gang { return this.sprung ? 'sprung' : this.zurueck > 0 ? 'rueck' : this.v < .12 && Math.abs(this.lenkt) > .15 ? 'schritt' : GANG_BILD[gangVon(this.v)]; }
   schalte(n: 1 | -1) { const g = klemm(this.gang + n, 0, 4) as Gangart; if (g === 4 && this.puste < .12) { this.sage('puste'); return; } this.gang = g; }
   /** Kleiner Sprung auf Wunsch, erst ab Trab. */
-  huepfe() { if (!this.sprung && this.v > 2 && this.zurueck <= 0) this.abheben(.34); }
+  huepfe() { if (!this.sprung && this.v > 1.8 && this.zurueck <= 0) this.abheben(.34); }
   private sage(art: RittEreignis['art'], h?: Huerde, pause = 4) { const k = art + (h?.id || ''); if ((this.stumm.get(k) ?? -99) > this.zeit - pause) return; this.stumm.set(k, this.zeit); this.ereignisse.push({ art, h }); }
   private abheben(h: number) { this.sprung = { t: 0, dauer: .44 + h * .34, h }; this.ereignisse.push({ art: 'absprung' }); }
   schritt(dt: number, lenk: number) {
     this.zeit += dt; const flott = this.flott;
     // Atem: Renngalopp zehrt, alles unter Galopp füllt auf
-    if (this.gang === 4 && this.v > 5.2) { this.puste -= dt / (7 + this.p.wert.ausdauer * .16); if (this.puste <= 0) { this.puste = 0; this.gang = 3; this.sage('puste'); } } else this.puste = Math.min(1, this.puste + dt * (this.gang < 3 ? .11 : .03));
+    if (this.gang === 4 && this.v > 4.7) { this.puste -= dt / (7 + this.p.wert.ausdauer * .16); if (this.puste <= 0) { this.puste = 0; this.gang = 3; this.sage('puste'); } } else this.puste = Math.min(1, this.puste + dt * (this.gang < 3 ? .11 : .03));
     const tief = flussTiefe(this.x, this.z), platz = Math.hypot(this.x - DORF_ORT[0], this.z - DORF_ORT[1]) < 11.5; if (platz && this.gang > 2) { this.gang = 2; this.sage('dorf', undefined, 60); } this.dorf = platz;
     if (tief > .02) { if (!this.nass) this.ereignisse.push({ art: 'wasser' }); this.nass = true; } else this.nass = false;
     // Lenken: der Daumen geht vor, sonst hilft das Pferd auf dem Weg und weicht Bäumen aus
     let soll = klemm(lenk, -1, 1); const vx = Math.cos(this.blick), vz = -Math.sin(this.blick); if (Math.abs(soll) < .06) { soll = 0; if (this.gang > 0) soll = this.wegHilfe(); }
     if (this.v > .6 && Math.abs(soll) < .55) { const w = .9 + this.v * .34; if (!this.raster.frei(this.x + vx * w, this.z + vz * w, REIT_R) && !this.huerdeVoraus(w)) for (const a of [.35, -.35, .7, -.7]) { const b = this.blick + a; if (this.raster.frei(this.x + Math.cos(b) * w, this.z - Math.sin(b) * w, REIT_R + .06)) { soll = klemm(soll - Math.sign(a) * .8, -1, 1); break; } } }
     const G = TAL_GRENZE, rx = this.x < G.x0 + 8 ? 1 : this.x > G.x1 - 8 ? -1 : 0, rz = this.z < G.z0 + 8 ? 1 : this.z > G.z1 - 8 ? -1 : 0; if ((rx || rz) && this.gang > 0 && vx * rx + vz * rz < .15) { const d = winkel(richtung(rx || vx * .2, rz || vz * .2) - this.blick); soll = -Math.sign(d || 1); this.sage('rand', undefined, 12); }
-    this.lenkt += (soll - this.lenkt) * Math.min(1, dt * 9); if (!this.sprung) this.blick = winkel(this.blick - this.lenkt * dt * (this.v < .5 ? 1.9 : misch(1.95, .82, klemm(this.v / 7.3, 0, 1))));
+    this.lenkt += (soll - this.lenkt) * Math.min(1, dt * 9); if (!this.sprung) this.blick = winkel(this.blick - this.lenkt * dt * (this.v < .5 ? 1.9 : misch(1.95, .82, klemm(this.v / GANG_V[4], 0, 1))));
     // Tempo
     const berg = klemm(this.steigung, -.6, 1), ziel = GANG_V[this.gang] * flott * (tief > .05 ? klemm(1 - tief * 1.7, .35, 1) : 1) * (berg > 0 ? 1 - berg * .4 : 1); if (this.zurueck > 0) { this.zurueck -= dt; this.v = -.75; } else { if (this.v < 0) this.v = 0; if (!this.sprung) this.v += klemm(ziel - this.v, -dt * (this.gang ? 5 : 7.5), dt * (3.1 + this.p.wert.tempo * .012)); }
     // Hindernisse, danach der Schritt nach vorn
@@ -65,7 +70,7 @@ class Ritt {
     // Boden, Sprungbogen, Haltung
     if (this.sprung) { this.sprung.t += dt / this.sprung.dauer; if (this.sprung.t >= 1) { this.sprung = null; this.ereignisse.push({ art: 'landung' }); } } this.boden = tief > .02 ? 'wasser' : bodenArt(x, z);
     const h = reitHoehe(x, z), vorn = reitHoehe(x + nx * .42, z + nz * .42), hint = reitHoehe(x - nx * .42, z - nz * .42), st = klemm((vorn - hint) / .84, -.75, .75); this.steigung += (st - this.steigung) * Math.min(1, dt * 9); const bodenY = Math.max(h, (vorn + hint) / 2 - .05); this.y += (bodenY - this.y) * Math.min(1, dt * 16); if (Math.abs(this.y - bodenY) > .5) this.y = bodenY;
-    this.neigung += (this.lenkt * this.v * .034 - this.neigung) * Math.min(1, dt * 6); const tv = Math.abs(this.v), takt = this.zurueck > 0 ? .9 : tv < .12 ? Math.abs(this.lenkt) > .15 ? .8 : 0 : tv < 2 ? .35 + tv * .74 : tv < 3.95 ? 1 + tv * .2 : tv < 6.1 ? 1.1 + tv * .16 : 1.35 + tv * .135; this.phase += dt * takt;
+    this.neigung += (this.lenkt * this.v * .034 - this.neigung) * Math.min(1, dt * 6); const tv = Math.abs(this.v), takt = this.zurueck > 0 ? .9 : tv < .12 && Math.abs(this.lenkt) > .15 ? .8 : gangTakt(tv); this.phase += dt * takt;
   }
   get sprungY() { return this.sprung ? 4 * this.sprung.h * this.sprung.t * (1 - this.sprung.t) : 0; }
   get imDorf() { return this.dorf; }
@@ -75,7 +80,7 @@ class Ritt {
     for (const h of HUERDEN) {
       if (Math.abs(h.x - this.x) > 10 || Math.abs(h.z - this.z) > 10) continue; const [q, l, r] = this.lage(h), sg = Math.sign(r) || 1, rand = -q * sg - h.t / 2; if (Math.abs(l) > h.b / 2 + .15 || rand < -.05 || rand > 1 + this.v * .3 || Math.abs(r) < .25) continue;
       const gut = kann(this.p, h), fest = h.art !== 'furt' && h.art !== 'steg'; if (!gut) { if (rand < .62 + this.v * .1) { this.gang = 0; this.v = 0; this.zurueck = .7; this.sage('verweigert', h, 3); } continue; } if (!fest) { if (this.gang > 2) this.gang = 2; continue; }
-      if (rand < .42 + this.v * .2) { if (this.v > 1.95 || h.ab === 0 && h.h < .35) { this.v = Math.max(this.v, h.art === 'graben' ? 3.1 : 2.6); this.abheben(h.art === 'graben' ? .3 : h.h * .8 + .12); this.spruenge++; const d = winkel((sg > 0 ? h.dreh : h.dreh + Math.PI) - this.blick); this.blick = winkel(this.blick + klemm(d, -.3, .3)); } else if (rand < .5) { this.v = 0; this.gang = 0; this.sage('anlauf', h, 5); } }
+      if (rand < .42 + this.v * .2) { if (this.v > 1.7 || h.ab === 0 && h.h < .35) { this.v = Math.max(this.v, h.art === 'graben' ? 3 : 2.4); this.abheben(h.art === 'graben' ? .3 : h.h * .8 + .12); this.spruenge++; const d = winkel((sg > 0 ? h.dreh : h.dreh + Math.PI) - this.blick); this.blick = winkel(this.blick + klemm(d, -.3, .3)); } else if (rand < .5) { this.v = 0; this.gang = 0; this.sage('anlauf', h, 5); } }
     }
   }
   /** Auf einem Weg folgt das Pferd von selbst seinem Verlauf, solange niemand lenkt. */
@@ -135,7 +140,7 @@ class RittKamera {
   neu() { this.frisch = true; }
   weiter() { this.art = this.art === 'hinter' ? 'neben' : this.art === 'neben' ? 'vor' : 'hinter'; }
   stelle(cam: THREE.PerspectiveCamera, r: Ritt, dt: number, hoch: boolean) {
-    const k = (n: number) => this.frisch ? 1 : 1 - Math.exp(-dt * n), renn = klemm(r.v / 7.3, 0, 1), w = this.art === 'hinter' ? 0 : this.art === 'neben' ? 1.45 * this.seite : Math.PI - .42 * this.seite; if (this.frisch) { this.yaw = r.blick; this.y = r.y; this.winkel = w; }
+    const k = (n: number) => this.frisch ? 1 : 1 - Math.exp(-dt * n), renn = klemm(r.v / GANG_V[4], 0, 1), w = this.art === 'hinter' ? 0 : this.art === 'neben' ? 1.45 * this.seite : Math.PI - .42 * this.seite; if (this.frisch) { this.yaw = r.blick; this.y = r.y; this.winkel = w; }
     this.yaw = winkel(this.yaw + winkel(r.blick - this.yaw) * k(this.art === 'hinter' ? 3.4 : 5)); this.winkel += (w - this.winkel) * k(4.2); this.y += (r.y - this.y) * k(5.5); const D = (this.art === 'hinter' ? hoch ? 4.1 : 3.7 : this.art === 'neben' ? hoch ? 4.3 : 3.6 : hoch ? 4.4 : 3.8) + renn * .55, H = this.art === 'hinter' ? 1.98 : this.art === 'neben' ? 1.25 : 1.3; this.abstand += (D - this.abstand) * k(4); this.hoehe += (H - this.hoehe) * k(4);
     const a = this.yaw + this.winkel, rx = -Math.cos(a), rz = Math.sin(a), vorX = Math.cos(this.yaw), vorZ = -Math.sin(this.yaw); let frei = 1; for (let i = 2; i <= 10; i++) { const t = i / 10; if (!r.raster.frei(r.x + rx * this.abstand * t, r.z + rz * this.abstand * t, .18, true)) { frei = Math.max(.3, t - .12); break; } } this.weit += (frei - this.weit) * k(frei < this.weit ? 14 : 2.5);
     const d = this.abstand * this.weit, px = r.x + rx * d, pz = r.z + rz * d, voraus = this.art === 'hinter' ? 2.3 + renn * .8 : this.art === 'neben' ? .5 : .1, bodenK = reitHoehe(px, pz); this.pos.set(px, Math.max(this.y + this.hoehe + (1 - this.weit) * .5, Math.max(bodenK, FLUSS_Y) + .6), pz);
