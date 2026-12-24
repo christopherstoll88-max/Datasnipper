@@ -98,7 +98,7 @@ function entpacke(l: Befehl[]): Befehl[] { const r: Befehl[] = []; for (const b 
 /** Handlungen mit Minispiel. Wer dort eine eigene Leistung meldet, muss auch gespielt haben. */
 const MIT_SPIEL = new Set<string>(['putzen', 'ausritt', 'boden', 'turnier', 'fest', 'kunst', 'reise']);
 /** So viele echte Sekunden vergehen mindestens, bis ein Mensch diesen Befehl geben kann. Der Server rechnet damit gegen Zeitraffer. */
-const mindestZeit = (b: Befehl): number => b[0] === 'zeit' ? zahlR(b[1], 0, MAX_TICKS) / 4 : b[0] === 'tu' ? MIT_SPIEL.has(b[1] as string) && b[3] !== .5 ? 5 : .8 : b[0] === 'schlaf' ? 2 : b[0] === 'absitzen' ? zahlR(b[1], 0, RITT_VOLL) / RITT_TEMPO : .05;
+const mindestZeit = (b: Befehl): number => b[0] === 'zeit' ? zahlR(b[1], 0, MAX_TICKS) / 4 : b[0] === 'tu' ? MIT_SPIEL.has(b[1] as string) && b[3] !== .5 ? 5 : .8 : b[0] === 'schlaf' ? 2 : b[0] === 'absitzen' ? zahlR(b[1], 0, RITT_VOLL) / RITT_TEMPO : b[0] === 'parcoursritt' ? Math.min(180, String((b[2] as unknown as Spur)?.w || '').length / 2 / SPUR_TAKT) : .05;
 
 // ---------------------------------------------------------------- Das Tal: Karten der Höfe, gemeinsame Ziele, Vereine, Handel
 
