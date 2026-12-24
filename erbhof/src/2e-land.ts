@@ -6,12 +6,21 @@ const flussZ = (x: number) => -5.0 + Math.sin(x * .13 + 1) * 1.6 + x * .03;
 const ALLEE: [number, number][] = [[-3.6, 14.6], [-3.8, 9], [-3.4, 3], [-3.2, -2], [-3.3, -7.4], [-4.0, -10], [-6.2, -11.6], [-7.5, -12.8]];
 function wegAbstand(x: number, z: number): number { let d = 99; for (let i = 0; i < ALLEE.length - 1; i++) { const [ax, az] = ALLEE[i], [bx, bz] = ALLEE[i + 1], t = klemm(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1); d = Math.min(d, Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t)); } return d; }
 let HOFBREITE = 16;
+/** Halbe Breite des Flusses. In den Auen wird er weit und flach. */
+const flussBreit = (x: number) => 2.3 + 3.3 * glatt(79, 88, x) * glatt(109, 101, x);
+const strecke = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => { const t = klemm(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1); return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t); };
+/** Höhe des Bodens. Der Hof liegt eben, die Hügel beginnen weiter draußen und sind für alle Höfe gleich. */
 function hoehe(x: number, z: number): number {
-  const dx = Math.max(-1.5 - x, 0, x - HOFBREITE - 1.5), dz = Math.max(-1.5 - z, 0, z - 16.5), ab = Math.hypot(dx, dz), sd = Math.hypot(x - SCHLOSS_ORT[0], (z - SCHLOSS_ORT[2]) * 1.1), huegel = SCHLOSS_ORT[1] * glatt(11, 5.2, sd);
-  let h = (wolken(x * .07 + 9, z * .07 + 4) - .42) * 3.2 * glatt(1, 15, ab) + glatt(26, 66, ab) * (2 + wolken(x * .045, z * .045, 0, 3) * 7);
-  h = Math.max(h * glatt(4, 11, sd), 0) * (sd < 11 ? glatt(4, 11, sd) : 1) + huegel; if (z > 13.6 && z < 16.6) h *= glatt(HOFBREITE + 26, HOFBREITE + 34, Math.abs(x - 8)); const w = wegAbstand(x, z); if (w < 2.2 && z > -7.4) h *= glatt(.6, 2.2, w);
-  const f = Math.abs(z - flussZ(x)); if (f < 2.6 && ab < 60) h = misch(-.75, h, glatt(.7, 2.6, f)); return h;
+  const dz = Math.max(-1.5 - z, 0, z - 16.5), ab = Math.hypot(Math.max(-1.5 - x, 0, x - HOFBREITE - 1.5), dz), weit = Math.hypot(Math.max(-1.5 - x, 0, x - HOF_MAX - 1.5), dz), sd = Math.hypot(x - SCHLOSS_ORT[0], (z - SCHLOSS_ORT[2]) * 1.1), huegel = SCHLOSS_ORT[1] * glatt(11, 5.2, sd), f = Math.abs(z - flussZ(x)), fb = flussBreit(x);
+  let h = (wolken(x * .07 + 9, z * .07 + 4) - .42) * 3.2 * glatt(1, 15, ab) + glatt(26, 66, weit) * (2 + wolken(x * .045, z * .045, 0, 3) * 7) * glatt(fb, fb + 16, f);
+  h = Math.max(h * glatt(4, 11, sd), 0) * (sd < 11 ? glatt(4, 11, sd) : 1) + huegel; h *= glatt(1.3, 5, Math.abs(z - STRASSE_Z)); const w = wegAbstand(x, z); if (w < 2.2 && z > -7.4) h *= glatt(.6, 2.2, w);
+  h = misch(DORF_Y, h, glatt(18, 30, Math.hypot(x - DORF_ORT[0], z - DORF_ORT[1]))) + 4.6 * glatt(17, 6, Math.hypot(x - WARTE_ORT[0], z - WARTE_ORT[1]));
+  for (const g of HUERDEN) if (g.art === 'graben' && Math.abs(x - g.x) < g.b && Math.abs(z - g.z) < g.b) { const c = Math.cos(g.dreh), s = Math.sin(g.dreh), q = Math.abs((x - g.x) * c - (z - g.z) * s), l = Math.abs((x - g.x) * s + (z - g.z) * c); h -= .55 * glatt(g.t * .75, g.t * .2, q) * glatt(g.b / 2 + .6, g.b / 2 - .6, l); }
+  if (f < fb + .3) { let bett = fb > 2.6 ? misch(-.75, -.5, glatt(2.6, 4, fb)) : -.75; for (const [fx, b] of FURTEN) bett = misch(-.42, bett, glatt(b, b + 1.2, Math.abs(x - fx))); h = misch(bett, h, glatt(.7, 2.6, f * 2.6 / (fb + .3)));
+    const di = Math.hypot(x - INSEL_ORT[0], z - INSEL_ORT[1]); if (di < 5.4) { const fu = HUERDEN.find(q => q.id === 'insel')!, c = Math.cos(fu.dreh), s = Math.sin(fu.dreh), quer = Math.abs((x - fu.x) * s + (z - fu.z) * c), tief = misch(-.52, -.95, glatt(.7, 1.5, quer) + (z < INSEL_ORT[1] ? 1 : 0)); h = Math.min(h, misch(tief, h, glatt(4.2, 5.4, di))); h = misch(.12, h, glatt(1.7, 2.9, di)); } }
+  return h;
 }
+const DORF_Y = .3;
 const JZ_GRAS = ['#789d48', '#7b9a46', '#90944a', '#8f9a68'];
 let JZ3 = 0;
 const landFarbe = (x: number, z: number): string => { const n = wolken(x * .22, z * .22, 0, 6), a = ton(JZ_GRAS[JZ3], (n - .5) * .34); return a; };
@@ -28,12 +37,12 @@ function detailStoff(o: THREE.MeshStandardMaterialParameters): THREE.MeshStandar
 /** Karten des Bodens, geteilt von allen Netzen des Tals. */
 const BODEN: { tal: Bodenplan | null; hof: Bodenplan | null; feld: THREE.Texture | null } = { tal: null, hof: null, feld: null };
 function gelaendeNetz(N: number, fein: boolean): THREE.Mesh {
-  const R = 105, xs = (i: number) => { const t = i / N * 2 - 1; return Math.sign(t) * (Math.abs(t) * .42 + Math.abs(t) ** 3 * .58) * R; }, p: number[] = [], c: number[] = [], idx: number[] = [], cx = HOFBREITE / 2, cz = 2;
+  const R = 105, xs = (i: number) => { const t = i / N * 2 - 1; return Math.sign(t) * (Math.abs(t) * .42 + Math.abs(t) ** 3 * .58) * R; }, p: number[] = [], c: number[] = [], idx: number[] = [], cx = WELT_X, cz = WELT_Z;
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = cx + xs(i), z = cz + xs(j); p.push(x, hoehe(x, z), z); c.push(...farbe3(landFarbe(x, z))); }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, bodenStoff({ tal: BODEN.tal || LEER_PLAN(), hof: BODEN.hof || LEER_PLAN(), feld: BODEN.feld }, fein)); m.receiveShadow = true; m.name = 'boden'; m.renderOrder = 20; return m;
 }
-function flussNetz(): THREE.Mesh { const p: number[] = [], idx: number[] = []; for (let i = 0; i <= 120; i++) { const x = -90 + i * 1.7, z = flussZ(x); p.push(x, FLUSS_Y, z - 2.3, x, FLUSS_Y, z + 2.3); if (i < 120) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); return new THREE.Mesh(g, wasserStoff('fluss')); }
+function flussNetz(): THREE.Mesh { const p: number[] = [], idx: number[] = []; for (let i = 0; i <= 120; i++) { const x = -84 + i * 1.75, z = flussZ(x), b = flussBreit(x); p.push(x, FLUSS_Y, z - b, x, FLUSS_Y, z + b); if (i < 120) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); return new THREE.Mesh(g, wasserStoff('fluss')); }
 
 // ---------------------------------------------------------------- Bäume und Gras
 
@@ -127,7 +136,7 @@ function schlossForm(hat: (id: string) => boolean, inArbeit: (id: string) => boo
   return f.gruppe();
 }
 function dorfForm(): THREE.Group {
-  const f = new Form(), cx = HOFBREITE + 15, cz = -13; const h = (x: number, z: number, d: number, tu: () => void) => f.in(cx + x, hoehe(cx + x, cz + z) - .05, cz + z, d, tu);
+  const f = new Form(), [cx, cz] = DORF_ORT; const h = (x: number, z: number, d: number, tu: () => void) => f.in(cx + x, hoehe(cx + x, cz + z) - .05, cz + z, d, tu);
   const F = [PUTZ, '#e6cf9c', '#f4ead2', '#d9b8a0', '#c9d3cc']; for (let i = 0; i < 13; i++) { const x = (i % 5) * 3.1 - 6 + rausch(i) * 1.2, z = Math.floor(i / 5) * 3.6 - 3 + rausch(i + 7); if (Math.hypot(x, z - 1) < 1.9) continue; h(x, z, (rausch(i + 3) - .5) * 1.2, () => { const w = 1.6 + rausch(i) * .7; haus3(f, -w / 2, -.7, w, 1.4, { h: 1.1 + rausch(i + 9) * .3, first: .8, wand: i % 3 ? 'putz' : 'backstein', farbe: i % 3 ? F[i % 5] : ZIEGEL, dach: i % 4 ? DACH : DACH2, fach: i % 4 === 1 }); fenster(f, -w * .25, .4, .7, 's', .24, .34); fenster(f, w * .25, .4, .7, 's', .24, .34); tuer(f, 0, .1, .7, 's', .3, .7, [GRUEN, '#3d5a80', '#7a2f3a'][i % 3]); schornstein(f, w * .2, 1.7, -.2, .5); }); }
   h(0, 1, .3, () => { haus3(f, -1, -.8, 2.6, 1.6, { h: 1.5, first: 1.3, wand: 'stein', farbe: '#c9bfab', dach: SCHIEFER, ziegel: 'schiefer' }); f.kasten('stein', '#c9bfab', -1.9, 0, -.55, 1, 3.4, 1.1); f.dreh('schiefer', '#4f8a78', -1.4, 3.4, 0, [[.78, 0], [.3, .8], [.03, 2.2], [0, 2.25]], 4); f.stab('metall', '#e0b84a', [-1.4, 5.6, 0], [-1.4, 6, 0], .02); for (const x of [-.4, .3, 1]) fenster(f, x, .5, .8, 's', .24, .6, { bogen: true }); fenster(f, -1.4, 2.4, .55, 's', .3, .4, { bogen: true }); }); return f.gruppe();
 }
@@ -144,7 +153,7 @@ function torForm(stufe: number): THREE.Group {
 function talBaeume(s: Spielstand): BaumPlatz[] {
   const b: BaumPlatz[] = [], br = HOFBREITE; if (s.stufe > 3 || s.projekte.includes('allee')) for (let i = 0; i < 9; i++) { const z = 11.4 - i * 1.55; if (Math.abs(z - flussZ(-3.3)) < 2.4) continue; for (const x of [-4.75, -2.3]) b.push({ x: x + (z < 0 ? .1 : 0), z, art: 'linde', g: .74 }); }
   const fl = felder().filter(f => hofAbstand(f.x, f.z) < 48), imFeld = (x: number, z: number) => fl.some(f => { const u = (x - f.x) * Math.cos(FELD_DREH) + (z - f.z) * Math.sin(FELD_DREH), v = -(x - f.x) * Math.sin(FELD_DREH) + (z - f.z) * Math.cos(FELD_DREH); return Math.abs(u) < f.b / 2 + .4 && Math.abs(v) < f.t / 2 + .9; });
-  for (let i = 0; i < 900; i++) { const x = -52 + rausch(i * 2) * (br + 104), z = -52 + rausch(i * 2 + 1) * 86, d = Math.hypot(Math.max(-2.2 - x, 0, x - br - 2.2), Math.max(-2 - z, 0, z - 17)); if (d < 1.4 || d > 34 || wegAbstand(x, z) < 1.7 || Math.abs(z - flussZ(x)) < 2.3 || Math.abs(z - 14.7) < 1.4) continue; const sd = schlossAbstand(x, z); if (sd < 6.6 || sd < 9.5 && z > SCHLOSS_ORT[2]) continue; if (dorfAbstand(x, z) < 9.5 && rausch(i) > .06) continue; if (z > 16 && d < 15 && x > -8 && x < br + 12) { if (rausch(i + 1) > .1 || z < 19) continue; } const wald = waldDichte(x, z); if (wald < .5 && rausch(i + 5) > .13 || imFeld(x, z)) continue; const hoch = hoehe(x, z) > 3; b.push({ x, z, art: hoch || wald > .62 ? (rausch(i + 9) > .25 ? 'fichte' : 'linde') : (['linde', 'birke', 'linde', 'fichte'] as BaumArt[])[Math.floor(rausch(i + 11) * 4)], g: .85 + rausch(i + 12) * .4 }); }
+  for (let i = 0; i < 1500; i++) { const x = -56 + rausch(i * 2) * 152, z = -56 + rausch(i * 2 + 1) * 94, d = Math.hypot(Math.max(-2.2 - x, 0, x - br - 2.2), Math.max(-2 - z, 0, z - 17)); if (d < 1.4 || d > 44 || wegAbstand(x, z) < 1.7 || Math.abs(z - flussZ(x)) < 2.3 || Math.abs(z - 14.7) < 1.4) continue; const sd = schlossAbstand(x, z); if (sd < 6.6 || sd < 9.5 && z > SCHLOSS_ORT[2]) continue; if (dorfAbstand(x, z) < 20 || neuWegAbstand(x, z) < 1.7) continue; if (z > 16 && d < 15 && x > -8 && x < br + 12) { if (rausch(i + 1) > .1 || z < 19) continue; } const wald = waldDichte(x, z); if (wald < .5 && rausch(i + 5) > .13 || imFeld(x, z)) continue; const hoch = hoehe(x, z) > 3; b.push({ x, z, art: hoch || wald > .62 ? (rausch(i + 9) > .25 ? 'fichte' : 'linde') : (['linde', 'birke', 'linde', 'fichte'] as BaumArt[])[Math.floor(rausch(i + 11) * 4)], g: .85 + rausch(i + 12) * .4 }); }
   return b;
 }
 function landschaft(s: Spielstand, q: GueteMass): THREE.Group {

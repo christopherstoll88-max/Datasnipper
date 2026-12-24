@@ -30,7 +30,7 @@ function reihenNetz(art: 'waldl' | 'waldn' | 'waldk' | 'hecke', l: Reihe[]): THR
 }
 /** Waldstücke, Hecken, Heurollen, ferne Höfe und die Mühle. */
 function ferneNetz(q: GueteMass): THREE.Group {
-  const g = new THREE.Group(), l: Reihe[] = [], n: Reihe[] = [], he: Reihe[] = [], w = q.baum > .8 ? 2.5 : q.baum > .4 ? 3.1 : 4.2, mx = HOFBREITE / 2, LF = [['#9cc456', '#86b04a', '#b4cc6a'], ['#6f9e40', '#5f8c3a', '#7dac48'], ['#d08a34', '#b9652e', '#d8a840'], ['#8a7868', '#7a6a5c', '#93806c']][JZ3];
+  const g = new THREE.Group(), l: Reihe[] = [], n: Reihe[] = [], he: Reihe[] = [], w = q.baum > .8 ? 2.5 : q.baum > .4 ? 3.1 : 4.2, mx = WELT_X, LF = [['#9cc456', '#86b04a', '#b4cc6a'], ['#6f9e40', '#5f8c3a', '#7dac48'], ['#d08a34', '#b9652e', '#d8a840'], ['#8a7868', '#7a6a5c', '#93806c']][JZ3];
   const fl = felder(), frei = (x: number, z: number) => fl.every(f => Math.abs((x - f.x) * Math.cos(FELD_DREH) + (z - f.z) * Math.sin(FELD_DREH)) > f.b / 2 + 1.2 || Math.abs(-(x - f.x) * Math.sin(FELD_DREH) + (z - f.z) * Math.cos(FELD_DREH)) > f.t / 2 + 1);
   for (let i = -33; i <= 33; i++) for (let j = -33; j <= 33; j++) { const x = mx + (i + (rausch(i * 3 + j * 71) - .5) * .9) * w, z = 2 + (j + (rausch(i * 91 + j * 5) - .5) * .9) * w, d = hofAbstand(x, z); if (d < 17 || Math.hypot(x - mx, z - 2) > 98) continue; const wd = waldDichte(x, z); if (wd < (d > 60 ? .47 : .5) || !freiesLand(x, z) || !frei(x, z)) continue; const nr = i * 7 + j * 13, nadel = hoehe(x, z) > 4 || wolken(x * .04, z * .04, 0, 27) > .55, b = 4.6 + rausch(nr) * 2.2; (nadel ? n : l).push({ x, z, y: hoehe(x, z) - .25, b, h: b * (nadel ? .56 : .5) * (.85 + rausch(nr + 2) * .4), dreh: Math.atan2(mx - x, 6 - z) + (rausch(nr + 4) - .5) * .7, farbe: ton(nadel ? ['#477a48', '#416e42', '#46683c', '#4a6a52'][JZ3] : LF[Math.floor(rausch(nr + 6) * 3)], (rausch(nr + 8) - .5) * .28) }); }
   if (l.length) g.add(reihenNetz(JZ3 === 3 ? 'waldk' : 'waldl', l)); if (n.length) g.add(reihenNetz('waldn', n));
@@ -40,7 +40,7 @@ function ferneNetz(q: GueteMass): THREE.Group {
   if (he.length) g.add(reihenNetz('hecke', he));
   // Ferne Höfe und die Mühle auf der Kuppe
   FEIN = 0; for (const [x, z, d] of fernHoefe()) f.in(x, hoehe(x, z) - .15, z, d, () => { haus3(f, -1.3, -.8, 2.6, 1.6, { h: 1.2, first: .95, wand: 'putz', farbe: '#efe0c0' }); haus3(f, 1.9, -1.4, 1.7, 3, { h: 1.3, first: .9, wand: 'brett', farbe: '#9c4a34', quer: true, dach: DACH2 }); for (const u of [-.7, .5]) fenster(f, u, .45, .8, 's', .26, .36); schornstein(f, -.6, 1.8, -.2, .5); f.kasten('laub', '#5f8c3a', -2.4, 0, 1.7, 3.4, .42, .3); });
-  FEIN = feinAlt; const ff = f.gruppe(q.baum > .4); g.add(ff); g.add(muehle(mx + 12, -35)); return g;
+  FEIN = feinAlt; const ff = f.gruppe(q.baum > .4); g.add(ff); g.add(muehle(...MUEHLE)); return g;
 }
 function muehle(x: number, z: number): THREE.Group {
   const m = new Form(), w = new Form(), alt = FEIN; FEIN = Math.min(FEIN, 1); m.dreh('stein', '#cfc4ae', 0, -.4, 0, [[1.25, 0], [1.2, .9], [.86, 3.3]], 12, .15); m.dreh('schiefer', '#5a4a3a', 0, 2.9, 0, [[1.02, 0], [.86, .5], [.4, .95], [0, 1.1]], 12); tuer(m, 0, .3, 1.12, 's', .45, .85, GRUEN); fenster(m, 0, 1.9, 1.02, 's', .26, .34); for (let i = 0; i < 4; i++) w.in(0, 0, 0, 0, () => { w.latte('balken', HOLZ_D, [0, 0, 0], [0, 2.5, 0], .08); for (let k = 0; k < 6; k++) w.latte('balken', HOLZ, [.02, .6 + k * .36, .01], [.52, .6 + k * .36, .01], .03, .02); w.kasten('stoff', '#f2ead6', .05, .55, .02, .44, 1.85, .012, 0); }, 1, [0, 0, i * Math.PI / 2]);

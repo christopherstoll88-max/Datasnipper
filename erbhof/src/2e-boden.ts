@@ -4,15 +4,18 @@ const TAL = 150;
 const waldDichte = (x: number, z: number) => wolken(x * .06 + 3, z * .06 + 8, 0, 2);
 const hofAbstand = (x: number, z: number) => Math.hypot(Math.max(-1.5 - x, 0, x - HOFBREITE - 1.5), Math.max(-1.5 - z, 0, z - 16.5));
 const schlossAbstand = (x: number, z: number) => Math.hypot(x - SCHLOSS_ORT[0], z - SCHLOSS_ORT[2]);
-const dorfAbstand = (x: number, z: number) => Math.hypot(x - HOFBREITE - 15, z + 13);
-const fernHoefe = (): number[][] => { const mx = HOFBREITE / 2; return [[mx - 34, -31, .5], [mx + 41, -27, -.6], [mx - 41, 4, 1.2], [mx + 36, 25, 2.6]]; };
+const dorfAbstand = (x: number, z: number) => Math.hypot(x - DORF_ORT[0], z - DORF_ORT[1]);
+const FERN_HOEFE: number[][] = [[-16, -33, .5], [97, -27, -.6], [-29, 5, 1.2], [58, 29, 2.6]], fernHoefe = () => FERN_HOEFE;
+const MUEHLE: Ort = [30, -37];
+/** Abstand zum nächsten Reitweg außer Straße und Allee. */
+function neuWegAbstand(x: number, z: number): number { let d = 99; for (const w of WEGE) if (w.id !== 'strasse') for (let i = 0; i < w.p.length - 1; i++) d = Math.min(d, strecke(x, z, ...w.p[i], ...w.p[i + 1])); return d; }
 /** Freie Fläche, die niemand sonst braucht: kein Weg, kein Fluss, kein Schloss, kein Dorf, kein Nachbarhof. */
-const freiesLand = (x: number, z: number) => Math.abs(z - flussZ(x)) > 3.3 && wegAbstand(x, z) > 2.4 && Math.abs(z - 14.7) > 2.3 && schlossAbstand(x, z) > 11.5 && dorfAbstand(x, z) > 10.5 && fernHoefe().every(([a, b]) => Math.hypot(x - a, z - b) > 4.8) && Math.hypot(x - HOFBREITE / 2 - 12, z + 35) > 3;
+const freiesLand = (x: number, z: number) => Math.abs(z - flussZ(x)) > 3.3 && wegAbstand(x, z) > 2.4 && Math.abs(z - 14.7) > 2.3 && schlossAbstand(x, z) > 11.5 && dorfAbstand(x, z) > 21 && fernHoefe().every(([a, b]) => Math.hypot(x - a, z - b) > 4.8) && Math.hypot(x - MUEHLE[0], z - MUEHLE[1]) > 3 && Math.hypot(x - WARTE_ORT[0], z - WARTE_ORT[1]) > 11 && neuWegAbstand(x, z) > 2;
 
 // ---------------------------------------------------------------- Felder rund um den Hof
 
 interface Feld { x: number; z: number; b: number; t: number; art: number; nr: number }
-const FELD_DREH = .2, feldOrt = (u: number, v: number): [number, number] => [HOFBREITE / 2 + u * Math.cos(FELD_DREH) - v * Math.sin(FELD_DREH), 4 + u * Math.sin(FELD_DREH) + v * Math.cos(FELD_DREH)];
+const FELD_DREH = .2, feldOrt = (u: number, v: number): [number, number] => [WELT_X + u * Math.cos(FELD_DREH) - v * Math.sin(FELD_DREH), 4 + u * Math.sin(FELD_DREH) + v * Math.cos(FELD_DREH)];
 /** Je Frucht vier Jahreszeiten: Grundfarbe, Reihenfarbe, Abstand der Reihen, Dichte der Halme. */
 const FELD_BILD: [string, string, number, number][][] = [
   [['#7fa83e', '#5f8a30', .55, 150], ['#dcb64c', '#c39a35', .6, 255], ['#c8a765', '#9c7a45', .7, 60], ['#a08a60', '#83704c', .7, 0]],   // Weizen
@@ -26,7 +29,7 @@ function felder(): Feld[] {
   if (felderFuer === HOFBREITE) return felderListe; felderFuer = HOFBREITE; felderListe = []; const orte: [number, number][] = [];
   for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) {
     const n = i * 31 + j * 7, B = 8.6 + Math.floor(rausch(j * 5) * 3) * 1.7, T = 6.6, u = i * 2.6 + (j & 1), v = j * 2.4; if (orte.some(([a, b], k) => Math.abs(a - u) < (felderListe[k].b + 1.3 + B) / 2 && Math.abs(b - v) < (felderListe[k].t + 1.3 + T) / 2)) continue; let ok = true;
-    for (const a of [-.46, -.2, .1, .46]) for (const b of [-.44, 0, .44]) { const [x, z] = feldOrt(u + a * B, v + b * T), d = hofAbstand(x, z); if (d < 3.6 || d > 62 || Math.abs(x - HOFBREITE / 2) > 71 || Math.abs(z - 2) > 71 || !freiesLand(x, z) || waldDichte(x, z) > .53) { ok = false; break; } }
+    for (const a of [-.46, -.2, .1, .46]) for (const b of [-.44, 0, .44]) { const [x, z] = feldOrt(u + a * B, v + b * T), d = hofAbstand(x, z); if (d < 3.6 || d > 62 || Math.abs(x - WELT_X) > 91 || Math.abs(z - 2) > 71 || !freiesLand(x, z) || waldDichte(x, z) > .53) { ok = false; break; } }
     if (!ok || rausch(n + 40) < .1 && hofAbstand(...feldOrt(u, v)) > 9) { if (ok) orte.push([1e4, 1e4]), felderListe.push({ x: 1e4, z: 1e4, b: 0, t: 0, art: 3, nr: 0 }); continue; } const [x, z] = feldOrt(u, v), q = rausch(n + 3); orte.push([u, v]); felderListe.push({ x, z, b: B - 1.3, t: T - 1.3, art: q < .27 ? 0 : q < .46 ? 1 : q < .64 ? 2 : q < .9 ? 3 : 4, nr: n });
   }
   felderListe = felderListe.filter(f => f.x < 1e3);
@@ -65,10 +68,10 @@ function spurPaar(p: [number, number][], ab: number, zitter = .08): [number, num
   const r: [number, number][][] = [[], []]; let n = 0; for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], l = Math.hypot(bx - ax, bz - az), ox = -(bz - az) / l, oz = (bx - ax) / l; for (let s = 0; s < l; s += .5, n++) for (const k of [0, 1]) { const w = (k ? ab : -ab) + (wolke(n * .13, k * 3 + ax) - .5) * zitter * 4; r[k].push([ax + (bx - ax) * s / l + ox * w, az + (bz - az) * s / l + oz * w]); } } return r;
 }
 const STRASSE: [number, number][] = [[-80, 14.67], [100, 14.67]];
-const dorfWege = (): [number, number][][] => { const cx = HOFBREITE + 15, cz = -13, ring: [number, number][] = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(i / 16 * 6.283) * 3, cz + 1 + Math.sin(i / 16 * 6.283) * 2.4]); return [ring, [[cx + 3, cz + 1], [cx + 9, cz + 2], [cx + 16, cz - 1]], [[cx - 3, cz + 1], [cx - 8, cz + .5], [cx - 13, cz - 2], [cx - 22, cz - 6]], [[cx, cz - 1.4], [cx - .5, cz - 7], [cx + 2, cz - 14]]]; };
+const dorfWege = (): Ort[][] => WEGE.filter(w => w.id !== 'strasse').map(w => w.p);
 function talPlan(ziel: Bodenplan | null, baeume: BaumPlatz[], allee: boolean, px: number): Bodenplan {
   const ufer: [number, number][] = []; for (let x = -70; x <= 90; x += 1) ufer.push([x, flussZ(x)]); const wg = dorfWege(), al: [number, number][] = ALLEE;
-  return planMalen(ziel, HOFBREITE / 2, 2, TAL, TAL, px, [
+  return planMalen(ziel, WELT_X, WELT_Z, TAL, TAL, px, [
     g => weichMalen(g, .14, q => { bodenLinie(q, STRASSE, 1.34); bodenLinie(q, al, allee ? 1.25 : 1.05, allee ? 1 : .8); for (const w of wg) bodenLinie(q, w, 1.05, .9); fleck(q, -7.5, -12.8, 1.5, 1, .8); }),
     g => { weichMalen(g, .45, q => { for (let x = -66; x < 84; x += 1.7) for (let z = -72; z < 76; z += 1.7) { const w = waldDichte(x, z); if (w > .5 && hofAbstand(x, z) > 15.5 && freiesLand(x, z)) fleck(q, x + rausch(x + z * 3), z + rausch(x * 5 + z), 1.5, klemm((w - .5) * 9, 0, .75)); } bodenLinie(q, ufer, 4.7, .4); bodenLinie(q, al, 2, .36); bodenLinie(q, STRASSE, 2.1, .36); for (const w of wg) bodenLinie(q, w, 1.7, .36); for (const b of baeume) fleck(q, b.x, b.z, .62 * b.g, .85); }); weichMalen(g, .16, q => { bodenLinie(q, ufer, 3.7, 1); }); },
     g => weichMalen(g, .4, q => { for (const b of baeume) if (b.art !== 'fichte') { fleck(q, b.x, b.z, 1.5 * b.g, .55); fleck(q, b.x, b.z, .9 * b.g, .6); } for (let x = -66; x < 84; x += 2.1) for (let z = -72; z < 76; z += 2.1) if (waldDichte(x, z) > .52 && hofAbstand(x, z) > 15.5 && freiesLand(x, z)) fleck(q, x, z, 1.7, .5); }),
@@ -102,7 +105,7 @@ function hofPlan(ziel: Bodenplan | null, s: Spielstand, px: number): Bodenplan {
 }
 /** Felder als Farbbild. Außerhalb der Felder ist es durchsichtig. */
 function feldPlan(alt: THREE.Texture | null, px: number): THREE.Texture {
-  const c = document.createElement('canvas'); c.width = c.height = Math.round(TAL * px); const g = c.getContext('2d')!; g.setTransform(px, 0, 0, px, c.width / 2 - HOFBREITE / 2 * px, c.height / 2 - 2 * px); felderMalen(g); alt?.dispose();
+  const c = document.createElement('canvas'); c.width = c.height = Math.round(TAL * px); const g = c.getContext('2d')!; g.setTransform(px, 0, 0, px, c.width / 2 - WELT_X * px, c.height / 2 - WELT_Z * px); felderMalen(g); alt?.dispose();
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
