@@ -4,7 +4,7 @@
 // Jeder Befehl eines Spielers läuft hier noch einmal durch dieselben Regeln wie im Browser. Es zählt das Ergebnis des Servers.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzipSync } from 'node:zlib'; import { DatabaseSync } from 'node:sqlite';
-import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, TUT_ENDE, wocheVon, RittUhr, lageSauber, inSicht, wegOk, pferdAussehen } from './regeln.mjs';
+import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, TUT_ENDE, wocheVon, RittUhr, lageSauber, inSicht, wegOk, pferdAussehen, parcoursSauber, parcoursFehler, parcoursSchwer, parcoursGleich } from './regeln.mjs';
 
 const hier = path.dirname(fileURLToPath(import.meta.url)), PORT = +(process.env.PORT || 8080), DATEN = process.env.DATEN || path.join(hier, 'daten'), TESTSHOP = process.env.TESTSHOP === '1', VERTRAUE_PROXY = process.env.PROXY === '1', PRUEFTEMPO = +(process.env.PRUEFTEMPO || 1); // größer als 1 nur für automatische Tests
 fs.mkdirSync(DATEN, { recursive: true }); const db = new DatabaseSync(path.join(DATEN, 'erbhof.db'));
@@ -17,12 +17,18 @@ CREATE TABLE IF NOT EXISTS post(id TEXT PRIMARY KEY, an TEXT NOT NULL REFERENCES
 CREATE INDEX IF NOT EXISTS post_an ON post(an);
 CREATE TABLE IF NOT EXISTS kauf(id TEXT PRIMARY KEY, kaeufer TEXT NOT NULL, preis INTEGER NOT NULL, zeit INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS angabe(name TEXT PRIMARY KEY, wert TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS meldung(id INTEGER PRIMARY KEY, von TEXT NOT NULL, hof TEXT NOT NULL, grund TEXT NOT NULL, zeit INTEGER NOT NULL, erledigt INTEGER NOT NULL DEFAULT 0);`);
+CREATE TABLE IF NOT EXISTS meldung(id INTEGER PRIMARY KEY, von TEXT NOT NULL, hof TEXT NOT NULL, grund TEXT NOT NULL, zeit INTEGER NOT NULL, erledigt INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS parcours(id TEXT PRIMARY KEY, konto TEXT NOT NULL REFERENCES konto(id) ON DELETE CASCADE, daten TEXT NOT NULL, schwer INTEGER NOT NULL, zeit INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS lauf(parcours TEXT NOT NULL, konto TEXT NOT NULL REFERENCES konto(id) ON DELETE CASCADE, summe REAL NOT NULL, sek REAL NOT NULL, fehler INTEGER NOT NULL, spur TEXT NOT NULL, pferd TEXT NOT NULL, wann INTEGER NOT NULL, PRIMARY KEY(parcours, konto));
+CREATE INDEX IF NOT EXISTS lauf_rang ON lauf(parcours, summe);
+CREATE TABLE IF NOT EXISTS stempel(parcours TEXT NOT NULL, konto TEXT NOT NULL REFERENCES konto(id) ON DELETE CASCADE, art INTEGER NOT NULL, PRIMARY KEY(parcours, konto));`);
 const Q = Object.fromEntries(Object.entries({
   kontoName: 'SELECT * FROM konto WHERE klein=?', kontoId: 'SELECT * FROM konto WHERE id=?', kontoNeu: 'INSERT INTO konto(id,name,klein,salz,pw,notfall,erstellt) VALUES(?,?,?,?,?,?,?)', kontoPw: 'UPDATE konto SET salz=?,pw=?,notfall=? WHERE id=?', kontoWeg: 'DELETE FROM konto WHERE id=?',
   sitzung: 'SELECT s.konto,s.zuletzt,k.gesperrt FROM sitzung s JOIN konto k ON k.id=s.konto WHERE s.marke=?', sitzungNeu: 'INSERT INTO sitzung VALUES(?,?,?)', sitzungZeit: 'UPDATE sitzung SET zuletzt=? WHERE marke=?', sitzungWeg: 'DELETE FROM sitzung WHERE marke=?', sitzungenWeg: 'DELETE FROM sitzung WHERE konto=?', sitzungAlt: 'DELETE FROM sitzung WHERE zuletzt<?',
   stand: 'SELECT * FROM stand WHERE konto=?', standSetz: 'INSERT INTO stand(konto,nr,stand,karte,geaendert,lauf,guthaben,uhr) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(konto) DO UPDATE SET nr=excluded.nr,stand=excluded.stand,karte=excluded.karte,geaendert=excluded.geaendert,lauf=excluded.lauf,guthaben=excluded.guthaben,uhr=excluded.uhr', karten: 'SELECT s.karte,s.geaendert FROM stand s JOIN konto k ON k.id=s.konto WHERE s.karte IS NOT NULL AND k.gesperrt=0', archivNeu: 'INSERT INTO archiv VALUES(?,?,?)', archive: 'SELECT zeit,stand FROM archiv WHERE konto=?',
   post: 'SELECT id,von,art,wert,angebot FROM post WHERE an=? ORDER BY zeit LIMIT 60', postEin: 'SELECT id,von,art,wert,angebot FROM post WHERE id=? AND an=?', postNeu: 'INSERT INTO post VALUES(?,?,?,?,?,?,?)', postWeg: 'DELETE FROM post WHERE id=?', postZahl: 'SELECT count(*) n FROM post WHERE an=?',
+  kurs: 'SELECT p.*,k.name FROM parcours p JOIN konto k ON k.id=p.konto WHERE p.id=? AND k.gesperrt=0', kurse: 'SELECT p.id,p.konto,p.daten,p.schwer,p.zeit,k.name,(SELECT count(*) FROM lauf l WHERE l.parcours=p.id) laeufe,(SELECT count(*) FROM stempel t WHERE t.parcours=p.id) lob FROM parcours p JOIN konto k ON k.id=p.konto WHERE k.gesperrt=0 ORDER BY p.zeit DESC LIMIT 200', kursVon: 'SELECT id,daten FROM parcours WHERE konto=?', kursNeu: 'INSERT INTO parcours VALUES(?,?,?,?,?)', kursWeg: 'DELETE FROM parcours WHERE id=? AND konto=?', laeufeWeg: 'DELETE FROM lauf WHERE parcours=?', stempelWeg: 'DELETE FROM stempel WHERE parcours=?',
+  lauf: 'SELECT * FROM lauf WHERE parcours=? AND konto=?', laufSetz: 'INSERT INTO lauf VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(parcours,konto) DO UPDATE SET summe=excluded.summe,sek=excluded.sek,fehler=excluded.fehler,spur=excluded.spur,pferd=excluded.pferd,wann=excluded.wann', rang: 'SELECT l.konto,l.summe,l.sek,l.fehler,k.name FROM lauf l JOIN konto k ON k.id=l.konto WHERE l.parcours=? AND k.gesperrt=0 ORDER BY l.summe,l.wann LIMIT ?', platz: 'SELECT count(*) n FROM lauf WHERE parcours=? AND summe<?', stempelSetz: 'INSERT INTO stempel VALUES(?,?,?) ON CONFLICT(parcours,konto) DO UPDATE SET art=excluded.art', stempel: 'SELECT art,count(*) n FROM stempel WHERE parcours=? GROUP BY art', stempelIch: 'SELECT art FROM stempel WHERE parcours=? AND konto=?',
   kauf: 'SELECT * FROM kauf WHERE id=?', kaufNeu: 'INSERT INTO kauf VALUES(?,?,?,?)', meldungNeu: 'INSERT INTO meldung(von,hof,grund,zeit) VALUES(?,?,?,?)', kaeufe: 'SELECT id FROM kauf',
 }).map(([k, sql]) => [k, db.prepare(sql)]));
 
@@ -59,8 +65,16 @@ function wende(o, b) {
     const id = String(b[1]?.id), [hof, ang] = id.split(':'); if (hof === o.id || Q.kauf.get(id)) return false; const v = hole(hof), a = v?.s.angebote.find(x => x.id === ang); if (!a || Q.kontoId.get(hof)?.gesperrt) return false;
     const r = fuehreAus(s, ['kaufe', { id, hof, von: v.s.name, preis: a.preis, pferd: a.pferd }]); if (r.f) return true; Q.kaufNeu.run(id, o.id, a.preis, jetzt()); nachher.push(() => verkauft.add(id)); brief(hof, s.name, 'erloes', ang); return true;
   }
-  const r = fuehreAus(s, b); if (art === 'gruss' && !r.f && Q.kontoId.get(b[1])) brief(b[1], s.name, b[2]); return true;
+  if (art === 'parcoursritt') {
+    // Zwischen Aufsitzen oder letztem Ritt und diesem muss die gerittene Zeit wirklich vergangen sein. Zwei Sekunden Luft für das Netz.
+    const kenn = String(b[1]), kurs = kenn[0] === 't' ? Q.kurs.get(kenn) : null; if (kurs) b[3] = JSON.parse(kurs.daten); const p = s.pferde.find(q => q.id === s.ritt?.p), r = fuehreAus(s, b.slice(0, 4)); if (r.f) return true; const dauer = String(b[2].w).length / 2 / 10, t = jetzt(); if (t - (o.kursZeit || 0) < (dauer - 2) * 1000) return false; o.kursZeit = t;
+    if (kurs || kenn[0] === 'w') laufMerken(kenn, o.id, r.w, b[2], p); return true;
+  }
+  const r = fuehreAus(s, b); if (art === 'aufsitzen' && !r.f) o.kursZeit = jetzt(); if (art === 'gruss' && !r.f && Q.kontoId.get(b[1])) brief(b[1], s.name, b[2]); return true;
 }
+/** Der beste Ritt je Hof und Parcours zählt für die Rangliste und als Aufzeichnung. */
+function laufMerken(kenn, konto, w, spur, p) { const alt = Q.lauf.get(kenn, konto); if (!alt || w.summe < alt.summe) Q.laufSetz.run(kenn, konto, w.summe, w.zeit, w.fehler, JSON.stringify({ x0: spur.x0, z0: spur.z0, w: spur.w, ab: spur.ab }), JSON.stringify(pferdAussehen(p)), jetzt()); }
+const kursKenn = v => { const k = nurText(v, 40); if (!/^(t[\w-]{4,30}|w[1-9]\d{0,3})$/.test(k)) throw new Nein(404, 'Diesen Parcours gibt es nicht'); return k; }, FREI_MAX = 3;
 function befehle(id, d) {
   const o = hole(id); if (!o) throw new Nein(404, 'Noch kein Hof'); if (!Array.isArray(d.b) || d.b.length > 3000 || !Number.isInteger(d.nr)) throw new Nein(400, 'Unverständlich');
   const antwort = grund => ({ nr: o.nr, post: postVon(id), ...(grund ? { stand: o.s, grund } : {}) }); if (d.lauf && d.lauf === o.lauf) return antwort(); if (d.nr !== o.nr) return antwort('geraet');
@@ -122,6 +136,18 @@ const wege = {
     if (g.karte !== h || g.wahl !== d.pferd) { g.karte = h; g.wahl = d.pferd; const p = hole(k.id)?.s.pferde.find(p => p.id === d.pferd && !p.fohlen), neu = { name: h.name, bild: h.bild, pferd: p ? { ...pferdAussehen(p), w: 0 } : h.pferde[0] || null }; if (JSON.stringify(neu) !== JSON.stringify({ name: g.name, bild: g.bild, pferd: g.pferd })) { Object.assign(g, neu); g.kopf++; platzNeu = true; } }
     return {};
   },
+  'GET parcours': (_d, k, _ip, id) => {
+    bremse('pa' + k.id, 60); if (!id) return { l: Q.kurse.all().map(z => ({ id: z.id, hof: z.konto, von: z.name, p: JSON.parse(z.daten), schwer: z.schwer, laeufe: z.laeufe, lob: z.lob })) }; const kenn = kursKenn(id), ich = Q.lauf.get(kenn, k.id), st = [0, 0, 0]; for (const z of Q.stempel.all(kenn)) st[z.art] = z.n;
+    return { rang: Q.rang.all(kenn, 20).map(z => ({ id: z.konto, name: z.name, zeit: z.sek, fehler: z.fehler, summe: z.summe })), platz: ich ? Q.platz.get(kenn, ich.summe).n + 1 : 0, ich: ich ? { zeit: ich.sek, fehler: ich.fehler, summe: ich.summe } : null, stempel: st, meiner: Q.stempelIch.get(kenn, k.id)?.art ?? -1 };
+  },
+  'POST geist': (d, k) => { bremse('ge' + k.id, 60); const kenn = kursKenn(d.kenn), l = d.hof ? [Q.lauf.get(kenn, nurText(d.hof, 40))].filter(Boolean) : Q.rang.all(kenn, 2).map(z => Q.lauf.get(kenn, z.konto)), z = l[0]; if (!z) return {}; return { hof: z.konto, name: Q.kontoId.get(z.konto).name, spur: JSON.parse(z.spur), pferd: JSON.parse(z.pferd), bild: karten.get(z.konto)?.bild || null }; },
+  // Freigeben darf man nur, was man selbst fehlerfrei geritten ist. Das steht im Spielstand des Servers.
+  'POST parcoursfrei': (d, k) => {
+    bremse('pf' + k.id, 10); if (!karten.has(k.id)) throw new Nein(403, 'Erst nach der Einführung'); const s = hole(k.id).s, q = s.parcours?.entwurf[d.platz], p = q && parcoursSauber(q); if (!p || parcoursFehler(p)) throw new Nein(404, 'Diesen Entwurf gibt es nicht'); if (!q.gut) throw new Nein(403, 'Erst selbst fehlerfrei reiten.'); if (p.name === 'Ohne Namen' || !nameOk(p.name)) throw new Nein(400, 'Gib dem Parcours erst einen Namen.');
+    const alt = Q.kursVon.all(k.id); if (alt.some(z => parcoursGleich(JSON.parse(z.daten), p))) throw new Nein(409, 'Diesen Parcours reitet das Tal schon.'); if (alt.length >= FREI_MAX) throw new Nein(409, `Höchstens ${FREI_MAX} Parcours je Hof. Nimm erst einen zurück.`); const id = 't' + kennung(); Q.kursNeu.run(id, k.id, JSON.stringify(p), parcoursSchwer(p), jetzt()); return { id };
+  },
+  'POST parcoursweg': (d, k) => { const id = nurText(d.id, 40); return amStueck(() => { if (Q.kursWeg.run(id, k.id).changes) { Q.laeufeWeg.run(id); Q.stempelWeg.run(id); } return {}; }); },
+  'POST stempel': (d, k) => { bremse('st' + k.id, 30); const kenn = kursKenn(d.kenn), z = Q.kurs.get(kenn); if (!z || z.konto === k.id || !Q.lauf.get(kenn, k.id) || ![0, 1, 2].includes(d.art)) throw new Nein(403, 'Erst reiten, dann stempeln.'); Q.stempelSetz.run(kenn, k.id, d.art); return {}; },
   'POST melden': (d, k) => { bremse('me' + k.id, 5); if (!Q.kontoId.get(nurText(d.hof, 40))) throw new Nein(404, 'Kein Hof'); Q.meldungNeu.run(k.id, nurText(d.hof, 40), nurText(d.grund, 200), jetzt()); return {}; },
   'GET auskunft': (_d, k) => { bremse('au' + k.id, 5); const z = Q.kontoId.get(k.id), o = hole(k.id); return { konto: { id: z.id, name: z.name, erstellt: new Date(z.erstellt).toISOString() }, hof: o?.s || null, aeltereHoefe: Q.archive.all(k.id).map(a => ({ zeit: new Date(a.zeit).toISOString(), hof: JSON.parse(a.stand) })), post: postVon(k.id) }; },
   'POST loeschen': async (d, k, ip) => { bremse('lo' + ip, 5); const z = Q.kontoId.get(k.id); if (!timingSafeEqual(await pwHash(String(d.pw || '').slice(0, 200), z.salz), z.pw)) throw new Nein(401, 'Das Passwort stimmt nicht.'); Q.kontoWeg.run(k.id); offen.delete(k.id); karten.delete(k.id); platz.delete(k.id); talAlt = true; for (const r of leitungen.get(k.id) || []) r.end(); return {}; },

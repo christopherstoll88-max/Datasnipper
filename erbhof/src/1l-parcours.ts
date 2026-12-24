@@ -54,7 +54,7 @@ const parcoursMass = (n: number, zahl: number) => n / Math.max(1, zahl) + zahl *
 /** Schwierigkeit 1 bis 5 aus Bauweise, Höhe, Wegen und Wendungen. Wird immer gerechnet, nie eingegeben. */
 function parcoursSchwer(p: Parcours): number {
   let n = 0, x = p.start[0], z = p.start[1], b = drehVon(p.start[2]); for (const q of p.h) { const I = SPRUENGE[q.a], r = Math.atan2(-(q.z - z), q.x - x), w = (a: number, c: number) => Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))), weit = Math.hypot(q.x - x, q.z - z); n += I.punkte * .5 + q.s * .7 + (w(r, b) + w(drehVon(q.d), r)) * .8 + (weit < 4 ? 1.2 : 0); x = q.x; z = q.z; b = drehVon(q.d); }
-  const m = parcoursMass(n, p.h.length); return m < 4.4 ? 1 : m < 5.2 ? 2 : m < 5.9 ? 3 : m < 6.8 ? 4 : 5;
+  const m = parcoursMass(n, p.h.length); return m < 4.7 ? 1 : m < 5.7 ? 2 : m < 6.6 ? 3 : m < 7.2 ? 4 : 5;
 }
 /** Parcours aus fremder Hand: Zahlen begrenzen und runden. Null, wenn nichts Brauchbares darin steht. */
 function parcoursSauber(q: unknown): Parcours | null {
@@ -73,10 +73,10 @@ const spurZeichen = (n: number) => String.fromCharCode(SPUR_NULL + Math.max(-46,
 /** Schreibt einen Ritt mit. Rundungsreste wandern in den nächsten Schritt, damit nichts wegläuft. */
 class SpurSchreiber {
   spur: Spur; private x: number; private z: number; private w: string[] = []; private t = 0;
-  constructor(x: number, z: number) { this.x = Math.round(x * SPUR_MASS); this.z = Math.round(z * SPUR_MASS); this.spur = { x0: this.x / SPUR_MASS, z0: this.z / SPUR_MASS, w: '', ab: [] }; }
+  constructor(x: number, z: number, private beiPunkt?: (x: number, z: number) => void) { this.x = Math.round(x * SPUR_MASS); this.z = Math.round(z * SPUR_MASS); this.spur = { x0: this.x / SPUR_MASS, z0: this.z / SPUR_MASS, w: '', ab: [] }; }
   /** Nach jedem Bild. Zwischen zwei Bildern wird gerade verbunden. */
-  schritt(dt: number, ax: number, az: number, x: number, z: number): void { let rest = dt; while (this.t + rest >= 1 / SPUR_TAKT - 1e-9) { const k = (1 / SPUR_TAKT - this.t) / dt; rest -= 1 / SPUR_TAKT - this.t; this.t = 0; const f = 1 - rest / dt; void k; this.punkt(ax + (x - ax) * f, az + (z - az) * f); } this.t += rest; }
-  private punkt(x: number, z: number): void { if (this.w.length >= SPUR_MAX) return; const X = Math.round(x * SPUR_MASS), Z = Math.round(z * SPUR_MASS), dx = Math.max(-46, Math.min(46, X - this.x)), dz = Math.max(-46, Math.min(46, Z - this.z)); this.w.push(spurZeichen(dx) + spurZeichen(dz)); this.x += dx; this.z += dz; }
+  schritt(dt: number, ax: number, az: number, x: number, z: number): void { let rest = dt; while (this.t + rest >= 1 / SPUR_TAKT - 1e-9) { rest -= 1 / SPUR_TAKT - this.t; this.t = 0; const f = 1 - rest / dt; this.punkt(ax + (x - ax) * f, az + (z - az) * f); } this.t += rest; }
+  private punkt(x: number, z: number): void { if (this.w.length >= SPUR_MAX) return; const X = Math.round(x * SPUR_MASS), Z = Math.round(z * SPUR_MASS), dx = Math.max(-46, Math.min(46, X - this.x)), dz = Math.max(-46, Math.min(46, Z - this.z)); this.w.push(spurZeichen(dx) + spurZeichen(dz)); this.x += dx; this.z += dz; this.beiPunkt?.(this.x / SPUR_MASS, this.z / SPUR_MASS); }
   absprung(): void { this.spur.ab.push(Math.round((this.w.length + this.t * SPUR_TAKT) * 10) / 10); }
   get dauer(): number { return this.w.length / SPUR_TAKT; }
   fertig(): Spur { return { ...this.spur, w: this.w.join('') }; }
@@ -102,26 +102,68 @@ function sprungUrteil(q: Sprung, springen: number, v: number, winkel: number, qu
 interface Wertung { ok: boolean; grund?: string; /** Sekunden zwischen Start- und Ziellinie */ zeit: number; fehler: number; /** Zeit mit Strafsekunden, danach wird gereiht */ summe: number; urteile: SprungErgebnis[]; /** Punkt der Spur, an dem gestartet wurde */ von: number }
 /** Lage zu einer Linie quer zur Richtung d: vor (kleiner null) oder hinter ihr, Abstand zur Mitte. */
 const zuLinie = (x: number, z: number, lx: number, lz: number, d: number): [number, number] => { const c = Math.cos(d), s = Math.sin(d), a = x - lx, b = z - lz; return [a * c - b * s, a * s + b * c]; };
-/** Wertet eine Spur: Start, jedes Hindernis in der richtigen Reihenfolge und Richtung, Ziel. Prüft nebenbei, ob ein Pferd so reiten kann. */
-function laufWerten(p: Parcours, spur: Spur, wert: { tempo: number; springen: number }): Wertung {
-  const nein = (grund: string): Wertung => ({ ok: false, grund, zeit: 0, fehler: 0, summe: 0, urteile: [], von: 0 }), l = spurPunkte(spur); if (!l || l.length < 10) return nein('Keine Spur');
-  const flott = (.93 + wert.tempo * .0022) * GANG_TEMPO[4] * 1.17, V = l.slice(1).map((q, i) => Math.hypot(q[0] - l[i][0], q[1] - l[i][1]) * SPUR_TAKT);
-  // Kann ein Pferd so reiten? Höchsttempo, Antritt und Wendigkeit, mit Luft für Rundung und Hangabtrieb
-  for (let i = 0; i < V.length; i++) { if (V[i] > flott + .5) return nein('Zu schnell'); if (i > 4 && V[i] - V[i - 5] > 3.4) return nein('Aus dem Stand im Galopp'); if (i > 5 && V[i] > 3 && V[i - 5] > 3) { const a = Math.atan2(l[i - 4][1] - l[i - 5][1], l[i - 4][0] - l[i - 5][0]), b = Math.atan2(l[i + 1][1] - l[i][1], l[i + 1][0] - l[i][0]); if (Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) > 1.7) return nein('Haken geschlagen'); } }
-  /** Stelle, an der die Spur eine Linie in ihrer Richtung überschreitet, ab Punkt von. */
-  const quert = (lx: number, lz: number, d: number, b: number, von: number, bis = l.length): [number, number, number] | null => { for (let i = Math.max(1, Math.ceil(von)); i < bis; i++) { const [q0, s0] = zuLinie(...l[i - 1], lx, lz, d), [q1, s1] = zuLinie(...l[i], lx, lz, d); if (q0 < 0 && q1 >= 0) { const t = q0 / (q0 - q1), s = s0 + (s1 - s0) * t; if (Math.abs(s) <= b / 2 && i - 1 + t >= von) return [i - 1 + t, s, V[i - 1]]; } } return null; };
-  const start = quert(p.start[0], p.start[1], drehVon(p.start[2]), LINIE_B, 0); if (!start) return nein('Nicht über die Startlinie'); let hier = start[0]; const urteile: SprungErgebnis[] = [], ab = [...spur.ab];
-  for (const [n, q] of p.h.entries()) {
-    const I = SPRUENGE[q.a], d = drehVon(q.d), k = quert(q.x, q.z, d, I.b + .1, hier); if (!k) return nein(`${n + 1}. Hindernis fehlt: ${I.name}`);
-    for (const [m, o] of p.h.entries()) if (m > n) { const f = quert(o.x, o.z, drehVon(o.d), SPRUENGE[o.a].b * .9, hier, Math.ceil(k[0])); if (f) return nein(`Verritten: ${m + 1}. vor dem ${n + 1}.`); }
-    const j = Math.max(1, Math.round(k[0])), i0 = Math.max(0, j - 3), i1 = Math.min(l.length - 1, j), r = Math.atan2(-(l[i1][1] - l[i0][1]), l[i1][0] - l[i0][0]), v = Math.hypot(l[i1][0] - l[i0][0], l[i1][1] - l[i0][1]) * SPUR_TAKT / Math.max(1, i1 - i0);
-    const a = ab.filter(t => t < k[0] && t > k[0] - 9 && t >= hier).pop(); let weit: number | null = null; if (a !== undefined) { const i = Math.min(l.length - 2, Math.floor(a)), t = a - i, [w] = zuLinie(l[i][0] + (l[i + 1][0] - l[i][0]) * t, l[i][1] + (l[i + 1][1] - l[i][1]) * t, q.x, q.z, d); weit = -w - I.t / 2; }
-    const u = sprungUrteil(q, wert.springen, v, Math.atan2(Math.sin(r - d), Math.cos(r - d)), k[1], weit); if (u === 'verweigert') return nein(`${I.name}: So geht kein Pferd hinüber`); urteile.push(u); hier = k[0];
+/** Prüft eine Spur Punkt für Punkt: Start, jedes Hindernis in der richtigen Reihenfolge und Richtung, Ziel. Dieselbe Prüfung läuft beim Reiten mit und danach auf dem Server. */
+class LaufPruefer {
+  /** Nächstes Hindernis. start: Stelle der Spur, an der die Uhr losging, -1 davor. */
+  n = 0; start = -1; ende = -1; grund = ''; urteile: SprungErgebnis[] = []; private l: Ort[]; private V: number[] = []; private hier = 0; private flott: number;
+  constructor(private p: Parcours, private wert: { tempo: number; springen: number }, anfang: Ort) { this.l = [anfang]; this.flott = (.93 + wert.tempo * .0022) * GANG_TEMPO[4] * 1.17; }
+  get fertig() { return this.ende >= 0; }
+  get zeit() { return this.start < 0 ? 0 : Math.round(((this.fertig ? this.ende : this.l.length - 1) - this.start) / SPUR_TAKT * 100) / 100; }
+  /** Stelle auf dem letzten Stück, an der die Linie in ihrer Richtung überschritten wird, mit dem Abstand zur Mitte. */
+  private quert(lx: number, lz: number, d: number, b: number): [number, number] | null { const i = this.l.length - 1, [q0, s0] = zuLinie(...this.l[i - 1], lx, lz, d), [q1, s1] = zuLinie(...this.l[i], lx, lz, d); if (q0 >= 0 || q1 < 0) return null; const t = q0 / (q0 - q1), s = s0 + (s1 - s0) * t, k = i - 1 + t; return Math.abs(s) <= b / 2 && k >= this.hier ? [k, s] : null; }
+  /** Nächster Punkt der Spur. ab sind alle Absprünge bis hierher. Liefert, was dabei geschah. */
+  dazu(x: number, z: number, ab: number[]): 'start' | 'ziel' | SprungErgebnis | null {
+    if (this.grund || this.fertig) return null; const { l, V, p } = this, vor = l[l.length - 1]; l.push([x, z]); V.push(Math.hypot(x - vor[0], z - vor[1]) * SPUR_TAKT); const i = V.length - 1, M = (k: number) => (V[k] + V[k - 1] + V[k - 2]) / 3, nein = (g: string) => { this.grund = g; return null; };
+    // Kann ein Pferd so reiten? Höchsttempo, Antritt und Wendigkeit, mit Luft für Rundung und kleine Rempler
+    if (V[i] > this.flott + 5 || i > 1 && M(i) > this.flott + .5) return nein('Zu schnell'); if (i > 6 && M(i) - M(i - 5) > 3.6) return nein('Aus dem Stand im Galopp'); if (i > 5 && V[i] > 3 && V[i - 5] > 3) { const a = Math.atan2(l[i - 4][1] - l[i - 5][1], l[i - 4][0] - l[i - 5][0]), b = Math.atan2(z - vor[1], x - vor[0]); if (Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) > 1.7) return nein('Haken geschlagen'); }
+    if (this.start < 0) { const k = this.quert(p.start[0], p.start[1], drehVon(p.start[2]), LINIE_B); if (!k) return null; this.start = this.hier = k[0]; return 'start'; }
+    for (const [m, o] of p.h.entries()) if (m > this.n && this.quert(o.x, o.z, drehVon(o.d), SPRUENGE[o.a].b * .9)) return nein(`Verritten: ${m + 1}. vor dem ${this.n + 1}.`);
+    const q = p.h[this.n]; if (!q) { const k = this.quert(p.ziel[0], p.ziel[1], drehVon(p.ziel[2]), LINIE_B); if (!k) return null; this.ende = k[0]; return 'ziel'; }
+    const I = SPRUENGE[q.a], d = drehVon(q.d), k = this.quert(q.x, q.z, d, I.b + .1); if (!k) return null; const j = Math.max(1, Math.round(k[0])), i0 = Math.max(0, j - 3), r = Math.atan2(-(l[j][1] - l[i0][1]), l[j][0] - l[i0][0]), v = Math.hypot(l[j][0] - l[i0][0], l[j][1] - l[i0][1]) * SPUR_TAKT / Math.max(1, j - i0);
+    const a = ab.filter(t => t < k[0] && t > k[0] - 9 && t >= this.hier).pop(); let weit: number | null = null; if (a !== undefined) { const e = Math.min(l.length - 2, Math.floor(a)), t = a - e, [w] = zuLinie(l[e][0] + (l[e + 1][0] - l[e][0]) * t, l[e][1] + (l[e + 1][1] - l[e][1]) * t, q.x, q.z, d); weit = -w - I.t / 2; }
+    const u = sprungUrteil(q, this.wert.springen, v, Math.atan2(Math.sin(r - d), Math.cos(r - d)), k[1], weit); if (u === 'verweigert') return nein(`${I.name}: So geht kein Pferd hinüber`); this.urteile.push(u); this.hier = k[0]; this.n++; return u;
   }
-  const ziel = quert(p.ziel[0], p.ziel[1], drehVon(p.ziel[2]), LINIE_B, hier); if (!ziel) return nein('Nicht über die Ziellinie'); const zeit = Math.round((ziel[0] - start[0]) / SPUR_TAKT * 100) / 100, fehler = urteile.filter(u => u === 'abwurf').length; return { ok: true, zeit, fehler, summe: Math.round((zeit + fehler * ABWURF_SEK) * 100) / 100, urteile, von: start[0] };
+  ergebnis(): Wertung {
+    const nein = (grund: string): Wertung => ({ ok: false, grund, zeit: 0, fehler: 0, summe: 0, urteile: [], von: 0 }); if (this.grund) return nein(this.grund); if (this.start < 0) return nein('Nicht über die Startlinie'); if (this.n < this.p.h.length) return nein(`${this.n + 1}. Hindernis fehlt: ${SPRUENGE[this.p.h[this.n].a].name}`); if (!this.fertig) return nein('Nicht über die Ziellinie');
+    const zeit = this.zeit, fehler = this.urteile.filter(u => u === 'abwurf').length; return { ok: true, zeit, fehler, summe: Math.round((zeit + fehler * ABWURF_SEK) * 100) / 100, urteile: this.urteile, von: this.start };
+  }
 }
+/** Wertet eine ganze Spur. */
+function laufWerten(p: Parcours, spur: Spur, wert: { tempo: number; springen: number }): Wertung { const l = spurPunkte(spur), P = l && new LaufPruefer(p, wert, l[0]); if (!l || l.length < 10 || !P) return { ok: false, grund: 'Keine Spur', zeit: 0, fehler: 0, summe: 0, urteile: [], von: 0 }; for (const [x, z] of l.slice(1)) { P.dazu(x, z, spur.ab); if (P.fertig || P.grund) break; } return P.ergebnis(); }
 /** Stempel, mit denen andere einen Parcours loben. Freie Texte gibt es nicht. */
 const STEMPEL: [string, string][] = [['fluessig', 'Reitet sich wie von selbst'], ['knifflig', 'Hat mir Beine gemacht'], ['schoen', 'Sieht wunderbar aus']];
+// ---------------------------------------------------------------- Spielstand und Befehle
+
+/** entwurf: eigene Parcours, gut nach einem fehlerfreien eigenen Ritt. best: [Zeit, Fehler, Summe] je Parcours. woche: [Woche, geholte Belohnungen als Bits]. */
+interface Spielstand { parcours?: { entwurf: Entwurf[]; best: Record<string, [number, number, number]>; woche: [number, number] } }
+interface Heute { parcours?: string[] }
+type Entwurf = Parcours & { gut?: boolean };
+const ENTWURF_MAX = 6, WOCHENLOHN: [number, string][] = [[40, 'Mitgeritten'], [60, 'Unter der Vorgabezeit'], [80, 'Ohne Fehler']];
+const parcoursStand = (s: Spielstand) => s.parcours ||= { entwurf: [], best: {}, woche: [0, 0] };
+/** Parcours der Talwoche: reihum aus den Vorbildern, jede Woche ein anderer. Die Nummern springen, damit leicht und schwer wechseln. */
+const wochenParcours = (n: number) => VORBILDER[(Math.max(1, n) * 5 + 2) % VORBILDER.length];
+/** Kennungen: v3 Vorbild, w7 Woche, e0 eigener Entwurf, t… aus dem Tal. */
+function parcoursVon(s: Spielstand, kenn: string, mit?: unknown): Parcours | null { const n = +kenn.slice(1); return kenn[0] === 'v' ? VORBILDER[n] || null : kenn[0] === 'w' ? n > 0 && Number.isInteger(n) ? wochenParcours(n) : null : kenn[0] === 'e' ? s.parcours?.entwurf[n] || null : kenn[0] === 't' && kenn.length < 60 ? parcoursSauber(mit) : null; }
+const parcoursGleich = (a: Parcours, b: Parcours) => { const k = (p: Parcours) => JSON.stringify([p.ort, p.start, p.ziel, p.h.map(q => [q.a, q.x, q.z, q.d, q.s])]); return k(a) === k(b); };
+/** Länge des Wegs mit Bögen, in Einheiten. */
+const parcoursLaenge = (p: Parcours): number => { const l = [p.start, ...p.h.map(q => [q.x, q.z, q.d] as [number, number, number]), p.ziel]; let n = 0; for (let i = 1; i < l.length; i++) { const [x0, z0, d0] = l[i - 1], [x1, z1, d1] = l[i], r = Math.atan2(-(z1 - z0), x1 - x0), w = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); n += Math.hypot(x1 - x0, z1 - z0) + (w(r - drehVon(d0)) + w(drehVon(d1) - r)) * 1.25; } return n; };
+/** Vorgabezeit in Sekunden: ein ruhiger Galopp. */
+const vorgabeZeit = (p: Parcours): number => Math.round(parcoursLaenge(p) / 3.7 + 2);
+const zeitText = (n: number): string => `${n.toFixed(2).replace('.', ',')} s`;
+
+Object.assign(BEFEHLE, {
+  parcoursmerken: (s, platz: number, q: unknown) => { const p = parcoursSauber(q), S = parcoursStand(s); if (!p || !Number.isInteger(platz) || platz < 0 || platz > S.entwurf.length || platz >= ENTWURF_MAX) return { f: 'Das lässt sich nicht speichern' }; const alt = S.entwurf[platz]; if (!nameOk(p.name)) p.name = 'Ohne Namen'; S.entwurf[platz] = { ...p, ...(alt?.gut && parcoursGleich(alt, p) ? { gut: true } : {}) }; if (alt && !parcoursGleich(alt, p)) delete S.best['e' + platz]; return {}; },
+  parcoursweg: (s, platz: number) => { const S = parcoursStand(s); if (!S.entwurf[platz]) return { f: 'Diesen Entwurf gibt es nicht' }; S.entwurf.splice(platz, 1); const b = S.best; delete b['e' + platz]; for (let i = platz + 1; i < ENTWURF_MAX; i++) if (b['e' + i]) { b['e' + (i - 1)] = b['e' + i]; delete b['e' + i]; } return { t: 'Der Entwurf ist weg.' }; },
+  parcoursritt: (s, kenn: string, spur: Spur, mit?: unknown) => {
+    const p = s.ritt && pferd(s, s.ritt.p); if (!p) return { f: 'Nur vom Sattel aus' }; const q = typeof kenn === 'string' ? parcoursVon(s, kenn, mit) : null; if (!q || parcoursFehler(q)) return { f: 'Diesen Parcours gibt es nicht' }; if (kenn[0] === 'w' && ![s.woche.n, s.woche.n - 1].includes(+kenn.slice(1))) return { f: 'Diese Woche ist vorbei' };
+    const w = laufWerten(q, spur, { tempo: p.wert.tempo, springen: p.wert.springen }); if (!w.ok) return { f: w.grund }; const S = parcoursStand(s), alt = S.best[kenn], neu = !alt || w.summe < alt[2]; if (neu) { if (!alt && Object.keys(S.best).length > 150) { const k = Object.keys(S.best).find(k => k[0] === 't'); if (k) delete S.best[k]; } S.best[kenn] = [w.zeit, w.fehler, w.summe]; } if (kenn[0] === 'e' && !w.fehler) S.entwurf[+kenn.slice(1)].gut = true;
+    const l = s.heute.parcours ||= []; if (!l.includes(p.id)) { l.push(p.id); const { lern, plus, bind } = pferdWirkung(s, p, true), g = 1 - w.fehler / q.h.length; plus('bewegung', 22); plus('laune', 4 + 10 * g); plus('sauber', -5); plus('wasser', -6); bind(2 + 3 * g); lern('springen', 2 + 3.5 * g); lern('rittig', 1.5); lern('tempo', 1); getan(s, 'boden'); } zaehl(s, 'parcours'); if (!w.fehler) zaehl(s, 'nullrunde');
+    let lohn = 0; const was: string[] = []; if (kenn[0] === 'w') { const n = +kenn.slice(1); if (S.woche[0] !== n) S.woche = [n, 0]; [true, w.zeit <= vorgabeZeit(q), !w.fehler].forEach((ok, i) => { if (ok && !(S.woche[1] & 1 << i)) { S.woche[1] |= 1 << i; lohn += WOCHENLOHN[i][0]; was.push(WOCHENLOHN[i][1]); } }); if (lohn) geld(s, lohn); }
+    return { w: { zeit: w.zeit, fehler: w.fehler, summe: w.summe, neu: neu && !!alt, erst: !alt, lohn, was } };
+  },
+} as typeof BEFEHLE);
+/** Unlesbares aus einem geladenen Stand entfernen. */
+function parcoursLaden(s: Spielstand): Spielstand { const S = s.parcours; if (!S) return s; if (!Array.isArray(S.entwurf) || !S.best || typeof S.best !== 'object' || !Array.isArray(S.woche)) { delete s.parcours; return s; } S.entwurf = S.entwurf.slice(0, ENTWURF_MAX).flatMap(q => { const p = parcoursSauber(q); return p ? [{ ...p, ...(q.gut ? { gut: true } : {}) }] : []; }); for (const [k, v] of Object.entries(S.best)) if (!Array.isArray(v) || v.length !== 3 || !v.every(n => typeof n === 'number' && isFinite(n))) delete S.best[k]; return s; }
 /** Zwölf fertige Parcours als Vorbild, jede Woche ist einer davon der Parcours des Tals. Erzeugt und nachgeritten mit werkzeug/parcours.mjs. */
 const VORBILDER: Parcours[] = [
   { name: 'Erste Runde', ort: 'platz', start: [5.9, 25.5, 14], ziel: [-4.2, 25.7, 19], h: [{ a: 0, x: 7.15, z: 34.25, d: 1, s: 1, f: 0 }, { a: 4, x: 11.75, z: 22.5, d: 8, s: 1, f: 2 }, { a: 1, x: 5.5, z: 30.8, d: 18, s: 2, f: 4 }, { a: 0, x: -1.55, z: 23.8, d: 7, s: 1, f: 0 }, { a: 10, x: -12.05, z: 28.15, d: 16, s: 1, f: 0 }, { a: 2, x: -16.5, z: 22.35, d: 4, s: 2, f: 4 }] },
