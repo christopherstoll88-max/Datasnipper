@@ -41,7 +41,8 @@ function spieler(s,guete,o={}){
       if(s.pferde.length<Math.min(boxen(s)-(s.stufe>2?2:0),3+s.stufe*2,14)){const m=s.markt.filter(p=>marktPreis(p)<s.taler-300).sort((a,c)=>pferdGene(c).m-pferdGene(a).m||(s.rassen.includes(a.rasse)?1:0)-(s.rassen.includes(c.rasse)?1:0))[0];if(m&&!b('pferdkauf',m.id).f)merk('rasse',m.rasse)}
       if(s.stufe>=3&&!s.pferde.some(p=>p.art==='Stute'&&pferdGene(p).m&&p.alter<18)){const m=s.markt.find(p=>pferdGene(p).m&&p.art==='Stute');if(m){if(s.pferde.length+s.traechtig.length>=boxen(s)){const p=[...s.pferde].filter(p=>!verkaufHindernis(s,p)).sort((a,c)=>wertung(a)-wertung(c))[0];if(p)b('verkauf',p.id)}b('pferdkauf',m.id)}}
       for(const p of [...s.pferde])if(istFohlen(p)&&!linie(p)&&s.pferde.length>7&&!verkaufHindernis(s,p))b('verkauf',p.id);
-      if(s.pferde.length>=boxen(s)-1&&s.pferde.length>6){const p=[...s.pferde].filter(p=>!verkaufHindernis(s,p)&&!(linie(p)&&s.pferde.filter(linie).length<4)).sort((a,c)=>wertung(a)-wertung(c))[0];if(p)b('verkauf',p.id)}
+      // Fast voll oder pleite: Das schwächste Pferd zieht aus. Zwanzig hungrige Pferde ohne einen Taler hält kein Mensch durch
+      if((s.pferde.length>=boxen(s)-1||s.taler<60&&s.heu<10)&&s.pferde.length>6){const p=[...s.pferde].filter(p=>!verkaufHindernis(s,p)&&!(linie(p)&&s.pferde.filter(linie).length<4)).sort((a,c)=>wertung(a)-wertung(c))[0];if(p)b('verkauf',p.id)}
       const bunt=s.stufe>4&&s.tag%3===0;for(const p of s.pferde)if(p.art==='Stute'&&!istFohlen(p)){const hs=deckhengste(s),v=pferdGene(p).m&&!bunt?hs.find(v=>v.gene.m):bunt?hs.find(v=>v.gene.c)||hs[0]:s.tag%5===0?hs[s.tag%hs.length]:null;if(v&&!deckHindernis(s,p,v)){b('decken',p.id,v.name);break}}
       for(const x in PROJEKTE)if(!projektHindernis(s,x)&&s.taler>PROJEKTE[x].preis+(s.stufe===8?9000:1500)){b('projekt',x);merk('projekt',x)}
       if(s.stufe===3&&!s.projekte.includes('allee')&&s.taler>ALLEE_PREIS+200&&(s.stat.linie||0)>0)b('allee');
@@ -59,7 +60,8 @@ function spieler(s,guete,o={}){
     if(o.wesen!==false&&s.tag%2){const p=s.pferde.find(p=>!istFohlen(p)&&!kenntGanz(p));if(p)kenne(p);const q=s.pferde[0];if(s.tag%3===0&&s.min<1000)tu('freiarbeit',q.id)}else if(umschlagAufgabe(s))kenne(s.pferde[0]);if(umschlagAufgabe(s)?.text.includes('Freiarbeit'))tu('freiarbeit',s.pferde[0].id);for(const z of s.zeug)merk('zeug',z);
     if(!kraft(s,'pflege').length&&s.pferde.some(p=>p.gesattelt))b('absatteln','');
     for(const q of s.bauten)if(q.art==='wiese')tu('maehen',q.id);for(const a of [...s.auftraege])if(a.art!=='heu'||s.heu>8)tu('auftrag',a.id);for(const f of s.funde)merk('fund',f);for(const f of s.blaetter)merk('blatt',f);for(const f of s.laender)merk('land',f);
-    if(s.min<842)warte(842);const eigen=!kraft(s,'lehrer').length||will().some(z=>z[0]==='stunde');if(eigen)for(const g of [...s.gaeste].slice(0,3))for(const p of [...s.pferde].sort((a,c)=>c.bed.laune-a.bed.laune))if(tu('stunde',g.id,p.id))break;
+    // Wer morgens blank war, kauft Heu vom ersten Verdienst des Tages. Sonst hungert die Herde, obwohl Geld hereinkommt.
+    heu();if(s.min<842)warte(842);const eigen=!kraft(s,'lehrer').length||will().some(z=>z[0]==='stunde');if(eigen)for(const g of [...s.gaeste].slice(0,3))for(const p of [...s.pferde].sort((a,c)=>c.bed.laune-a.bed.laune))if(tu('stunde',g.id,p.id))break;
     if(!kraft(s,'arzt').length&&s.pferde.some(p=>p.hufe<30))b('bestell','schmied');for(const f of s.zuchtbuch)merk('farbe',f);for(const f of s.muster)merk('muster',f);for(const f of s.erfolge)merk('erfolg',f);for(const f of s.pokale)merk('pokal',f.ebene);for(const k in s.kinder)for(let i=0;i<kindAbzeichen(s,k);i++)merk('abzeichen',k+i);
     for(const p of s.pferde)for(const l in p.kunst||{})if(p.kunst[l]>=100)merk('lektion',l);
     warte(1082);if(!kraft(s,'pflege').length)for(const p of s.pferde)if(p.ort==='koppel')tu('fuehren',p.id);
