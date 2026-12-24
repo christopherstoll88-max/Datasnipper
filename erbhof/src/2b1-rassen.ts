@@ -63,7 +63,7 @@ const frisurVon = (b: PferdBild): Frisur => (b.fohlen || 0) > 2 ? 'steh' : b.fri
 const rampe = (v: number, c: number, w = .006) => { const x = v - c; return .5 * (x + Math.sqrt(x * x + w)); }, glocke = (v: number, m: number, b: number) => { const q = (v - m) / b; return Math.exp(-q * q); };
 /** Beinmitte in der Seitenansicht je Höhe, vorn und hinten. */
 const BEINMITTE = [[[0, .53], [.05, .52], [.12, .486], [.165, .464], [.3, .47], [.5, .475], [.7, .48], [.95, .482]], [[0, -.665], [.05, -.677], [.12, -.71], [.165, -.742], [.3, -.756], [.48, -.768], [.58, -.763], [.7, -.69], [.82, -.64], [.95, -.6]]];
-const tafel = (t: number[][], v: number) => { if (v <= t[0][0]) return t[0][1]; for (let i = 1; i < t.length; i++) if (v < t[i][0]) return misch(t[i - 1][1], t[i][1], (v - t[i - 1][0]) / (t[i][0] - t[i - 1][0])); return t[t.length - 1][1]; };
+const kurve = (t: number[][], v: number) => { if (v <= t[0][0]) return t[0][1]; for (let i = 1; i < t.length; i++) if (v < t[i][0]) return misch(t[i - 1][1], t[i][1], (v - t[i - 1][0]) / (t[i][0] - t[i - 1][0])); return t[t.length - 1][1]; };
 const HALS_R = [.681, .732], HALS_L = .778;
 /** Macht aus einem Punkt der Grundform den Punkt des einzelnen Pferds. kopf ist das Gewicht des Kopfknochens an dieser Stelle. */
 type Verformung = (x: number, y: number, z: number, kopf: number) => V3;
@@ -72,7 +72,7 @@ function verformung(b: Koerperbau): Verformung {
   const dicke = [[0, b.huf], [.075, b.huf], [.12, misch(b.gelenke, b.roehre, .5)], [.165, b.gelenke * Math.sqrt(b.roehre)], [.24, b.roehre], [.4, b.roehre], [.5, b.gelenke * Math.sqrt(b.beinStark)], [.6, misch(b.gelenke, b.beinStark, .6)], [.72, b.beinStark], [.95, 1 + (b.beinStark - 1) * .5], [1.1, 1]];
   const rumpf = (x: number, y: number, z: number): V3 => {
     const oben = glatt(1.12, 1.5, y), s = z < 0 ? -1 : 1, az = Math.abs(z); let xx = X(x), yy = H(y) - h0;
-    if (y < 1.1) { const vorn = x > -.1, mitte = tafel(BEINMITTE[vorn ? 0 : 1], y), f = tafel(dicke, y), rand = vorn ? glatt(.26, .4, x) : glatt(-.36, -.44, x), g = 1 + (f - 1) * rand; xx = X(mitte) + (X(x) - X(mitte)) * g; const unten = glatt(1.14, .62, y), zb = .156 * breitB + (az - .156) * g, zr = az * b.breit * (x < -.3 ? 1 + (b.hinter - 1) * glatt(-.3, -.55, x) : 1); z = s * misch(zr, Math.abs(z) < .06 ? zb * glatt(0, .06, Math.abs(z)) : zb, unten * rand); }
+    if (y < 1.1) { const vorn = x > -.1, mitte = kurve(BEINMITTE[vorn ? 0 : 1], y), f = kurve(dicke, y), rand = vorn ? glatt(.26, .4, x) : glatt(-.36, -.44, x), g = 1 + (f - 1) * rand; xx = X(mitte) + (X(x) - X(mitte)) * g; const unten = glatt(1.14, .62, y), zb = .156 * breitB + (az - .156) * g, zr = az * b.breit * (x < -.3 ? 1 + (b.hinter - 1) * glatt(-.3, -.55, x) : 1); z = s * misch(zr, Math.abs(z) < .06 ? zb * glatt(0, .06, Math.abs(z)) : zb, unten * rand); }
     else z *= (1 + (b.breit - 1) * glatt(1.72, 1.5, y)) * (x < -.3 ? 1 + (b.hinter - 1) * glatt(-.3, -.55, x) : 1);
     yy += oben * (b.rist * glocke(x, .37, .15) - b.senke * glocke(x, .04, .27) + b.kruppe * glocke(x, -.52, .22)) - b.bauch * glatt(-.46, -.2, x) * glatt(.42, .22, x) * glatt(1.15, .95, y) - b.senke * .5 * glatt(-.46, -.15, x) * glatt(.42, .2, x) * (1 - oben);
     if (x < -.42) yy -= b.abfall * rampe(-x, .56, .01) * glatt(.95, 1.3, y); if (b.spalt && x < -.2) yy += b.spalt * glatt(-.22, -.45, x) * oben * (.016 * glocke(Math.abs(z), .13, .08) - .03 * glocke(z, 0, .045)); return [xx, yy, z];
