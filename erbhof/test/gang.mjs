@@ -1,7 +1,7 @@
 // Prüft die Bewegung Bild für Bild aus den echten Knochen- und Netzlagen, ohne Browser. Erst bauen, dann: node test/gang.mjs [ausführlich]
 // Je Gangart 96 Bilder im Takt: Reihenfolge des Auffußens, Stützen, Schwebe, Hufe über dem Boden, kein Rutschen. Danach Gangwechsel bei 60 und bei 15 Bildern je Sekunde.
 import * as THREE from 'three'; import fs from 'node:fs'; const hier = new URL('..', import.meta.url).pathname, viel = process.argv.length > 2;
-const js = fs.readdirSync(hier + 'build').filter(f => /^(1.*|2a-form|2b-pferd|2b2-gang)\.js$/.test(f)).sort().map(f => fs.readFileSync(hier + 'build/' + f, 'utf8')).join('\n').replace(/"use strict";\n/g, '');
+const js = fs.readdirSync(hier + 'build').filter(f => /^(1.*|2a-form|2b.*)\.js$/.test(f)).sort().map(f => fs.readFileSync(hier + 'build/' + f, 'utf8')).join('\n').replace(/"use strict";\n/g, '');
 const { PferdFigur, schrittWeg, gangStand, PFERD_MASS } = new Function('THREE', js + '\nreturn { PferdFigur, schrittWeg, gangStand, PFERD_MASS };')(THREE);
 /** Grenzen in Pferdemaßen (1 = ein Meter am Pferd der Größe 1): steht ab dieser Höhe, tiefster Punkt unter dem Boden, Rutschen je Stütze. */
 const STEHT = .005, UNTER = -.004, RUTSCH = .004, BILDER = 96;
