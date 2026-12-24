@@ -1,0 +1,383 @@
+# Erbhof: Roadmap 2027 und 2028
+
+Stand 24.12.2026, Christopher Stoll
+
+16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.
+
+## So soll das Spiel aussehen
+
+Links das heutige Spiel, rechts die Grafikprobe für Schritt 1: gleicher Hof, gleiche Uhrzeit, gleiche Kamera.
+
+![Sommerabend, 18:30 Uhr. Tiefe Sonne, lange Schatten, Dunst über den Hügeln.](roadmap/paare/abend.jpg)
+
+![Regennacht im Herbst. Fenster und Laternen beleuchten Hof und Wände.](roadmap/paare/nacht.jpg)
+
+![Der Blick beim freien Reiten. Kamera hinter dem Pferd, dichte Blumenwiese, weiche Ferne.](roadmap/paare/ritt.jpg)
+
+![Der Fluss. Das Wasser spiegelt Himmel und Bäume.](roadmap/paare/fluss.jpg)
+
+## Der Fahrplan
+
+Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis fünf Talwochen. Die Monate sagen, wann etwas im Spiel erscheint. Gebaut wird ein Schritt, sobald er freigegeben ist.
+
+| Monat | Schritt | Thema | Ereignis | Neue Rasse |
+| --- | --- | --- | --- | --- |
+| Januar 2027 | 1. Das Tal im neuen Licht | Schnee auf den Dächern | Neujahrsritt | Noriker |
+| Februar 2027 | 2. Freies Reiten | Karneval im Stall | Rosenmontag, 8. Februar | Schwarzwälder Fuchs |
+| März 2027 | 2. Freies Reiten | Der Fluss taut auf | Ostern, 28. März | Dülmener |
+| April 2027 | 3. Pferde, die leben | Die ersten Fohlen | Frühlingsmarkt | Welsh Cob |
+| Mai 2027 | 4. Jedes Pferd ein Charakter | Maibaum und Musik | Tanz in den Mai | Oldenburger |
+| Juni 2027 | 4. Jedes Pferd ein Charakter | Die kürzeste Nacht | Sommersonnenwende, 21. Juni | Englisches Vollblut |
+| Juli 2027 | 5. Dorf und Leute | Reiterferien | Sommerfest im Dorf | Quarter Horse |
+| August 2027 | 6. Parcoursbau und Geisterritte | Himmel über dem Tal | Sonnenfinsternis, 2. August | Achal-Tekkiner |
+| September 2027 | 6. Parcoursbau und Geisterritte | Erntezeit | Erntewagen-Umzug | Rheinisch-Deutsches Kaltblut |
+| Oktober 2027 | 7. Herbststurm und tiefer Schnee | Nebelmorgen | Erntedank, 3. Oktober | Exmoor-Pony |
+| November 2027 | 8. Die Fohlenschule | Laternen unterwegs | Martinsritt, 11. November | Percheron |
+| Dezember 2027 | 8. Die Fohlenschule | Vierundzwanzig Türen | Lichterfest | Finnpferd |
+| Januar 2028 | 9. Die Küste | Sturm an der Küste | Neujahrsritt am Strand | Gotlandpony |
+| Februar 2028 | 10. Wanderritte | Der seltenste Tag | Schalttag, 29. Februar | Lusitano |
+| März 2028 | 10. Wanderritte | Zugvögel kommen heim | Frühlingsanfang, 20. März | Kladruber |
+| April 2028 | 11. Wald, Moor und wilde Tiere | Eier, Enten, Nester | Ostern, 16. April | Paint Horse |
+| Mai 2028 | 12. Kamera und Naturbuch | Wald voller Stimmen | Himmelfahrtsritt, 25. Mai | Criollo |
+| Juni 2028 | 12. Kamera und Naturbuch | Glühwürmchennächte | Johannisnacht, 24. Juni | Appaloosa |
+| Juli 2028 | 13. Handwerk und Höfe | Reitersommer | Talspiele zu den olympischen Reitwettbewerben bis 29. Juli | Mustang |
+| August 2028 | 14. Arbeitspferde und Warenwege | Heu, Holz und Honig | Sternschnuppennacht, 12. August | Marwari |
+| September 2028 | 14. Arbeitspferde und Warenwege | Die Postkutsche fährt | Erntewagen-Umzug | Shire Horse |
+| Oktober 2028 | 15. Das Schloss als Bühne | Kartoffelfeuer | Erntedank, 1. Oktober | New-Forest-Pony |
+| November 2028 | 16. Quadrille und Musikkür | Proben im Schlosshof | Martinsritt, 11. November | Huzule |
+| Dezember 2028 | 16. Quadrille und Musikkür | Tausend Lichter | Finale im Schloss | Jütländer |
+
+## Die 16 Schritte
+
+Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 1 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
+
+### 1. Das Tal im neuen Licht
+
+Grafik, Januar 2027. Kann sofort beginnen.
+
+Morgen, Mittag, Abend und Nacht sehen verschieden aus, in jeder Jahreszeit.
+
+- Abendsonne mit langen Schatten, Morgendunst, klare Mittage, blaue Nächte
+- Fenster und Laternen werfen Licht auf Hof und Wände
+- Fluss und Teich spiegeln Himmel, Ufer und Bäume
+- Dichte Wiesen mit Blumen, die sich im Wind bewegen
+- Schatten in Ecken und unter Dächern, leuchtende helle Flächen, weiche Ferne in der Nahansicht
+- Anzeige der Bildrate in den Einstellungen
+
+Fertig, wenn:
+
+- 16 Bilder liegen vor: vier Jahreszeiten zu je vier Tageszeiten
+- Auf dem Handy zeigt die Stufe Mittel mindestens 30 Bilder je Sekunde
+- Die Stufe Mittel zeichnet höchstens 400.000 Dreiecke je Bild (heute bis 574.000), die Stufe Niedrig höchstens 150.000 (heute bis 516.000)
+
+### 2. Freies Reiten
+
+Spielprinzip, Februar und März 2027. Baut auf Schritt 1 auf.
+
+Aufsitzen, durch das Hoftor reiten und das ganze Tal erkunden.
+
+- Kamera hinter, neben und vor dem Pferd
+- Schritt, Trab, Galopp und Renngalopp als feste Gänge; ein Daumen lenkt, zwei Knöpfe schalten
+- Ein offenes Gebiet ohne Ladepause: Hof, Fluss, Schlosshügel, Dorf, Buchenwald und Flussauen
+- Baumstämme, Gräben und Furten; mit dem Können des Pferds öffnen sich neue Wege
+- Die Fundstücke liegen in der Landschaft, die sechs Strecken bleiben als kurze Ausritte
+- Andere Spielerinnen reiten sichtbar durch dasselbe Tal
+- Erster Klang im Spiel: Hufschlag je Untergrund, Schnauben, Vögel, Wind, Regen und ein Musikthema
+
+Fertig, wenn:
+
+- Vom Stall bis zum Dorfplatz geht es ohne Unterbrechung
+- Zwei Geräte sehen einander beim Reiten
+- Handy mit einem Daumen, Rechner mit Tasten, beides getestet
+
+### 3. Pferde, die leben
+
+Grafik, April 2027. Kann sofort beginnen.
+
+Man sieht einem Pferd an, wie es ihm geht und welche Rasse es ist.
+
+- Fell mit Glanz, Winterfell, Staub und Schweiß; eigener Körperbau je Rasse
+- Augen, Ohren, Nüstern und Maul zeigen die Stimmung
+- Alle Gangarten mit richtiger Fußfolge und klaren Übergängen
+- Mähne und Schweif schwingen mit; offen, geflochten, eingedreht oder als Stehmähne
+- Zwölf Ruhebewegungen, darunter Grasen, Wälzen, Dösen mit entlastetem Hinterbein und gegenseitige Fellpflege
+- Fohlen, Jungpferd und altes Pferd mit eigenen Proportionen
+
+Fertig, wenn:
+
+- Die Fußfolge jeder Gangart ist Bild für Bild geprüft
+- Eine Bildtafel zeigt alle 21 Rassen, unterscheidbar am Umriss
+- Zehn Pferde in Nahansicht bleiben in der Grenze von 400.000 Dreiecken
+
+### 4. Jedes Pferd ein Charakter
+
+Spielprinzip, Mai und Juni 2027. Baut auf Schritt 2 und 3 auf.
+
+Zwei Pferde mit gleichen Werten fühlen sich verschieden an.
+
+- Vorlieben für Leckerli, Kraulstelle, Gelände und Wetter; man findet sie durch Ausprobieren heraus
+- Freundschaften und Rangordnung auf der Koppel; die Nachbarbox beeinflusst die Laune
+- Eigenwille beim Reiten: eilig, müde, neugierig oder wasserscheu; mit Vertrauen wird es leichter
+- Freiarbeit am Boden als neues Geschicklichkeitsspiel: Haltung und Abstand statt Takt
+- Sattelkammer: Sattel, Trense, Schabracke, Gamaschen, Halfter und Frisur einzeln wählbar; nach der Arbeit wird abgesattelt
+- Kapitel 9, „Der siebte Umschlag“: In Adelheids Adressbuch fehlt eine Seite
+
+Fertig, wenn:
+
+- Jede Vorliebe lässt sich in höchstens drei Spieltagen herausfinden
+- 40 Teile Sattelzeug sind am Pferd zu sehen
+- Kapitel 9 ist von Stufe 9 aus durchspielbar
+
+### 5. Dorf und Leute
+
+Grafik, Juli 2027. Baut auf Schritt 1 auf.
+
+Das Dorf wird ein Ort, an dem man ankommt, absteigt und jemanden trifft.
+
+- Gesichter mit Mimik, greifende Hände, Kleidung mit Falten, zwölf Frisuren
+- Richtiger Sitz: Leichttraben, Aussitzen, leichter Sitz über dem Sprung
+- Gasthaus, Schule, Schmiede, Kirche, Bahnhof und Markt zum Hingehen
+- Häuser öffnen sich wie ein Puppenhaus
+- Die Dorfbewohner haben einen Tagesablauf
+- Die eigene Figur bekommt mehr Auswahl bei Größe, Frisur, Brille und Kleidung
+
+Fertig, wenn:
+
+- Alle zehn Dorffiguren haben sechs Gesichtsausdrücke
+- Sechs Gebäude sind von innen zu sehen
+- Jede Figur ist zu vier Tageszeiten an einem sinnvollen Ort
+
+### 6. Parcoursbau und Geisterritte
+
+Spielprinzip, August und September 2027. Baut auf Schritt 2 auf.
+
+Eigene Parcours bauen, freigeben und gegen die Aufzeichnung anderer reiten.
+
+- 24 Hindernisse, dazu Wasser, Wälle und Blumen, auf dem Außenplatz und im Gelände
+- Vor der Freigabe reitet man den eigenen Parcours selbst fehlerfrei
+- Beim Nachreiten galoppiert die beste oder eine befreundete Reiterin durchsichtig mit
+- Jede Woche gibt es einen Parcours für das ganze Tal
+- Bewertet wird mit drei festen Stempeln, Schwierigkeit und Zeit rechnet der Server
+
+Fertig, wenn:
+
+- Ein gebauter Parcours erscheint auf einem zweiten Gerät und lässt sich dort reiten
+- Gefälschte Zeiten werden abgelehnt
+- Zwölf fertige Parcours liegen als Vorbild bei
+
+### 7. Herbststurm und tiefer Schnee
+
+Grafik, Oktober 2027. Baut auf Schritt 1 auf.
+
+Wetter verändert Boden, Bäume und Tiere, nicht nur den Himmel.
+
+- Schneedecke mit Huf- und Schlittenspuren, Raureif, zugefrorener Teich
+- Winterbäume mit richtigem Astwerk und Schneelast
+- Atemwolken, Winterfell und Decken
+- Fallendes Laub, Pfützen mit Spiegelung, Nebel im Flusstal
+- Gewitter mit Wind in Bäumen, Fahnen und Mähnen
+- Lichterfest mit Kerzen, Lichterketten und Feuerkörben
+
+Fertig, wenn:
+
+- Spuren im Schnee bleiben einen Spieltag sichtbar
+- Alle sechs Wetterlagen sind im Tal und auf dem Hof abgenommen
+- Bildrate in der Stufe Mittel unverändert
+
+### 8. Die Fohlenschule
+
+Spielprinzip, November und Dezember 2027. Baut auf Schritt 3 und 4 auf.
+
+Ein Fohlen von der ersten Stunde bis zum ersten Ritt begleiten.
+
+- Sechs Abschnitte: Vertrauen, Halfter, Führen, Hufe geben, Longe, Anreiten
+- Das Fohlen wächst sichtbar in fünf Größen
+- Die Erziehung prägt Charakter und ein besonderes Talent
+- Mutterstute und Spielgefährten helfen beim Lernen
+- Patenschaft: Eine andere Spielerin darf das Fohlen pflegen und ihm etwas beibringen
+- Kapitel 10, „Das Winterfohlen“
+
+Fertig, wenn:
+
+- Zwei gleich gezogene Fohlen unterscheiden sich nach verschiedener Erziehung
+- Der ganze Weg dauert höchstens zehn Spieltage
+- Eine Patenschaft klappt zwischen zwei Geräten
+
+### 9. Die Küste
+
+Grafik, Januar 2028. Baut auf Schritt 1 und 2 auf.
+
+Die Kleinbahn fährt weiter als bisher: Am Ende der Strecke liegt das Meer.
+
+- Neue Region mit Strand, Dünen, Leuchtturm, Fischerhafen und Watt
+- Ebbe und Flut verändern, wo man reiten kann
+- Wellen, Gischt an den Pferdebeinen, nasser Sand mit Spuren
+- Möwen, Robben, Strandhafer und Sturmhimmel
+- Bahnhof mit Pferdewagen als Verbindung zum Tal
+
+Fertig, wenn:
+
+- Die Region lädt auf dem Handy in höchstens drei Sekunden
+- Ein Ritt am Wasser entlang dauert vom Bahnhof zum Leuchtturm mindestens zwei Minuten
+- Zwei Höfe treffen sich am Strand
+
+### 10. Wanderritte
+
+Spielprinzip, Februar und März 2028. Baut auf Schritt 2 und 9 auf.
+
+Mit gepackten Satteltaschen mehrere Tage unterwegs sein.
+
+- Route auf der Karte planen, Taschen packen, Wetter abwägen
+- Entscheidungen unterwegs: Furt oder Umweg, weiter oder rasten
+- Am Abend Lager mit Feuer, Pferdepflege und einer Geschichte
+- Sechs Touren, jede verläuft durch Wetter und Begegnungen anders
+- Gemeinsame Tour: Bis zu vier Höfe reiten je eine Etappe
+- Kapitel 11, „Die Fähre kommt nicht“
+
+Fertig, wenn:
+
+- Dieselbe Tour bringt in fünf Durchgängen mindestens drei verschiedene Verläufe
+- Eine Etappe dauert höchstens vier Minuten
+- Abbrechen kostet nichts außer der Etappe
+
+### 11. Wald, Moor und wilde Tiere
+
+Grafik, April 2028. Baut auf Schritt 2 und 7 auf.
+
+Das Tal lebt auch dort, wo gerade niemand reitet.
+
+- Nebelmoor und Alte Warte als neue Gebiete zum Durchreiten
+- 30 Tierarten, darunter Reh, Fuchs, Storch, Eisvogel und Kranich
+- Eine frei lebende Ponyherde mit Leitstute
+- Vogelschwärme, Glühwürmchen, Lichtstrahlen zwischen den Stämmen
+- Dichter Wald mit Farn, Moos und umgestürzten Bäumen
+
+Fertig, wenn:
+
+- Jede Tierart hat eigene Zeiten und Orte
+- Tiere reagieren auf Abstand und Gangart
+- Im Wald bleibt die Bildrate in der Stufe Mittel bei 30
+
+### 12. Kamera und Naturbuch
+
+Spielprinzip, Mai und Juni 2028. Baut auf Schritt 11 auf.
+
+Hinschauen lohnt sich: leise heranreiten, warten, das richtige Bild machen.
+
+- Kamera mit Ausschnitt, Schärfe, Tageszeit und Rahmen, überall im Spiel
+- 120 Motive im Naturbuch, von der Rehmutter bis zum Regenbogen über dem Schloss
+- Ausstellung im Dorfmuseum mit Bildern aus allen Höfen
+- Gespeichert wird die Szene, nicht eine Datei; fremde Fotos können so nicht hineingeraten
+- Herdenwacht: die Ponyherde durch das Jahr begleiten, zählen, Zäune prüfen, kranke Tiere melden
+
+Fertig, wenn:
+
+- Ein Bild sieht auf einem zweiten Gerät genauso aus
+- 120 Motive werden sicher erkannt
+- Das eigene Bild lässt sich im Schloss aufhängen
+
+### 13. Handwerk und Höfe
+
+Grafik, Juli 2028. Baut auf Schritt 1 auf.
+
+Kein Hof sieht mehr aus wie der andere.
+
+- Ställe, Heuboden und Schmiede von innen, das Dach blendet sich beim Näherkommen aus
+- Fassaden, Dächer, Tore, Zäune und Wege frei wählbar
+- 40 neue Bauten und Dekorationen
+- Erntefelder in vier Wachstumsstufen, Gespanne, Wagen und Maschinen
+- Kutschen aus drei Jahrhunderten
+
+Fertig, wenn:
+
+- Fünf Beispielhöfe sind auf den ersten Blick zu unterscheiden
+- Alle alten Spielstände laden ohne Verlust
+- Ein voll ausgebauter Hof bleibt in der Grenze von 400.000 Dreiecken
+
+### 14. Arbeitspferde und Warenwege
+
+Spielprinzip, August und September 2028. Baut auf Schritt 2 und 13 auf.
+
+Höfe brauchen einander: Was der eine erntet, fährt der andere durchs Tal.
+
+- Heuernte, Holzrücken und Pflügen mit Zugpferden als neue Geschicklichkeitsspiele
+- Jeder Hof wählt einen Schwerpunkt: Heu, Hafer, Honig, Äpfel, Holz oder Wolle
+- Eigene Postkutschenlinie: Route planen, Waren und Karten ausfahren
+- Große Talaufträge, die nur mehrere Höfe zusammen schaffen
+- Esel und Maultier als neue Hoftiere
+
+Fertig, wenn:
+
+- Der Tausch zwischen zwei Höfen stimmt auf beiden Seiten
+- Kein Hof kommt ohne Handel schlechter durch die Geschichte als heute
+- Simulation über 56 Tage ohne Ausreißer bei den Talern
+
+### 15. Das Schloss als Bühne
+
+Grafik, Oktober 2028. Baut auf Schritt 3 und 5 auf.
+
+Aus dem Ort auf dem Hügel wird der schönste Platz im Spiel.
+
+- Fackeln, Scheinwerfer und Feuerwerk über dem Schlosshof
+- Publikum, das klatscht, aufsteht und Fahnen schwenkt
+- Ballsaal und Reitbahn mit spiegelndem Boden
+- Barocke Kostüme und Prunkgeschirr
+- Kamerafahrten für Einzug, Vorführung und Siegerehrung
+
+Fertig, wenn:
+
+- Eine Vorführung mit acht Pferden und 200 Zuschauern läuft in der Stufe Mittel mit 30 Bildern
+- Jede Siegerehrung hat eine eigene Kamerafahrt
+- Zwölf Kostüme und sechs Prunkgeschirre sind fertig
+
+### 16. Quadrille und Musikkür
+
+Spielprinzip, November und Dezember 2028. Baut auf Schritt 6 und 15 auf.
+
+Acht Reiterinnen, eine Musik, ein Auftritt, auch wenn nicht alle zugleich da sind.
+
+- Kür aus Lektionen, Hufschlagfiguren und Musik zusammenstellen
+- Quadrille: Jede reitet ihre Stimme ein, vier bis acht Aufzeichnungen ergeben den Auftritt
+- Vereinsmeisterschaft mit Vorrunden und Finale im Schlosshof
+- Zuschauen von der Tribüne, Beifall mit festen Sätzen
+- Kapitel 12, „Die Nacht der tausend Lichter“
+- Zum Schluss ein Film über den eigenen Hof mit seinen wichtigsten Stationen
+
+Fertig, wenn:
+
+- Vier Aufzeichnungen von vier Geräten laufen genau im Takt zusammen
+- Eine Kür lässt sich in fünf Minuten bauen
+- Das Finale läuft für das ganze Tal gleichzeitig
+
+## Woran die Grafik heute hängt
+
+| Bereich | Heute | Schritte |
+| --- | --- | --- |
+| Licht und Himmel | Der Abend sieht fast aus wie der Mittag, die Nacht ist dunkel statt stimmungsvoll | 1, 7, 15 |
+| Wasser und Wiese | Der Fluss ist eine blaue Fläche, Gras steht in einzelnen Büscheln | 1, 9 |
+| Pferde | Körper und Farben stimmen; Fell glänzt wie Kunststoff, das Gesicht bleibt starr | 3, 8 |
+| Menschen | Freundlich, aber eine Miene für alles | 5, 15 |
+| Landschaft | Hof und Schloss sind ausgearbeitet, die Hügel dahinter leer | 2, 9, 11 |
+| Winter | Schnee ist eine weiße Fläche, Laubbäume wirken wie Stümpfe | 7 |
+| Gebäude | Das Beste am heutigen Bild; innen nur im Schloss zu sehen | 5, 13 |
+| Klang | Das Spiel ist stumm | 2, dann in jedem Schritt |
+
+## Umfang des Spiels
+
+| Umfang | Heute | Ende 2028 |
+| --- | --- | --- |
+| Kapitel | 8 | 12 |
+| Talwochen | 8 | 104 |
+| Pferderassen | 21 | 45 |
+| Gebiete zum Reiten | keins, nur seitliche Strecken | Tal, Dorf, Küste, Wald und Moor |
+| Neue Spielprinzipien | – | 8 |
+| Bauten und Dekorationen | 63 | 103 |
+| Tierarten neben den Pferden | 5 | 37 |
+
+## Worauf sich die Auswahl stützt
+
+- Vorlieben, Herde, Eigenwille, Absatteln (Schritte 3 und 4): The Mane Quest nennt genau diese Punkte, damit Pferde im Spiel lebendig wirken ([themanequest.com](https://www.themanequest.com/blog/2026/1/9/living-creatures-vs-meat-motorcycles-how-to-make-horses-in-games-feel-alive))
+- Feste Gangarten, Seitenansicht, Kamera, Sattelzeug (Schritte 2, 4 und 12): Empfehlungen derselben Fachseite für Reitsteuerung und Kamera ([themanequest.com](https://www.themanequest.com/blog/2024/7/16/adding-horses-to-your-game-tips-resources-dos-and-donts))
+- Fußfolge und Longe (Schritte 3 und 8): Kritik an The Ranch of Rivershine: Gangarten richtig, aber steif; das Longieren überzeugt nicht ([themanequest.com](https://www.themanequest.com/blog/2025/11/16/review-the-ranch-of-rivershine-an-almost-perfect-horse-game-and-what-we-can-learn-from-it))
+- Sattelzeug und Springen (Schritte 4 und 6): Star Stable hat Ende 2025 sein Sattelzeug neu gebaut und arbeitet an dauerhaftem Springreiten ([starstable.com](https://www.starstable.com/blog/december-2025))
+- Neue Mechanik immer mit einem Ereignis verbinden (Monatsthemen): GameRefinery führt den Rekordumsatz von Hay Day im April 2026 auch darauf zurück ([gamerefinery.com](https://www.gamerefinery.com/mobile-game-market-review-april-2026/))

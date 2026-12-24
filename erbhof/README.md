@@ -16,6 +16,8 @@ Aufbausimulation mit Pferden, online gespielt: Konten, Spielstand auf dem Server
 - `src/4-ui.ts`, `4b-ui.ts`, `4c-ui.ts`: Blätter und Listen, `src/5a-leben.ts`, `5b-main.ts`: Leben auf dem Hof, Ablauf, Eingabe
 - `src/stil.css`: Aussehen der Oberfläche. `url(bild:NAME)` und `url(schrift:NAME)` holen Dateien aus `src/bilder/` und `src/schriften/`, `bauen.mjs` bettet sie ein
 - `werkzeug/`: 3D-Modelle der Symbole, Rahmen, Schilder und des Logos. `node werkzeug/symbole.mjs [symbole|flaechen]` rechnet daraus die Bilder in `src/bilder/` neu (braucht Playwright)
+- `werkzeug/grafikprobe/`: Bilder aus fester Kamera, heute und mit der Grafikprobe für Schritt 1. `node seite.mjs`, dann `node grafik.mjs heute|ziel`
+- `konzept/roadmap/`: Roadmap 2027 und 2028. Inhalt in `daten.mjs`, `node bauen.mjs` erzeugt Seite und Text, `dokument.py` das Word-Dokument aus der pandoc-Ausgabe
 - `server/server.mjs`: Konten, Prüfung aller Befehle, Tal, Handel, Post, Dorfplatz
 
 Der Server entscheidet: Er rechnet jedes Befehlspaket nach und weist ab, was nicht zu den Regeln oder zur vergangenen Zeit passt. Der Browser zeigt das Ergebnis sofort und übernimmt bei Abweichung den Stand des Servers.

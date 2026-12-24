@@ -1,0 +1,4 @@
+// Baut dist/probe/index.html: das Spiel mit vollständigem three.js für die Grafikprobe. Vorher node bauen.mjs.
+import fs from 'node:fs'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; const H=fileURLToPath(new URL('../../',import.meta.url)); fs.mkdirSync(H+'dist/probe',{recursive:true}); const {buildSync}=createRequire(H)('esbuild');
+const klein=fs.readFileSync(H+'build/three.js','utf8').replace(/<\/script/gi,'<\\/script'); const voll=buildSync({stdin:{contents:"export * from 'three'",resolveDir:H},bundle:true,minify:true,format:'iife',globalName:'THREE',write:false}).outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
+let t=fs.readFileSync(H+'dist/index.html','utf8'); if(!t.includes(klein))throw 1; t=t.replace(klein,()=>voll); fs.writeFileSync(H+'dist/probe/index.html',t); console.log(voll.length);
