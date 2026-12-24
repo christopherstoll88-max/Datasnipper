@@ -6,12 +6,12 @@ const startPlatz = (p: Parcours, weit = 3.4): [number, number, number] => { cons
 /** Ein Ritt durch einen Parcours. Führt das Pferd nicht selbst, sondern sieht dem Ritt zu, lässt abspringen und schreibt mit. */
 class ParcoursLauf {
   spur!: SpurSchreiber; pruefer!: LaufPruefer; ereignisse: LaufEreignis[] = []; verweigert = 0; /** Güte des letzten Absprungs, 1 = genau richtig */ treffer = 0; private ab: number[] = []; private war = -1; private weit: number | null = null; private wert: { tempo: number; springen: number };
-  constructor(public p: Parcours, public r: Ritt) { this.wert = { tempo: r.p.wert.tempo, springen: r.p.wert.springen }; r.leit = () => this.hilfe(); this.neu(); }
+  constructor(public p: Parcours, public r: Ritt) { this.wert = { tempo: r.p.wert.tempo, springen: r.p.wert.springen }; r.leit = () => this.hilfe(); r.wendig = 1.35; this.neu(); }
   get n() { return this.pruefer.n; } get laeuft() { return this.pruefer.start >= 0 && !this.pruefer.fertig && !this.pruefer.grund; } get zeit() { return this.pruefer.zeit; } get vorbei() { return this.pruefer.fertig || !!this.pruefer.grund; }
   get fehler() { return this.pruefer.urteile.filter(u => u === 'abwurf').length; }
   private neu() { this.ab = []; this.spur = new SpurSchreiber(this.r.x, this.r.z, (x, z) => this.punkt(x, z)); this.pruefer = new LaufPruefer(this.p, this.wert, [this.spur.spur.x0, this.spur.spur.z0]); this.koerper(); }
   /** Beendet den Ritt und gibt das Pferd wieder frei. */
-  ende() { this.r.leit = null; this.r.raster.mit = null; }
+  ende() { this.r.leit = null; this.r.wendig = 1; this.r.raster.mit = null; }
   private punkt(x: number, z: number) {
     const P = this.pruefer, n = P.n, was = P.dazu(x, z, this.spur.spur.ab); if (P.grund) { this.ereignisse.push({ art: 'verritten', n }); this.koerper(); return; } if (!was) return; if (was === 'start' || was === 'ziel') { this.ereignisse.push({ art: was, n }); if (was === 'ziel') this.ende(); return; }
     const q = this.p.h[n], I = sprungInfo(q), gut = absprungGut(this.r.v), d = (this.weit ?? 0) - gut; this.treffer = this.weit === null ? 0 : klemm(1 - Math.abs(d) / absprungSpiel(this.wert.springen, sprungHoehe(q)), 0, 1); this.ereignisse.push({ art: was as 'frei', n, warum: was === 'abwurf' ? this.r.v > I.v[1] * 1.1 ? 'schnell' : this.r.v < I.v[0] * .9 ? 'langsam' : d > 0 ? 'frueh' : 'spaet' : undefined }); this.weit = null;
@@ -120,3 +120,5 @@ class ParcoursBau {
 const parcoursLeer = (ort: ParcoursOrt, name: string): Parcours => ort === 'platz' ? { name, ort, start: [-13, 33, 0], ziel: [8, 33, 0], h: [] } : { name, ort, start: [-8, 40, 12], ziel: [-8, 46, 0], h: [] };
 /** Weg über alle Hindernisse als weiche Linie, für Bauansicht und Karte. */
 function parcoursLinie(p: Parcours): Ort[] { const l: [number, number, number][] = [p.start, ...p.h.map(q => [q.x, q.z, q.d] as [number, number, number]), p.ziel], aus: Ort[] = []; for (let i = 0; i < l.length - 1; i++) { const [x0, z0, d0] = l[i], [x1, z1, d1] = l[i + 1], a = drehVon(d0), b = drehVon(d1), w = Math.hypot(x1 - x0, z1 - z0) * .95, ax = Math.cos(a) * w, az = -Math.sin(a) * w, bx = Math.cos(b) * w, bz = -Math.sin(b) * w; for (let k = 0; k < 14; k++) { const t = k / 14, t2 = t * t, t3 = t2 * t; aus.push([(2 * t3 - 3 * t2 + 1) * x0 + (t3 - 2 * t2 + t) * ax + (3 * t2 - 2 * t3) * x1 + (t3 - t2) * bx, (2 * t3 - 3 * t2 + 1) * z0 + (t3 - 2 * t2 + t) * az + (3 * t2 - 2 * t3) * z1 + (t3 - t2) * bz]); } } aus.push([p.ziel[0], p.ziel[1]]); return aus; }
+/** Der laufende Parcoursritt und der Entwurf in der Bauansicht. */
+let kurs: { lauf: ParcoursLauf; bild: ParcoursBild; geist: Geist | null; kenn: string; p: Parcours; aus: number; tick: number } | null = null, bau: { b: ParcoursBau; bild: ParcoursBild; platz: number; stand: number } | null = null;

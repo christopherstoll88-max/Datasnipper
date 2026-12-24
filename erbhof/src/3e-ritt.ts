@@ -52,7 +52,9 @@ class Ritt {
   /** Springt über ein Hindernis des Parcours: so hoch und so lange, wie es verlangt. */
   springe(h: number, dauer: number) { if (this.sprung) return; this.sprung = { t: 0, dauer, h }; this.spruenge++; this.ereignisse.push({ art: 'absprung' }); }
   /** Bleibt vor einem Hindernis stehen und tritt zurück. */
-  verweigere() { this.gang = 0; this.v = 0; this.zurueck = .8; }
+  verweigere() { this.gang = 0; this.v = 0; this.zurueck = 1.3; this.weiter = 1.6; }
+  /** Rückt nach dem Verweigern weiter zurück, damit der Anlauf für den nächsten Versuch reicht. */
+  private weiter = 1; /** Wie eng es sich wenden lässt. Im Parcours ist das Pferd versammelt. */ wendig = 1;
   /** Im Parcours: hilft statt des Wegs beim Geradeausreiten. Liefert die Lenkung von -1 bis 1. */
   leit: (() => number) | null = null;
   private sage(art: RittEreignis['art'], h?: Huerde, pause = 4) { const k = art + (h?.id || ''); if ((this.stumm.get(k) ?? -99) > this.zeit - pause) return; this.stumm.set(k, this.zeit); this.ereignisse.push({ art, h }); }
@@ -83,9 +85,9 @@ class Ritt {
     const sinn = this.leit ? 0 : this.eigensinn(dt, Math.abs(lenk) >= .06); let soll = klemm(lenk, -1, 1); const vx = Math.cos(this.blick), vz = -Math.sin(this.blick); if (Math.abs(soll) < .06) { soll = 0; if (this.gang > 0) soll = this.leit ? this.leit() : sinn || this.wegHilfe(); }
     if (this.v > .6 && Math.abs(soll) < .55) { const w = .9 + this.v * .34; if (!this.raster.frei(this.x + vx * w, this.z + vz * w, REIT_R) && !this.huerdeVoraus(w)) for (const a of [.35, -.35, .7, -.7]) { const b = this.blick + a; if (this.raster.frei(this.x + Math.cos(b) * w, this.z - Math.sin(b) * w, REIT_R + .06)) { soll = klemm(soll - Math.sign(a) * .8, -1, 1); break; } } }
     const G = TAL_GRENZE, rx = this.x < G.x0 + 8 ? 1 : this.x > G.x1 - 8 ? -1 : 0, rz = this.z < G.z0 + 8 ? 1 : this.z > G.z1 - 8 ? -1 : 0; if ((rx || rz) && this.gang > 0 && vx * rx + vz * rz < .15) { const d = winkel(richtung(rx || vx * .2, rz || vz * .2) - this.blick); soll = -Math.sign(d || 1); this.sage('rand', undefined, 12); }
-    this.lenkt += (soll - this.lenkt) * Math.min(1, dt * 9); if (!this.sprung) this.blick = winkel(this.blick - this.lenkt * dt * (this.v < .5 ? 1.9 : misch(1.95, .82, klemm(this.v / GANG_V[4], 0, 1))));
+    this.lenkt += (soll - this.lenkt) * Math.min(1, dt * 9); if (!this.sprung) this.blick = winkel(this.blick - this.lenkt * dt * (this.v < .5 ? 1.9 : this.wendig * misch(1.95, .82, klemm(this.v / GANG_V[4], 0, 1))));
     // Tempo
-    const berg = klemm(this.steigung, -.6, 1), ziel = GANG_V[this.gang] * flott * (tief > .05 ? klemm(1 - tief * 1.7, .35, 1) : 1) * (berg > 0 ? 1 - berg * .4 : 1); if (this.zurueck > 0) { this.zurueck -= dt; this.v = -.75; } else { if (this.v < 0) this.v = 0; if (!this.sprung) this.v += klemm(ziel - this.v, -dt * (this.gang ? 5 : 7.5), dt * (3.1 + this.p.wert.tempo * .012)); }
+    const berg = klemm(this.steigung, -.6, 1), ziel = GANG_V[this.gang] * flott * (tief > .05 ? klemm(1 - tief * 1.7, .35, 1) : 1) * (berg > 0 ? 1 - berg * .4 : 1); if (this.zurueck > 0) { this.zurueck -= dt; this.v = -.75 * this.weiter; if (this.zurueck <= 0) this.weiter = 1; } else { if (this.v < 0) this.v = 0; if (!this.sprung) this.v += klemm(ziel - this.v, -dt * (this.gang ? 5 : 7.5), dt * (3.1 + this.p.wert.tempo * .012)); }
     // Hindernisse, danach der Schritt nach vorn
     if (!this.sprung && this.v > .05) this.huerden(); const w = this.v * dt, ax = this.x, az = this.z, nx = Math.cos(this.blick), nz = -Math.sin(this.blick); let x = ax + nx * w, z = az + nz * w;
     const s = this.raster.schiebe(x, z, REIT_R); if (s.tief > 0) { x = s.x; z = s.z; const frontal = -(nx * s.nx + nz * s.nz); if (frontal > .2) this.v *= Math.max(0, 1 - dt * (frontal > .8 ? 9 : 2.5 * frontal)); if (frontal > .3) this.blick = winkel(this.blick - (nx * s.nz - nz * s.nx >= 0 ? -1 : 1) * dt * 2.6 * frontal); this.klemmt = Math.hypot(x - ax, z - az) < w * .3 ? this.klemmt + dt : 0; if (this.klemmt > .9) { this.gang = 0; this.klemmt = 0; } }

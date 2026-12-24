@@ -5,3 +5,4 @@ function stangenFall(s: { netz: THREE.Object3D; ab: number }, t: number) { s.net
 function linieForm(ziel: boolean): THREE.Group { const f = new Form(); for (const z of [-1, 1]) f.kasten('brett', ziel ? '#c8303f' : '#3f8a4b', -.06, 0, z * 1.2 - .06, .12, 1.9, .12); return f.gruppe(); }
 function nummerForm(_n: number): THREE.Group { const f = new Form(); f.kasten('brett', '#ffffff', -.03, .1, -.14, .06, .28, .28); return f.gruppe(); }
 function sprungKloetze(p: Parcours): Klotz[] { return p.h.flatMap(q => { const I = SPRUENGE[q.a], d = drehVon(q.d); return I.id === 'wasser' ? [] : [-1, 1].map(s => ({ x: q.x + Math.sin(d) * s * (I.b / 2 + .1), z: q.z + Math.cos(d) * s * (I.b / 2 + .1), r: .12 })); }); }
+function motivSprung(a: number, f: number, w: number, h: number): HTMLCanvasElement { return buehne.motiv(`spr${a}.${f}`, w, h, () => { const g = sprungForm({ a, s: 3, f }, 1).netz; g.rotation.y = -.5; return g; }, { von: [2.6, 1.7, 2.9], auf: [0, .3, 0], fov: 40 }); }
