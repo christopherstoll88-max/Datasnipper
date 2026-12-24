@@ -88,7 +88,10 @@ class PferdForm extends Koerper {
   }
   override gewicht(x: number, y: number, z: number, s = 28): Gewicht {
     const m = new Map<number, number>(), az = Math.abs(z), l: [number, Gewicht][] = this.rohre.map(r => [r.d(x, y, az), r.gewicht(x, y)] as [number, Gewicht]); for (const t of this.teile) l.push([abstandTeil(t, x, y, az), [[t.bein, 1]]]); const k = Math.min(...l.map(q => q[0]));
-    for (const [d, g] of l) { const w = Math.exp(-(d - k) * s); if (w > .01) for (const [b, v] of g) m.set(b, Math.max(m.get(b) || 0, w * v)); } const w = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), q = w.reduce((a, b) => a + b[1], 0); return w.map(([b, v]) => [z < 0 ? GEGEN[b] : b, v / q]);
+    for (const [d, g] of l) { const w = Math.exp(-(d - k) * s); if (w > .01) for (const [b, v] of g) m.set(b, Math.max(m.get(b) || 0, w * v)); }
+    // Halsansatz: Rumpf und Hals gehen allein nach der Lage entlang der Halsachse ineinander über, und das über eine lange Strecke, damit beim Grasen keine Falte entsteht
+    if (x > .2 && y > 1 && m.has(0) && x - y < .1) { const u = (x - .46) * .66 + (y - 1.36) * .75, a = m.get(0)! + (m.get(1) || 0), h = glatt(.03 - .16 * glatt(.05, .25, (x - .46) * .75 - (y - 1.36) * .66), .31, u); m.set(0, a * (1 - h)); m.set(1, a * h); }
+    const w = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), q = w.reduce((a, b) => a + b[1], 0); return w.map(([b, v]) => [z < 0 ? GEGEN[b] : b, v / q]);
   }
   /** Netz auf einem Raster, das an Kopf, Gelenken und Hufen enger wird. mass 1 ist normal, größer ist gröber. */
   raster(mass: number): { p: number[]; n: number[]; i: number[] } {
