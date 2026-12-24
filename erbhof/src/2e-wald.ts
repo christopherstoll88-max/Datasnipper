@@ -152,11 +152,13 @@ class Eimer {
     if (schatten) { const j = this.mitSchatten++; if (j < i) { m.copyWithin(i * 16, j * 16, j * 16 + 16); c.copyWithin(i * 3, j * 3, j * 3 + 3); f.copyWithin(i * 2, j * 2, j * 2 + 2); i = j; } } const o = i * 16, b = Math.max(.02, w);
     m[o] = p.c * b; m[o + 1] = 0; m[o + 2] = -p.s * b; m[o + 3] = 0; m[o + 4] = 0; m[o + 5] = p.g; m[o + 6] = 0; m[o + 7] = 0; m[o + 8] = p.s * b; m[o + 9] = 0; m[o + 10] = p.c * b; m[o + 11] = 0; m[o + 12] = p.x; m[o + 13] = p.y; m[o + 14] = p.z; m[o + 15] = 1; c[i * 3] = p.rot; c[i * 3 + 1] = p.gruen; c[i * 3 + 2] = p.blau; f[i * 2] = a; f[i * 2 + 1] = w;
   }
+/** Dreiecke je Pflanze in Bild, Schatten und Spiegel. */
+  get kosten(): V3 { const a: V3 = [0, 0, 0], kr = this.f.krone; for (const n of this.netze) { const g = n.geometry, v = Math.min((g.index || g.getAttribute('position')).count, g.drawRange.count) / 3, k = kr && g.hasAttribute('rang') ? kr : null; a[0] += v; if (n.castShadow) a[1] += k ? k.schatten[1] / 3 : v; if (this.spiegel) a[2] += k ? Math.min(k.schatten[1], k.fest + Math.ceil((v * 3 - k.fest) / 12) * 6) / 3 : v; } return a; }
   ende() { for (const n of this.netze) { n.count = this.zahl; n.visible = this.zahl > 0; } if (this.zahl) for (const a of [this.ort, this.far, this.fein]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.zahl * a.itemSize); a.needsUpdate = true; } }
   weg() { for (const n of this.netze) { this.gruppe.remove(n); n.dispose(); } this.netze = []; }
 }
 class Bestand {
-  gruppe = new THREE.Group(); private zellen = new Map<number, { gross: Stand3[][]; klein: Stand3[][] | null }>(); private eimer = new Map<number, Eimer>(); private r = 0; private da = false; private e = new Float32Array(24); private m = new THREE.Matrix4(); private c = new THREE.Color(); private fok = new THREE.Vector2(); private letzte = ''; private readonly B = 8; private mass: number; private kl: number;
+  gruppe = new THREE.Group(); private zellen = new Map<number, { gross: Stand3[][]; klein: Stand3[][] | null }>(); private eimer = new Map<number, Eimer>(); private r = 0; private da = false; private e = new Float32Array(24); private m = new THREE.Matrix4(); private c = new THREE.Color(); private fok = new THREE.Vector2(); private letzte = ''; private readonly B = 8; private mass: number; /** Kosten im letzten Bild, dazu im Spiegel. */ dreiecke = 0; imSpiegel = 0; menge = 1; private kl: number;
   constructor(liste: Pflanze[], private g: Guete, spiegel: boolean) { this.mass = g === 'hoch' ? 1.7 : g === 'mittel' ? 1 : .32; this.kl = g === 'hoch' ? 1.25 : g === 'mittel' ? 1 : .4; this.spiegel = spiegel; for (const p of liste) { const z = this.zelle(Math.floor(p.x / this.B), Math.floor(p.z / this.B)); this.hinein(z.gross, p); } }
   private spiegel: boolean;
   private zelle(i: number, j: number) { const k = (j + 500) * 1000 + i + 500; let z = this.zellen.get(k); if (!z) { z = { gross: [], klein: null }; this.zellen.set(k, z); } return z; }
@@ -166,7 +168,7 @@ class Bestand {
   /** Sucht heraus, was im Bild steht, und verteilt es nach Abstand auf die Eimer. (x, z) ist der Ort der Reiterin, (sx, sz, sr) der Schattenkreis. */
   stelle(cam: THREE.PerspectiveCamera, x: number, z: number, nah: boolean, dt: number, sx: number, sz: number, sr: number) {
     const R = nah ? this.g === 'niedrig' ? 25 : this.g === 'mittel' ? 33 : 40 : 0, sprung = !this.da || Math.hypot(x - this.fok.x, z - this.fok.y) > 60; this.r = sprung ? R : this.r + klemm(R - this.r, -40 * dt, 40 * dt); this.fok.set(x, z); this.da = true; const r = this.r; REIHEN.wald.value.set(x, z, r - 13, r - 5); REIHEN.hecke.value.set(x, z, r * .5, r * .5 + 5);
-    this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const q = this.m.elements, key = q.map(v => v.toFixed(4)).join() + r.toFixed(1) + sx.toFixed(1) + sz.toFixed(1); if (key === this.letzte) return; this.letzte = key;
+    this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const q = this.m.elements, key = q.map(v => v.toFixed(4)).join() + r.toFixed(1) + sx.toFixed(1) + sz.toFixed(1) + this.menge.toFixed(2); if (key === this.letzte) return; this.letzte = key;
     // Vier Seitenebenen und die vordere, normiert
     const e = this.e; for (let i = 0; i < 5; i++) { const a = i >> 1, v = i & 1 ? -1 : 1, X = q[3] + v * q[a], Y = q[7] + v * q[4 + a], Z = q[11] + v * q[8 + a], W = q[15] + v * q[12 + a], n = 1 / Math.hypot(X, Y, Z); e[i * 4] = X * n; e[i * 4 + 1] = Y * n; e[i * 4 + 2] = Z * n; e[i * 4 + 3] = W * n; }
     for (const m of this.eimer.values()) { m.zahl = 0; m.mitSchatten = 0; } const cx = cam.position.x, cz = cam.position.z, cy = cam.position.y, B = this.B, weit = 108, i0 = Math.floor((cx - weit) / B), i1 = Math.floor((cx + weit) / B), j0 = Math.floor((cz - weit) / B), j1 = Math.floor((cz + weit) / B); let neu = 2;
@@ -175,10 +177,10 @@ class Bestand {
       const kl = nah || r > 4, z2 = kl && d < 32 ? this.zelle(i, j) : this.zellen.get((j + 500) * 1000 + i + 500); if (!z2) continue; if (kl && d < 32 && !z2.klein && (neu-- > 0 || sprung)) { z2.klein = []; for (const p of kleinkram(i, j, B, this.kl)) this.hinein(z2.klein, p); }
       for (const gross of [true, false]) { const l = gross ? z2.gross : kl && d < 32 ? z2.klein : null; if (!l) continue; for (let a = 0; a < l.length; a++) { const li = l[a]; if (li) this.reihe(li, a, cx, cy, cz, sx, sz, sr, x, z, gross ? 1 : klemm(r / 20, 0, 1)); } }
     }
-    for (const m of this.eimer.values()) m.ende();
+    this.dreiecke = this.imSpiegel = 0; for (const m of this.eimer.values()) { m.ende(); const [b, s, sp] = m.kosten; this.dreiecke += m.zahl * b + m.mitSchatten * s; this.imSpiegel += m.zahl * sp; }
   }
   private reihe(l: Stand3[], nr: number, cx: number, cy: number, cz: number, sx: number, sz: number, sr: number, fx: number, fz: number, anteil: number) {
-    const W = WUCHS[WUCHS_ARTEN[nr >> 2]], e = this.e, weit = W.weit * (this.g === 'niedrig' ? this.r < 4 ? .62 : .72 : 1) * anteil, k = W.k * this.mass * (this.g === 'niedrig' && this.r < 4 ? .88 : 1), max = this.g === 'niedrig' ? .5 : 2, min = this.g === 'hoch' ? Math.max(W.min, .2) : this.g === 'niedrig' ? W.min * .75 : W.min;
+    const W = WUCHS[WUCHS_ARTEN[nr >> 2]], e = this.e, weit = W.weit * (this.g === 'niedrig' ? this.r < 4 ? .62 : .72 : 1) * anteil, k = W.k * this.mass * this.menge * (this.g === 'niedrig' && this.r < 4 ? .88 : 1), max = this.g === 'niedrig' ? .5 : 2, min = this.g === 'hoch' ? Math.max(W.min, .2) : this.g === 'niedrig' ? W.min * .75 : W.min;
     for (const p of l) {
       const dx = p.x - cx, dz = p.z - cz, y = p.y + W.h * p.g * .5, d = Math.hypot(dx, dz, y - cy); let w = d > weit ? 0 : d > weit * .82 ? (weit - d) / (weit * .18) : 1; if (p.reihe) { const df = Math.hypot(p.x - fx, p.z - fz), R = p.reihe === 1 ? this.r : this.r * .5 + 5; w = Math.min(w, klemm((R - df) / 8, 0, 1)); } if (w <= 0) continue;
       const sch = Math.abs(p.x - sx) < sr && Math.abs(p.z - sz) < sr, rad = W.h * p.g * .5 + W.r * p.g + (sch ? 1.2 : 0); let drin = true; for (let n = 0; n < 5; n++) if (e[n * 4] * p.x + e[n * 4 + 1] * y + e[n * 4 + 2] * p.z + e[n * 4 + 3] < -rad) { drin = false; break; } if (!drin) continue;
