@@ -72,7 +72,7 @@ function fellStoff(): THREE.MeshStandardMaterial {
         if(uMuster>1.5&&uMuster<2.5)c=mix(c,weiss*.9,.35*bu);
         float tief=mix(.5,1.,smoothstep(.2,.75,bu))*mix(.62,1.14,str);c*=hell*tief*mix(.78,1.,smoothstep(0.,.12,t));c=mix(c,c*vec3(1.25,1.12,1.)+.01,.35*smoothstep(.5,1.,t));c=mix(c,vec3(dot(c,vec3(.4,.45,.15))),uGrau*.35);
         vec2 dt=vec2(dFdx(vHaar.y),dFdy(vHaar.y));gT=normalize((dt.x*q1+dt.y*q2)/qd+1e-6);gAn=1.;gEx=46.;float lu=dot(c,vec3(.3,.6,.1));gGl=(vec3(.012)+c*.05)*(.25+1.1*str)*mix(1.,.4,smoothstep(.2,.7,lu))*(1.-.5*uWinter);gGl2=(c*.24+.004)*(.5+bu)*(1.-.4*uWinter);gHoch=(str-.5)*.003+bu*.006;gRau=.6;gSpek=.45;gSchein=.7;
-        if(z>11.5&&z<12.5){gGl*=.35;gGl2*=.5;if(vArt.w>0.)c*=.62;}if(z>16.5){gGl*=.3;}if(uFlaum>.1){gGl*=.25;}
+        if(z>11.5&&z<12.5){gGl*=.35;gGl2*=.5;if(vArt.w>0.)c*=mix(.42,.74,smoothstep(.1,.5,lu))*mix(1.,.45,smoothstep(.55,.9,u));}if(z>16.5){gGl*=.3;}if(uFlaum>.1){gGl*=.25;}
         if(uDreck>.3)c=mix(c,vec3(.17,.105,.055),(uDreck-.3)*smoothstep(.4,.9,t)*bu);
       }else if(z<2.5){float be=r.x>-.2?(r.z>0.?uBeine.x:uBeine.y):(r.z>0.?uBeine.z:uBeine.w),hu=step(.02,be);if(uMuster>1.5&&uMuster<2.5)hu=step(.5,nse(vec3(atan(r.z-.155*sign(r.z),r.x)*3.,0.,uSaat)));c=mix(vec3(.05,.042,.038),vec3(.42,.32,.22),hu);c*=(.85+.3*nse(vec3(r.x*60.,r.y*9.,r.z*60.)))*(1.-.12*sin(r.y*190.+2.*nse(r*20.)));c*=mix(.7,1.,smoothstep(.0,.03,r.y));c=mix(c,vec3(.2,.15,.1),.35*smoothstep(.03,0.,r.y));if(r.y<.002)c=vec3(.09,.07,.055);gRau=.62;gSpek=.5;gSchein=.3;c*=hell;}
       else if(z<3.5){vec3 v=normalize(vec3(r.xy,abs(r.z))-${vecGL(AUGE_M)});float a=dot(v,${vecGL(AUGE_A)}),o=dot(v,${vecGL(AUGE_O)}),i=length(vec2(a*.92,o));vec3 ir=uIris*(.55+.7*nse(vec3(atan(o,a)*9.,i*9.,1.)))*mix(1.25,.45,smoothstep(.2,.7,i));float pu=smoothstep(1.12,.88,length(vec2(a/.4,o/.19)));c=mix(ir,vec3(.004,.003,.004),pu);c=mix(c,mix(vec3(.028,.018,.015),vec3(.4,.34,.3),smoothstep(.86,1.,abs(a))*.6),smoothstep(.72,.8,i));c*=mix(.35,1.,smoothstep(.62,.2,o));gRau=.06;gSchein=0.;
@@ -84,7 +84,7 @@ function fellStoff(): THREE.MeshStandardMaterial {
       else if(z<10.5){c=uHalfter;gRau=.6;}
       else if(z<13.5){c=mix(vec3(.02,.007,.007),vec3(.27,.1,.095),smoothstep(.3,1.15,hell))*(.85+.3*nse(r*80.));gRau=.3;gSchein=0.;}
       else if(z<14.5){float a=vHaar.x*2.,k=vHaar.w*26.+floor(fract(a)*2.)*.5,q=abs(fract(k+abs(fract(a)-.5)*1.1)-.5)*2.,sc=smoothstep(.45,.12,fwidth(vHaar.w)*26.+fwidth(vHaar.x)*1.6);q=mix(.55,q,sc);c=uMaehne*hell*mix(mix(.42,.7,smoothstep(.1,.6,uMaehne.g)),1.03,smoothstep(.05,.6,q))*(.84+.3*nse(vec3(vHaar.x*90.,vHaar.w*20.+q*2.,1.)));gHoch=smoothstep(0.,.7,q)*.012*sc;gRau=.55;gSpek=.5;gSchein=.8;}
-      else if(z<15.5){if(vHaar.y>.08&&fract(vHaar.x*26.+vHaar.y*1.6)>.52-.3*vHaar.y)discard;c=vec3(.02,.015,.013);gRau=.7;gSchein=0.;}
+      else if(z<15.5){if(vHaar.y>.08&&(fract(vHaar.x*26.+vHaar.y*1.6)>.52-.3*vHaar.y||vHaar.y>.2&&fwidth(vHaar.x)*26.>.3))discard;c=vec3(.02,.015,.013);gRau=.7;gSchein=0.;}
       else{c=vec3(.74,.66,.5)*mix(.35,1.,smoothstep(0.,.14,abs(fract(vHaar.x*6.)-.5)*2.-.05))*hell;gRau=.3;gSchein=0.;}
       diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRau;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', 'if(vArt.x>17.5||vArt.x>12.5&&vArt.x<13.5)normal*=faceDirection;') + 'vec3 bg=sign(qd)*(dFdx(gHoch)*q1+dFdy(gHoch)*q2);normal=normalize(abs(qd)*normal-bg*.5);')
