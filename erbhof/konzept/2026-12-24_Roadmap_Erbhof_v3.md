@@ -65,7 +65,7 @@ Grafik, im Spiel seit 24.12.2026.
 
 Morgen, Mittag, Abend und Nacht sehen verschieden aus, in jeder Jahreszeit.
 
-- Abendsonne mit langen Schatten, Morgendunst, klare Mittage, blaue Nächte
+- Warmes Morgenlicht, klare Mittage, Abendsonne mit langen Schatten, blaue Nächte
 - Fenster und Laternen werfen Licht auf Hof und Wände
 - Fluss und Teich spiegeln Himmel, Ufer und Bäume
 - Wolken mit Licht am Rand, ihre Schatten ziehen über das Tal, dahinter Berge mit Schnee
@@ -76,6 +76,8 @@ Morgen, Mittag, Abend und Nacht sehen verschieden aus, in jeder Jahreszeit.
 - Vögel, Schmetterlinge, Glühwürmchen, fallende Blätter und Blüten
 - Im Winter Raureif an den Zweigen, Schnee auf Zäunen, Eiszapfen und Spuren im Schnee
 - Dorfplatz und Reitstrecken mit denselben Böden, Bäumen und Tieren
+- Figuren mit Haaransatz, Augenlidern, Kragen und eigenen Frisuren, Großtante Adelheid und Frau Petersen mit eigenem Aussehen
+- Am Handy im Hochformat füllt der Hof das Bild, dahinter steht das Schloss
 - Schatten in Ecken und unter Dächern, leuchtende helle Flächen, weiche Ferne in der Nahansicht
 - Anzeige der Bildrate in den Einstellungen
 
@@ -88,7 +90,7 @@ Fertig, wenn:
 Geprüft am 24.12.2026:
 
 - Erfüllt: 16 Bilder liegen vor, alle in der Stufe Mittel
-- Erfüllt: Mittel höchstens 385.419 Dreiecke, Niedrig höchstens 146.137, gemessen auf einem Hof mit 16 Pferden und 22 Leuten
+- Erfüllt: Mittel höchstens 385.449 Dreiecke, Niedrig höchstens 146.190, gemessen auf einem Hof mit 16 Pferden und 22 Leuten
 - Offen: 30 Bilder je Sekunde am Handy: abzulesen im Spiel unter Menü, Einstellungen, „Bildrate im Spiel anzeigen“
 
 ### 2. Freies Reiten
@@ -377,7 +379,7 @@ Fertig, wenn:
 | Licht und Himmel | Tages- und Jahreszeiten sind klar verschieden; Gewitter, Lichterfest und Feuerwerk fehlen | 7, 15 |
 | Wasser und Wiese | Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen | 9 |
 | Pferde | Körper und Farben stimmen; Fell glänzt wie Kunststoff, das Gesicht bleibt starr | 3, 8 |
-| Menschen | Freundlich, aber eine Miene für alles | 5, 15 |
+| Menschen | Eigene Gesichter und Frisuren, aber eine Miene für alles | 5, 15 |
 | Landschaft | Felder, Wald, Nachbarhöfe und Berge umgeben den Hof; hineinreiten kann man noch nicht | 2, 9, 11 |
 | Winter | Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht | 7 |
 | Gebäude | Das Beste am heutigen Bild; innen nur im Schloss zu sehen | 5, 13 |
