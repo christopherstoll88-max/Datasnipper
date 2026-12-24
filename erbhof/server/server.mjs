@@ -67,7 +67,7 @@ function wende(o, b) {
   }
   if (art === 'parcoursritt') {
     // Zwischen Aufsitzen oder letztem Ritt und diesem muss die gerittene Zeit wirklich vergangen sein. Zwei Sekunden Luft für das Netz.
-    const kenn = String(b[1]), kurs = kenn[0] === 't' ? Q.kurs.get(kenn) : null; if (kurs) b[3] = JSON.parse(kurs.daten); const p = s.pferde.find(q => q.id === s.ritt?.p), r = fuehreAus(s, b.slice(0, 4)); if (r.f) return true; const dauer = String(b[2].w).length / 2 / 10, t = jetzt(); if (t - (o.kursZeit || 0) < (dauer - 2) * 1000) return false; o.kursZeit = t;
+    const kenn = String(b[1]), kurs = kenn[0] === 't' ? Q.kurs.get(kenn) : null; if (kurs) b[3] = JSON.parse(kurs.daten); const p = s.pferde.find(q => q.id === s.ritt?.p), r = fuehreAus(s, b.slice(0, 4)); if (r.f) return true; const dauer = String(b[2].w).length / 2 / 10, t = jetzt(); if ((t - (o.kursZeit || 0)) * PRUEFTEMPO < (dauer - 2) * 1000) return false; o.kursZeit = t;
     if (kurs || kenn[0] === 'w') laufMerken(kenn, o.id, r.w, b[2], p); return true;
   }
   const r = fuehreAus(s, b); if (art === 'aufsitzen' && !r.f) o.kursZeit = jetzt(); if (art === 'gruss' && !r.f && Q.kontoId.get(b[1])) brief(b[1], s.name, b[2]); return true;
