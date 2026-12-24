@@ -5,7 +5,7 @@ let netz: Netz = new LokalNetz();
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (t: string) => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 /** Reihenfolge der Symbole auf dem Bogen src/bilder/symbole.webp, eingesetzt von bauen.mjs. */
-const SYMBOLORT = '%SYMBOLE%'.split(','), SYM: Record<string, string> = { zu: 'm6 6 12 12M18 6 6 18', links: 'M15 5a8 8 0 1 0 5 8M15 5l-1-4M15 5l-4 2', rechts: 'M9 5a8 8 0 1 1-5 8M9 5l1-4M9 5l4 2', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14' };
+const SYMBOLORT = '%SYMBOLE%'.split(','), SYMBOLREIHEN = Math.ceil(SYMBOLORT.length / 8), SYM: Record<string, string> = { zu: 'm6 6 12 12M18 6 6 18', links: 'M15 5a8 8 0 1 0 5 8M15 5l-1-4M15 5l-4 2', rechts: 'M9 5a8 8 0 1 1-5 8M9 5l1-4M9 5l4 2', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14' };
 const symOrt = (n: string): [number, number] => { const i = Math.max(0, SYMBOLORT.indexOf(n)); return [i % 8, Math.floor(i / 8)]; };
 /** Dieselben Symbole auf einer Zeichenfläche, für Sprechblasen und Minispiele. */
 let symBogen: HTMLImageElement | undefined;
@@ -25,7 +25,7 @@ const MALSYM: Record<string, string> = (() => {
     trense: zug('M14 12C28 4 42 8 48 18L54 42C44 54 28 52 20 44ZM16 26C28 32 42 30 50 25', '#7a4526', 4) + zug('M52 46C46 60 24 62 8 54', '#7a4526', 3) + f('M45 42a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z', '#dfe5ec', 2.5), halfter: zug('M14 12C28 4 42 8 48 18L54 42C44 54 28 52 20 44Z', '#d8322a', 6) + zug('M46 48L30 60', '#f0e2bd', 4) + f('M42 45a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0Z', '#dfe5ec', 2.5), frisur: ['M20 4h24c4 12-4 16-12 18C24 20 16 16 20 4Z', 'M18 20c10-6 18-6 28 0c2 10-6 14-14 16c-8-2-16-6-14-16Z', 'M20 35c8-5 16-5 24 0c2 8-5 11-12 13c-7-2-14-5-12-13Z'].map(d => f(d, '#a8642e')).join('') + f('M32 50L20 44V58ZM32 50L44 44V58Z', '#e2375a') + l('M32 8V16M32 23V31M32 38V44', '#6b3a1c', 2.5),
   }; return Object.fromEntries(Object.entries(q).map(([k, x]) => [k, `background:url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${x}</svg>`).replace(/[()']/g, c => '%' + c.charCodeAt(0).toString(16))}') center/contain no-repeat`]));
 })();
-const sym = (n: string, art = '') => { if (MALSYM[n] && !SYMBOLORT.includes(n)) return `<i class="sy ${art}" style="${MALSYM[n]}" aria-hidden="true"></i>`; if (SYM[n]) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SYM[n]}"/></svg>`; const [x, y] = symOrt(n); return `<i class="sy ${art}" style="background-position:${(x / 7 * 100).toFixed(2)}% ${(y / 8 * 100).toFixed(2)}%" aria-hidden="true"></i>`; };
+const sym = (n: string, art = '') => { if (MALSYM[n] && !SYMBOLORT.includes(n)) return `<i class="sy ${art}" style="${MALSYM[n]}" aria-hidden="true"></i>`; if (SYM[n]) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SYM[n]}"/></svg>`; const [x, y] = symOrt(n); return `<i class="sy ${art}" style="background-position:${(x / 7 * 100).toFixed(2)}% ${(y / (SYMBOLREIHEN - 1) * 100).toFixed(2)}%" aria-hidden="true"></i>`; };
 const knopf = (a: string, text: string, neben = '', grund: string | null = null, art = '') => `<button type="button" data-a="${a}" class="${art}" ${grund ? 'disabled' : ''}><b>${text}</b>${grund || neben ? `<small>${grund || neben}</small>` : ''}</button>`;
 /** Symbole für Tätigkeiten, Werte und Reiter */
 const TATSYM: Record<string, string> = { futter: 'futter', wasser: 'wasser', putzen: 'putzen', fuehren: 'tor', ausritt: 'reiten', boden: 'boden', aufsitzen: 'reiten', misten: 'misten', maehen: 'heu', zaun: 'bauen', runde: 'futter', raus: 'tor', einstell: 'pferde', schlafen: 'mond', turbo: 'blitz', turbofohlen: 'blitz', stallrep: 'bauen', versetz: 'plan', abriss: 'bauen', stunde: 'reiten', auftrag: 'brief', turnier: 'turnier', fest: 'geschenk', kunst: 'stern', reise: 'koffer', gruss: 'brief', freiarbeit: 'pferde', absatteln: 'sattel' };
@@ -66,6 +66,7 @@ function motivZu(was: string, w: number, h: number, s: Spielstand): HTMLCanvasEl
     case 'handel': { const p = netz.tal.markt.find(x => x.id === id)?.pferd; return p ? motivPferd({ ...pferdBild(p), id: 'x' }, w, h, 'ganz') : null; } case 'rang': { const p = netz.tal.rang.pferde[+id]?.pferd; return p ? motivPferd({ ...pferdBild(p as unknown as Pferd), id: 'x' }, w, h) : null; }
     case 'hengst': { const v = deckhengste(s)[+id], f = v && FARBEN[farbName(v.gene)]; return v ? motivPferd(pferdBild({ fell: f[0], maehne: f[1], rasse: v.rasse, name: v.name, id: v.name, ...(v.zeichen ? { zeichen: v.zeichen } : {}) }), w, h, 'ganz') : null; } case 'farbe': return motivPferd(pferdBild({ fell: FARBEN[id][0], maehne: FARBEN[id][1], id: 'f' }), w, h, 'ganz');
     case 'muster': return motivPferd({ ...pferdBild({ fell: '#8a4b28', maehne: '#2a1a14', id: 'm' }), zeichen: { kopf: id[0] === 'k' ? +id[1] : 0, beine: id === 'b4' ? [.5, .5, .5, .5] : [0, 0, 0, 0], muster: id[0] === 'm' ? +id[1] : 0 } }, w, h, id[0] === 'k' ? 'kopf' : 'ganz');
+    case 'kurs': { const p = kursFinden(s, id); return p ? parcoursPlan(p, w, h) : null; } case 'sprung': return motivSprung(+r[0], +r[1], w, h);
     case 'raum': { const r = raum(s, id); return motivRaum(r?.stand === 2 ? r : { id, stand: 0, rest: 0, stil: 'landhaus', moebel: [] }, w, h); } case 'moebel': return motivMoebel(r[0], r[1] as Stil, w, h); default: return null;
   }
 }
@@ -93,7 +94,7 @@ function gleiche(a: Node, n: Node) {
 
 // ---------------------------------------------------------------- Blätter
 
-type BlattArt = 'pferd' | 'bau' | 'bauen' | 'brett' | 'reiten' | 'pferde' | 'dorf' | 'tal' | 'hof' | 'menue' | 'ziele' | 'gast';
+type BlattArt = 'pferd' | 'bau' | 'bauen' | 'brett' | 'reiten' | 'pferde' | 'dorf' | 'tal' | 'hof' | 'menue' | 'ziele' | 'gast' | 'parcours' | 'kurs';
 type Blatt = { art: BlattArt; id?: string } | null;
 interface BlattHtml { titel: string; kopf?: string; html: string }
 
@@ -158,6 +159,6 @@ function blattHtml(s: Spielstand, bl: NonNullable<Blatt>, wahl: Record<string, s
   switch (bl.art) {
     case 'pferd': { const p = pferd(s, bl.id!); return p ? pferdBlatt(s, p, wahl) : { titel: '', html: '' }; } case 'bau': { const b = s.bauten.find(x => x.id === bl.id); return b ? bauBlatt(s, b) : { titel: '', html: '' }; }
     case 'bauen': return bauenBlatt(s, wahl); case 'gast': return gastBlatt(s, bl.id!); case 'ziele': return zieleBlatt(s); case 'brett': return brettBlatt(s, wahl); case 'reiten': return reitenBlatt(s, wahl); case 'pferde': return pferdeBlatt(s, wahl); case 'dorf': return dorfBlatt(s, wahl);
-    case 'tal': return talBlatt(s, wahl); case 'hof': return hofBlatt(s, bl.id!); case 'menue': return menueBlatt(s, wahl);
+    case 'tal': return talBlatt(s, wahl); case 'hof': return hofBlatt(s, bl.id!); case 'menue': return menueBlatt(s, wahl); case 'parcours': return parcoursBlatt(s, wahl); case 'kurs': return kursBlatt(s, bl.id!, wahl, s.ritt && pferd(s, s.ritt.p));
   }
 }
