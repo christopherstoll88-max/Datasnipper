@@ -12,7 +12,7 @@ function hoehe(x: number, z: number): number {
   h = Math.max(h * glatt(4, 11, sd), 0) * (sd < 11 ? glatt(4, 11, sd) : 1) + huegel; if (z > 13.6 && z < 16.6) h *= glatt(HOFBREITE + 26, HOFBREITE + 34, Math.abs(x - 8)); const w = wegAbstand(x, z); if (w < 2.2 && z > -7.4) h *= glatt(.6, 2.2, w);
   const f = Math.abs(z - flussZ(x)); if (f < 2.6 && ab < 60) h = misch(-.75, h, glatt(.7, 2.6, f)); return h;
 }
-const JZ_GRAS = ['#789d48', '#7b9a46', '#9c944a', '#8f9a68'];
+const JZ_GRAS = ['#789d48', '#7b9a46', '#90944a', '#8f9a68'];
 let JZ3 = 0;
 const landFarbe = (x: number, z: number): string => { const n = wolken(x * .22, z * .22, 0, 6), a = ton(JZ_GRAS[JZ3], (n - .5) * .34); return a; };
 

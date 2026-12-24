@@ -58,11 +58,11 @@ function bergForm(N: number): THREE.BufferGeometry {
 function bergNetz(u: FellWerte): THREE.Mesh {
   const m = new THREE.Mesh(bergForm(BERG_FEIN()), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u as Record<string, THREE.IUniform>, vertexShader: 'attribute float art;varying vec3 v,n;varying float vA;void main(){v=position;n=normal;vA=art;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 v,n;varying float vA;uniform float uBD,uWS2;${HIMMEL_GLSL}
-    void main(){float seite;vec3 N=normalize(n);if(N.y<0.)N=-N;vec3 so=normalize(uSonne);float az=atan(v.z,v.x)*.1591549;vec2 pa=vA>.5?v.xz*.017:vec2(az*15.,v.y*.021),pb=vA>.5?v.xz*.05:vec2(az*42.,v.y*.055);vec4 a=textureLod(uWK,pa,1.),b=textureLod(uWK,pb,1.);float rel=(a.r-.5)*.7+(b.g-.5)*.4;N=normalize(N+vec3(rel*.45,rel*.3,rel*.35));
-     float sl=uWS2>.5?-6.:23.,sn=smoothstep(sl,sl+7.,v.y+rel*7.)*smoothstep(.2,.42,N.y)*(1.-vA*(uWS2>.5?.45:1.))*(uWS2>.5?.86:1.);vec3 wald=mix(vec3(.05,.1,.055),vec3(.1,.16,.07),a.g),fels=mix(vec3(.2,.19,.2),vec3(.34,.32,.31),b.g),matte=vec3(.2,.27,.1);
+    void main(){float seite;vec3 N=normalize(n);if(N.y<0.)N=-N;vec3 so=normalize(uSonne);float az=atan(v.z,v.x)*.1591549;vec2 pa=vA>.5?v.xz*.017:vec2(az*10.,v.y*.008+.3),pb=vA>.5?v.xz*.05:vec2(az*17.,v.y*.012+.1);vec4 a=textureLod(uWK,pa,1.),b=textureLod(uWK,pb,1.);float rel=vA>.5?(a.r-.5)*.7+(b.g-.5)*.4:.22-abs(b.r-.5)*1.5+(a.r-.5)*.3;{vec2 qz=normalize(v.xz);N=normalize(N+vec3(-qz.y,0.,qz.x)*rel*.6+vec3(0.,rel*.35,0.));}
+     float sl=uWS2>.5?-6.:23.,sn=smoothstep(sl,sl+7.,v.y+rel*7.)*smoothstep(.2,.42,N.y)*(1.-vA*(uWS2>.5?.45:1.))*(uWS2>.5?.86:1.);vec3 wald=mix(vec3(.05,.1,.055),vec3(.1,.16,.07),a.g),fels=vec3(.2,.205,.24)*(1.+rel*1.1),matte=vec3(.2,.27,.1);
      vec3 c=vA>.5?mix(wald,matte,smoothstep(.4,.75,a.a)*.6):mix(mix(wald,matte*.9,smoothstep(.45,.65,a.a)),fels,smoothstep(9.,19.,v.y+rel*8.)*.9);c=mix(c,vec3(.82,.87,.95),sn);
      float ta=1.-smoothstep(.55,.95,uNacht),l=max(dot(N,so),0.);c*=(uSF*l*(1.9*(1.-uWolken*.8)+.1)*(1.-uNacht*.72)+mix(uUnten,uOben,.45)*(.62+.25*N.y));
-     vec3 d=normalize(vec3(v.x,max(v.y,0.)*.35,v.z)),hg=grund(d,seite);float du=mix(mix(.36,.22,vA)-.08*uWS2,1.,uBD)+(1.-smoothstep(2.,mix(24.,13.,vA),v.y))*.3;c=mix(c,hg*(1.-uNacht*.12),clamp(du,0.,1.));gl_FragColor=vec4(c,1.);
+     vec3 d=normalize(vec3(v.x,max(v.y,0.)*.35,v.z)),hg=grund(d,seite);hg=mix(hg,mix(hg,uOben,.55)*.92,(1.-uBD)*(1.-uNacht)*.62);float du=mix(mix(.27,.18,vA)-.06*uWS2,1.,uBD)+(1.-smoothstep(1.,mix(17.,10.,vA),v.y))*.22;c=mix(c,hg*(1.-uNacht*.12),clamp(du,0.,1.));gl_FragColor=vec4(c,1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
     }` })); m.layers.enable(1); m.renderOrder = 30; m.frustumCulled = false; (m as unknown as { teilt: boolean }).teilt = true; return m;
