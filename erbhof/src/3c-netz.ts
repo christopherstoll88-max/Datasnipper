@@ -3,13 +3,14 @@
 //   artifact  gehostete Seite mit gemeinsamer Datenbank und Raum, Spielstand liegt beim Konto des Betrachters
 //   lokal     Datei ohne Netz, Spielstand nur auf diesem Gerät
 
-interface PlatzGast { id: string; name: string; bild: Karte['bild']; pferd: Karte['pferde'][number] | null; x: number; z: number; satz: number; seit: number }
+/** Ein anderer Hof, der gerade unterwegs ist, in Weltkoordinaten. t ist die Uhr des Absenders in ms, nur ihre Abstände zählen. */
+interface PlatzGast { id: string; name: string; bild: Karte['bild']; pferd: Karte['pferde'][number] | null; x: number; z: number; blick: number; gang: Gangart; reitet: boolean; satz: number; seit: number; t?: number }
 interface Konto { id: string; name: string; notfall?: string }
 type Neu = { name: string; haar: string; haut: string; pw?: string };
 interface Netz {
   art: 'server' | 'artifact' | 'lokal'; ich: string; testshop: boolean; lage: 'gut' | 'wartet' | 'weg'; post: Brief[]; tal: Tal; konto: boolean;
   /** Der Server hat einen anderen Stand als dieses Gerät. */
-  beiErsatz: (s: Spielstand, grund: string) => void; beiPost: () => void; beiTal: () => void; beiPlatz: (l: PlatzGast[]) => void;
+  beiErsatz: (s: Spielstand, grund: string) => void; beiPost: () => void; beiTal: () => void; /** Die Nächsten und die Zahl aller anderen, die gerade draußen sind. */ beiPlatz: (l: PlatzGast[], zahl: number) => void;
   /** Eigener Stand oder null, wenn es noch keinen Hof gibt. */
   lade(): Promise<Spielstand | null>;
   neu(n: Neu): Promise<{ stand: Spielstand; notfall?: string } | { fehler: string }>;
@@ -17,7 +18,8 @@ interface Netz {
   abmelden(): void;
   nimm(b: Befehl, s: Spielstand): void; raus(s: Spielstand, sofort?: boolean): Promise<void>;
   holeTal(): void; hof(id: string): Promise<Karte | null>;
-  platz(x: number, z: number, satz: number, bild: Karte): void; platzWeg(): void;
+  /** Sagt den anderen, wo man ist. Darf in jedem Bild kommen: Das Netz drosselt selbst, die letzte Lage gewinnt. */
+  reitlage(l: Reitlage, k: Karte): void; reitlageWeg(): void;
   melden(hof: string, grund: string): Promise<boolean>;
   /** Sichert ein Angebot im Talmarkt, bevor bezahlt wird. */
   reserviere(h: Handel, name: string): Promise<boolean>;
@@ -33,6 +35,57 @@ const GERAET = zufallsId();
 const warteMs = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const mitFrist = <T,>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, warteMs(ms).then(() => null)]);
 
+/** Höchstens eine Meldung ist unterwegs, dazwischen zählt nur die letzte Lage. Eine Warteschlange gibt es nicht. */
+class LageDrossel {
+  /** Zuletzt gewünschte Lage, null wenn man nicht draußen ist. */ will: Reitlage | null = null; private alt: Reitlage | null = null; private frei = 0; private uhr: ReturnType<typeof setTimeout> | undefined; private laeuft: Promise<void> | null = null;
+  constructor(private sende: (l: Reitlage) => Promise<unknown>) { }
+  nimm(l: Reitlage) { this.will = { ...l, x: zwei(l.x), z: zwei(l.z), blick: zwei(l.blick) }; this.plane(); }
+  /** Hört auf zu melden. weg geht sofort hinaus und noch einmal, falls eine alte Lage es überholen könnte. */
+  aus(weg: () => Promise<unknown>) { this.will = this.alt = null; this.frei = 0; clearTimeout(this.uhr); const w = () => this.will ? null : weg().catch(() => { }); void w(); void this.laeuft?.then(w); }
+  private plane() {
+    clearTimeout(this.uhr); if (this.laeuft || !this.will) return; const a = this.alt, l = this.will, gleich = !!a && (Object.keys(l) as (keyof Reitlage)[]).every(k => a[k] === l[k]), wechsel = !!a && (a.gang !== l.gang || a.satz !== l.satz || a.reitet !== l.reitet);
+    const rest = this.frei + (!a ? 0 : gleich ? 15000 : wechsel ? 150 : 360) - Date.now(); if (rest > 0) { this.uhr = setTimeout(() => this.plane(), rest); return; }
+    this.alt = l; this.frei = Date.now(); this.laeuft = this.sende(l).then(() => { }, () => { this.alt = null; this.frei = Date.now() + 2000; }).then(() => { this.laeuft = null; this.plane(); });
+  }
+}
+
+type Bildgang = 'steht' | 'schritt' | 'trab' | 'galopp' | 'renn';
+interface Bahn { x: number; z: number; blick: number; v: number; dreh: number; alt: number }
+interface Mitreiterstand { g: PlatzGast; ziel: Bahn; x: number; z: number; blick: number; v: number; q: number; gang: Gangart; phase: number; geht: boolean; uhr: number; t: number; versatz: number }
+const BILDGANG: Bildgang[] = ['steht', 'schritt', 'trab', 'galopp', 'renn'], wende = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Schritte je Sekunde bei Tempo v, dieselben wie beim eigenen Pferd. */
+const schrittzahl = (g: Gangart, v: number): number => [0, .4 + v * .78, .95 + v * .23, 1.05 + v * .185, 1.3 + v * .155][g];
+/** Lässt andere flüssig reiten, obwohl nur zwei bis drei Meldungen je Sekunde kommen. Zwischen den Meldungen läuft das Ziel mit Gang und Bogen
+ *  weiter, das gezeigte Pferd holt es in etwa .4 Sekunden ein, immer vorwärts. jetzt ist performance.now(), also Millisekunden. */
+class Mitreiter {
+  private l = new Map<string, Mitreiterstand>();
+  stelle(l: PlatzGast[], jetzt: number) {
+    const da = new Set(l.map(g => g.id)); for (const id of this.l.keys()) if (!da.has(id)) this.l.delete(id);
+    for (const g of l) {
+      const m = this.l.get(g.id), t = g.t ?? jetzt; if (!m) { this.l.set(g.id, { g, ziel: { x: g.x, z: g.z, blick: g.blick, v: g.reitet ? GANG_TEMPO[g.gang] : 0, dreh: 0, alt: 0 }, x: g.x, z: g.z, blick: g.blick, v: 0, q: 0, gang: g.reitet ? g.gang : 0, phase: 0, geht: false, uhr: jetzt, t, versatz: jetzt - t }); continue; }
+      const a = m.g; if (a.x === g.x && a.z === g.z && a.blick === g.blick && a.gang === g.gang && a.reitet === g.reitet) { m.g = g; continue; }
+      // Die schnellste Meldung zeigt, wie weit die Uhren auseinanderliegen; was später kommt, ist entsprechend älter
+      this.laufe(m, jetzt); m.versatz = Math.abs(jetzt - t - m.versatz) > 3000 ? jetzt - t : Math.min(m.versatz + 2, jetzt - t); const dt = (t - m.t) / 1000, T = GANG_TEMPO[g.gang], folgt = g.reitet && a.reitet && g.gang > 0 && dt > .12 && dt < 1.6;
+      m.ziel = { x: g.x, z: g.z, blick: g.blick, v: !g.reitet ? 0 : folgt && a.gang === g.gang ? (m.ziel.v + klemm(Math.hypot(g.x - a.x, g.z - a.z) / dt, 0, T * 1.2)) / 2 : T, dreh: folgt ? klemm(wende(g.blick - a.blick) / dt, -2.5, 2.5) : 0, alt: 0 };
+      m.g = g; m.t = t; for (let r = klemm((jetzt - t - m.versatz) / 1000, 0, 1); r > 0; r -= .04) this.weiter(m.ziel, Math.min(r, .04));
+    }
+  }
+  /** Bild eines anderen für diesen Augenblick, null wenn er nicht (mehr) da ist. */
+  bild(id: string, jetzt: number): { x: number; z: number; blick: number; gang: Bildgang; phase: number } | null { const m = this.l.get(id); if (!m) return null; this.laufe(m, jetzt); return { x: m.x, z: m.z, blick: m.blick, gang: BILDGANG[m.gang], phase: m.phase }; }
+  /** Rechnet das Ziel weiter. Bleiben Meldungen aus, läuft es nach einer Sekunde aus. */
+  private weiter(z: Bahn, d: number) { z.alt += d; z.blick += z.dreh * d * Math.exp(-z.alt / .6); const v = this.tempo(z); z.x += Math.cos(z.blick) * v * d; z.z -= Math.sin(z.blick) * v * d; }
+  private tempo(z: Bahn) { return z.v * klemm(1 - (z.alt - 1) / .6, 0, 1); }
+  private laufe(m: Mitreiterstand, jetzt: number) { let r = (jetzt - m.uhr) / 1000; if (r <= 0) return; m.uhr = jetzt; if (r > 1.5) { r = 1.5; } for (; r > 1e-6; r -= .034) this.schritt(m, Math.min(r, .034)); }
+  private schritt(m: Mitreiterstand, d: number) {
+    const z = m.ziel; this.weiter(z, d); const dx = z.x - m.x, dz = z.z - m.z, weit = Math.hypot(dx, dz); if (weit > 14) { m.x = z.x; m.z = z.z; m.blick = z.blick; return; }
+    const c = Math.cos(m.blick), s = -Math.sin(m.blick), vor = dx * c + dz * s, quer = dz * c - dx * s; let v = 0, vq = 0, gang: Gangart = 0, hin = z.blick;
+    if (m.g.reitet && m.g.gang) { const w = this.tempo(z); v = klemm(w + vor / .16, 0, w * 1.5 + 3); vq = klemm(quer / .16, -.35 * v - .4, .35 * v + .4); gang = m.g.gang; m.geht = false; }
+    // Steht der andere, geht das Pferd die letzten Schritte zu ihm hin. Ist es nur etwas zu weit gelaufen, bleibt es stehen, statt umzudrehen.
+    else if (weit > (m.geht ? .08 : m.g.reitet && vor < 0 ? 1.8 : .35)) { m.geht = true; hin = Math.atan2(-dz, dx); const k = Math.max(0, Math.cos(wende(hin - m.blick))); v = Math.min(weit / .3, m.g.reitet ? 2.4 : 3) * k; vq = klemm(quer / .16, -v, v); gang = m.g.reitet && v > 1.6 ? 2 : 1; } else m.geht = false;
+    m.v = klemm(v, m.v - 26 * d, m.v + 26 * d); m.q = klemm(vq, m.q - 40 * d, m.q + 40 * d); if (!gang && m.v > .3) gang = m.v > 1.6 ? 2 : 1; m.gang = gang; m.blick += wende(hin - m.blick) * (1 - Math.exp(-d / .11)); m.phase += schrittzahl(gang, m.v) * d; m.x += (c * m.v - s * m.q) * d; m.z += (s * m.v + c * m.q) * d;
+  }
+}
+
 /** Gemeinsames Grundgerüst; ohne Netz ist das auch schon alles. */
 class LokalNetz implements Netz {
   art: Netz['art'] = 'lokal'; ich = 'ich'; testshop = true; lage: Netz['lage'] = 'weg'; post: Brief[] = []; tal: Tal = LEERES_TAL; konto = false; beiErsatz: Netz['beiErsatz'] = () => { }; beiPost = () => { }; beiTal = () => { }; beiPlatz: Netz['beiPlatz'] = () => { }; protected neues = 0;
@@ -43,15 +96,18 @@ class LokalNetz implements Netz {
   nimm(_b: Befehl, _s: Spielstand) { this.neues++; }
   async raus(s: Spielstand) { if (this.neues) { this.neues = 0; speicher.setz(KEY, JSON.stringify(s)); } }
   holeTal() { } async hof(id: string): Promise<Karte | null> { return this.tal.hoefe.find(k => k.id === id) || null; }
-  platz(_x: number, _z: number, _satz: number, _b: Karte) { } platzWeg() { }
+  reitlage(_l: Reitlage, _k: Karte) { } reitlageWeg() { }
   async melden(_h: string, _g: string) { return false; } async reserviere(_h: Handel, _n: string) { return true; } async daten(): Promise<string | null> { return null; }
   async loesche(_pw: string): Promise<string | null> { speicher.setz(KEY, null); return null; }
 }
 
 // ---------------------------------------------------------------- Eigener Server
 
+/** Was der Server über die anderen schickt: Aussehen nur einmal, danach kurze Zeilen [Nummer, x, z, blick, gang, reitet, satz, seit, Uhr]. */
+interface Talfunk { wer?: [number, string, string, Karte['bild'], PlatzGast['pferd']][]; l?: [number, number, number, number, Gangart, 0 | 1, number, number, number][]; weg?: number[]; zahl: number }
+
 class ServerNetz extends LokalNetz {
-  art: Netz['art'] = 'server'; konto = true; private marke = speicher.hol('erbhof_marke') || ''; private nr = 0; private offen: Befehl[] = []; private unterwegs: { lauf: string; nr: number; b: Befehl[]; h: number } | null = null; private laeuft: Promise<void> | null = null; private strom: AbortController | null = null; private fehlversuche = 0;
+  art: Netz['art'] = 'server'; konto = true; private marke = speicher.hol('erbhof_marke') || ''; private nr = 0; private offen: Befehl[] = []; private unterwegs: { lauf: string; nr: number; b: Befehl[]; h: number } | null = null; private laeuft: Promise<void> | null = null; private strom: AbortController | null = null; private fehlversuche = 0; private rundum = new Map<number, PlatzGast>(); /** Die erste Meldung bittet um das ganze Bild. */ private frisch = true; private drossel = new LageDrossel(async l => { if (!(await this.ruf('platz', this.frisch ? { ...l, neu: 1 } : l)).ok) throw Error('Platz'); this.frisch = false; });
   constructor(testshop: boolean) { super(); this.testshop = testshop; this.lage = 'gut'; }
   private async ruf<T>(weg: string, daten?: unknown, bleib = false): Promise<{ ok: boolean; s: number; d: T }> {
     const r = await fetch('api/' + weg, { method: daten === undefined ? 'GET' : 'POST', headers: { ...(this.marke ? { authorization: 'Bearer ' + this.marke } : {}), ...(daten === undefined ? {} : { 'content-type': 'application/json' }) }, body: daten === undefined ? undefined : JSON.stringify(daten), keepalive: bleib, cache: 'no-store' });
@@ -80,13 +136,17 @@ class ServerNetz extends LokalNetz {
     this.strom?.abort(); const ab = this.strom = new AbortController(); void (async () => {
       while (!ab.signal.aborted) {
         try {
-          const r = await fetch('api/strom', { headers: { authorization: 'Bearer ' + this.marke }, signal: ab.signal }); if (!r.ok || !r.body) throw Error(); const l = r.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = '';
-          for (; ;) { const { done, value } = await l.read(); if (done) break; rest += value; for (let i; (i = rest.indexOf('\n\n')) >= 0; rest = rest.slice(i + 2)) { const m = /^data: (.*)$/m.exec(rest.slice(0, i)); if (!m) continue; const d = JSON.parse(m[1]) as { post?: Brief[]; platz?: PlatzGast[] }; if (d.post) this.nimmPost(d.post); if (d.platz) this.beiPlatz(d.platz); } }
+          const r = await fetch('api/strom', { headers: { authorization: 'Bearer ' + this.marke }, signal: ab.signal }); if (!r.ok || !r.body) throw Error(); this.rundum.clear(); const l = r.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = '';
+          for (; ;) { const { done, value } = await l.read(); if (done) break; rest += value; for (let i; (i = rest.indexOf('\n\n')) >= 0; rest = rest.slice(i + 2)) { const m = /^data: (.*)$/m.exec(rest.slice(0, i)); if (!m) continue; const d = JSON.parse(m[1]) as { post?: Brief[]; tal?: Talfunk }; if (d.post) this.nimmPost(d.post); if (d.tal) this.nimmFunk(d.tal); } }
         } catch { /* neuer Versuch unten */ } await warteMs(4000 + Math.random() * 3000);
       }
     })();
   }
-  platz(x: number, z: number, satz: number) { void this.ruf('platz', { x, z, satz }).catch(() => { }); } platzWeg() { void this.ruf('platz', { weg: true }, true).catch(() => { }); }
+  private nimmFunk(d: Talfunk) {
+    if (!this.drossel.will) return; for (const [k, id, name, bild, pferd] of d.wer || []) this.rundum.set(k, { x: 0, z: 0, blick: 0, gang: 0, reitet: false, satz: -1, seit: 0, ...this.rundum.get(k), id, name, bild, pferd });
+    for (const [k, x, z, blick, gang, reitet, satz, seit, t] of d.l || []) { const g = this.rundum.get(k); if (g) this.rundum.set(k, { ...g, x, z, blick, gang, reitet: !!reitet, satz, seit, t }); } for (const k of d.weg || []) this.rundum.delete(k); this.beiPlatz([...this.rundum.values()], d.zahl);
+  }
+  reitlage(l: Reitlage) { this.drossel.nimm(l); } reitlageWeg() { this.rundum.clear(); this.frisch = true; this.drossel.aus(() => this.ruf('platz', { weg: true }, true)); }
   async melden(hof: string, grund: string) { return !!(await this.ruf('melden', { hof, grund }).catch(() => null))?.ok; }
   async daten() { const r = await this.ruf<unknown>('auskunft').catch(() => null); return r?.ok ? JSON.stringify(r.d, null, 1) : null; }
   async loesche(pw: string) { const r = await this.ruf<{ fehler?: string }>('loeschen', { pw }).catch(() => null); if (!r?.ok) return r?.d.fehler || 'Der Server antwortet nicht.'; this.merke(''); this.strom?.abort(); return null; }
@@ -98,14 +158,15 @@ interface DbSnap { id: string; exists: boolean; data(): Record<string, unknown> 
 interface DbDoc { get(): Promise<DbSnap>; set(d: unknown): Promise<void>; delete(): Promise<void>; acquire(o: { holder: string; ttlMs?: number }): Promise<{ acquired: boolean }>; onSnapshot(f: (s: DbSnap) => void, e?: (e: { code: string }) => void): () => void }
 interface DbListe { docs: DbSnap[]; metadata: { fromCache: boolean } }
 interface Db { doc(p: string): DbDoc; collection(p: string): { limit(n: number): { onSnapshot(f: (s: DbListe) => void, e?: (e: { code: string }) => void): () => void } } }
-interface RaumKanal { presence(p: Record<string, unknown>): Promise<void>; onPeers(f: (c: { peers: readonly { peer: string; by: string | null; isMe: boolean; sameTab: boolean; kind: string; presence: Record<string, unknown> }[] }) => void, e?: () => void): () => void; leave(): Promise<void> }
+interface Raumgast { peer: string; by: string | null; isMe: boolean; sameTab: boolean; kind: string; presence: Record<string, unknown> }
+interface RaumKanal { presence(p: Record<string, unknown>): Promise<void>; onPeers(f: (c: { peers: readonly Raumgast[] }) => void, e?: () => void): () => void; leave(): Promise<void> }
 interface ClaudeSeite { use(n: 'db'): Promise<Db | null>; use(n: 'user'): Promise<{ id(): Promise<string | null> } | null>; use(n: 'room'): Promise<{ join(n: string): Promise<RaumKanal> } | null> }
 const seite = () => (window as unknown as { claude?: ClaudeSeite }).claude;
 
 /** Beginn der ersten Talwoche in der gehosteten Fassung: Montag, 21. Dezember 2026, 0 Uhr. Der eigene Server führt seinen Beginn selbst. */
 const TALSTART = Date.UTC(2026, 11, 20, 23);
 class ArtifactNetz extends LokalNetz {
-  art: Netz['art'] = 'artifact'; private nr = 0; private spiel = ''; /** Beginn der Sitzung, die zuletzt übernommen hat: die jüngste gilt. */ private seit = 0; private meine = false; private verdraengt = false; private gelesen = false; private laeuft = false; private raumTreff: RaumKanal | null = null; private karten = new Map<string, Karte>(); private verkauft = new Map<string, { von: string; verkaeufer: string; angebot: string; an: string }>(); private gruesse: { id: string; an: string; art: string; von: string }[] = []; private karteAlt = ''; private karteZeit = 0; private abos: (() => void)[] = []; private raumWill = false; private letzterStand: Spielstand | null = null;
+  art: Netz['art'] = 'artifact'; private nr = 0; private spiel = ''; /** Beginn der Sitzung, die zuletzt übernommen hat: die jüngste gilt. */ private seit = 0; private meine = false; private verdraengt = false; private gelesen = false; private laeuft = false; private raumTreff: RaumKanal | null = null; private karten = new Map<string, Karte>(); private verkauft = new Map<string, { von: string; verkaeufer: string; angebot: string; an: string }>(); private gruesse: { id: string; an: string; art: string; von: string }[] = []; private karteAlt = ''; private karteZeit = 0; private abos: (() => void)[] = []; private kopf = ''; private koepfe = 0; private satz = [-1, 0]; private meineKarte: Karte | null = null; private leute: Raumgast[] = []; private leuteUhr = false; private gesehen = new Map<string, { wer: unknown; g: PlatzGast }>(); private drossel = new LageDrossel(l => this.funke(l)); private letzterStand: Spielstand | null = null;
   constructor(private db: Db, ich: string) { super(); this.ich = ich; this.lage = 'gut'; }
   private get eigen() { return this.db.doc(`data/users/${this.ich}/stand`); }
   private spiegel(s: Spielstand) { speicher.setz(KEY + '_netz', JSON.stringify({ ich: this.ich, nr: this.nr, spiel: this.spiel, seit: this.seit, stand: s })); }
@@ -137,14 +198,25 @@ class ArtifactNetz extends LokalNetz {
   holeTal() { this.rechne(); } async hof(id: string) { return this.karten.get(id) || null; }
   /** Wer zuerst zugreift, bekommt das Pferd: kurze Sperre, nachsehen, eintragen. */
   async reserviere(h: Handel, name: string): Promise<boolean> { const d = this.db.doc('kaeufe/' + h.id.replace(':', '~')); try { if (!(await d.acquire({ holder: this.ich + GERAET, ttlMs: 8000 })).acquired) return false; const s = await d.get(); if (s.data()?.kaeufer) return false; await d.set({ kaeufer: this.ich, von: name, hof: h.hof, angebot: h.id.split(':')[1], preis: h.preis, zeit: Date.now() }); return true; } catch { return false; } }
-  async loesche() { try { this.abos.forEach(a => a()); this.abos = []; this.platzWeg(); await this.db.doc('hoefe/' + this.ich).delete(); await this.db.doc('gruesse/' + this.ich).delete(); await this.eigen.delete(); speicher.setz(KEY + '_netz', null); speicher.setz(KEY, null); this.neues = 0; this.nr = 0; this.spiel = ''; this.letzterStand = null; return null; } catch { return 'Das hat nicht geklappt. Bitte später noch einmal versuchen.'; } }
-  private async treff() { if (this.raumTreff) return this.raumTreff; const r = await seite()?.use('room'); if (!r) return null; const k = this.raumTreff = await r.join('dorfplatz'); k.onPeers(c => this.beiPlatz(c.peers.filter(p => p.kind === 'viewer' && !p.sameTab && p.presence.da).map(p => platzGast(p.presence, p.peer)).filter((g): g is PlatzGast => !!g))); return k; }
-  platz(x: number, z: number, satz: number, k: Karte) { this.raumWill = true; void this.treff().then(t => { if (this.raumWill) return t?.presence({ da: 1, x, z, satz, seit: Date.now(), name: k.name, bild: k.bild, pferd: k.pferde[0] || null }); }).catch(() => { this.raumTreff = null; }); }
-  platzWeg() { this.raumWill = false; void this.raumTreff?.presence({ da: null }).catch(() => { }); }
+  async loesche() { try { this.abos.forEach(a => a()); this.abos = []; this.reitlageWeg(); await this.db.doc('hoefe/' + this.ich).delete(); await this.db.doc('gruesse/' + this.ich).delete(); await this.eigen.delete(); speicher.setz(KEY + '_netz', null); speicher.setz(KEY, null); this.neues = 0; this.nr = 0; this.spiel = ''; this.letzterStand = null; return null; } catch { return 'Das hat nicht geklappt. Bitte später noch einmal versuchen.'; } }
+  private async treff() { if (this.raumTreff) return this.raumTreff; const r = await seite()?.use('room'); if (!r) return null; const k = this.raumTreff = await r.join('dorfplatz'); k.onPeers(c => { this.leute = c.peers.filter(p => p.kind === 'viewer' && !p.sameTab && !!p.presence.da); if (this.leuteUhr) return; this.leuteUhr = true; setTimeout(() => { this.leuteUhr = false; this.zeigeLeute(); }, 90); }, () => { this.raumTreff = null; this.kopf = ''; }); return k; }
+  /** Name, Bild und Pferd gehen nur hinaus, wenn sich daran etwas geändert hat; wer zählt mit. */
+  private async funke(l: Reitlage) {
+    try {
+      const t = await this.treff(), k = this.meineKarte; if (!t || !k || !this.drossel.will) return; const pferd = k.pferde.find(p => p.id === l.pferd) || k.pferde[0] || null, kopf = JSON.stringify([k.name, k.bild, pferd]), neu = kopf !== this.kopf; if (this.satz[0] !== l.satz) this.satz = [l.satz, Date.now()];
+      this.kopf = kopf; await t.presence({ da: 1, x: l.x, z: l.z, blick: l.blick, gang: l.gang, reitet: l.reitet ? 1 : 0, satz: l.satz, seit: this.satz[1], t: Date.now(), ...(neu ? { name: k.name, bild: k.bild, pferd, wer: ++this.koepfe } : {}) });
+    } catch (e) { this.raumTreff = null; this.kopf = ''; throw e; }
+  }
+  private zeigeLeute() {
+    const ich = this.drossel.will; if (!ich) return; const orte = this.leute.map(p => ({ p, l: lageSauber(p.presence) })).flatMap(q => q.l ? [{ ...q.l, p: q.p }] : []), nah = inSicht(orte, ich.x, ich.z, q => this.gesehen.has(q.p.peer)), neu = new Map<string, { wer: unknown; g: PlatzGast }>();
+    for (const { p, ...l } of nah) { const q = p.presence, a = this.gesehen.get(p.peer), g = a && a.wer === q.wer ? a.g : platzGast(q, p.peer); if (g) neu.set(p.peer, { wer: q.wer, g: { ...g, ...l, seit: zahlR(q.seit, 0, 9e15), t: zahlR(q.t, 0, 9e15) } }); } this.gesehen = neu; this.beiPlatz([...neu.values()].map(q => q.g), orte.length);
+  }
+  reitlage(l: Reitlage, k: Karte) { this.meineKarte = k; this.drossel.nimm(l); }
+  reitlageWeg() { this.kopf = ''; this.gesehen.clear(); this.drossel.aus(async () => this.raumTreff?.presence({ da: null })); }
 }
-/** Angaben anderer Spieler auf dem Dorfplatz prüfen. */
+/** Aussehen eines anderen prüfen. Es ist fremde Hand, der Ort kommt aus lageSauber. */
 function platzGast(q: Record<string, unknown>, id: string): PlatzGast | null {
-  const k = karteSauber({ id, name: q.name, bauten: [], pferde: q.pferd ? [q.pferd] : [], bild: q.bild }); return k && { id, name: k.name, bild: k.bild, pferd: k.pferde[0] || null, x: zahlR(q.x, -9, 9), z: zahlR(q.z, -9, 9), satz: Math.round(zahlR(q.satz ?? -1, -1, SAETZE.length - 1)), seit: zahlR(q.seit, 0, 9e15) };
+  const k = karteSauber({ id, name: q.name, bauten: [], pferde: q.pferd ? [q.pferd] : [], bild: q.bild }); return k && { id, name: k.name, bild: k.bild, pferd: k.pferde[0] || null, x: 0, z: 0, blick: 0, gang: 0, reitet: false, satz: -1, seit: 0 };
 }
 
 /** Sucht den besten Weg in die gemeinsame Welt. */

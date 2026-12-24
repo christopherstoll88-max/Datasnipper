@@ -80,11 +80,15 @@ function oeffneTuer(s: Spielstand): string | null { if (!tuerFrei(s)) return nul
 
 const streckeZu = (s: Spielstand, id: string): string | null => { const r = STRECKEN[id || 'dorf']; return !r ? 'Unbekannte Strecke' : r.reise ? 'Nur mit einer Reise' : r.ab > s.stufe ? 'Ab ' + STUFEN[r.ab] : s.wetter === 'schnee' && (id === 'moor' || id === 'ruine') ? 'Verschneit' : null; };
 const fundeVon = (s: Spielstand, id: string) => s.funde.filter(f => f.startsWith(id + ':')).map(f => +f.split(':')[1]);
+/** Ein Fundstück wandert in die Sammlung, egal ob vom Ausritt, von der Reise oder frei gefunden. */
+function steckEin(s: Spielstand, id: string, i: number): string { s.funde.push(`${id}:${i}`); s.pech = 0; zaehl(s, 'fund'); ruf(s, 1); return ` Gefunden: ${STRECKEN[id].funde[i][0]}.`; }
+/** Sind alle fünf Stücke einer Strecke da, liegt das Blatt aus dem Tagebuch dabei. */
+function tagebuchblatt(s: Spielstand, id: string): string { if (s.blaetter.includes(id) || STRECKEN[id].funde.some((_, i) => !s.funde.includes(`${id}:${i}`))) return ''; s.blaetter.push(id); ruf(s, 6); s.gold++; return ' Dabei lag ein Blatt aus Adelheids Tagebuch.'; }
 function erkunde(s: Spielstand, id: string, guete: number, mindestens = 0): string {
   zaehl(s, 'strecke_' + id); if (s.tut < TUT_ENDE) return ''; const da = fundeVon(s, id), rest = STRECKEN[id].funde.map((_, i) => i).filter(i => !da.includes(i)); let t = '';
   const n = Math.max(mindestens, zufall() < (.1 + .12 * guete + s.pech * .02) * (s.wetter === 'nebel' ? 2 : 1) ? 1 : 0); if (!n && rest.length) s.pech++;
-  for (let k = 0; k < n && rest.length; k++) { const i = rest.splice(Math.floor(zufall() * rest.length), 1)[0]; s.funde.push(`${id}:${i}`); s.pech = 0; zaehl(s, 'fund'); ruf(s, 1); t += ` Gefunden: ${STRECKEN[id].funde[i][0]}.`; }
-  if (!rest.length && !s.blaetter.includes(id)) { s.blaetter.push(id); ruf(s, 6); s.gold++; t += ' Dabei lag ein Blatt aus Adelheids Tagebuch.'; } return t;
+  for (let k = 0; k < n && rest.length; k++) { t += steckEin(s, id, rest.splice(Math.floor(zufall() * rest.length), 1)[0]); }
+  return t + tagebuchblatt(s, id);
 }
 const reisePreis = (s: Spielstand, id: string) => STRECKEN[id].reise!.preis * (s.stufe - 3);
 const REISE_PAUSE = 10;
