@@ -1,5 +1,5 @@
 // Fahrplan für 24 Monate. Aus dieser Datei entstehen die Seite und das Dokument (bauen.mjs).
-export const STAND = '24.12.2026', VERSION = 3;
+export const STAND = '25.12.2026', VERSION = 4;
 
 export const SCHRITTE = [
   { nr: 1, art: 'Bild', zeit: 'Januar 2027', titel: 'Das Tal im neuen Licht', sym: 'sonne',
@@ -10,7 +10,9 @@ export const SCHRITTE = [
   { nr: 2, art: 'Spiel', zeit: 'Februar und März 2027', titel: 'Freies Reiten', sym: 'reiten',
     ziel: 'Aufsitzen, durch das Hoftor reiten und das ganze Tal erkunden.',
     inhalt: ['Kamera hinter, neben und vor dem Pferd', 'Schritt, Trab, Galopp und Renngalopp als feste Gänge; ein Daumen lenkt, zwei Knöpfe schalten', 'Ein offenes Gebiet ohne Ladepause: Hof, Fluss, Schlosshügel, Dorf, Buchenwald und Flussauen', 'Baumstämme, Gräben und Furten; mit dem Können des Pferds öffnen sich neue Wege', 'Die Fundstücke liegen in der Landschaft, die sechs Strecken bleiben als kurze Ausritte', 'Andere Spielerinnen reiten sichtbar durch dasselbe Tal', 'Erster Klang im Spiel: Hufschlag je Untergrund, Schnauben, Vögel, Wind, Regen und ein Musikthema'],
-    fertig: ['Vom Stall bis zum Dorfplatz geht es ohne Unterbrechung', 'Zwei Geräte sehen einander beim Reiten', 'Handy mit einem Daumen, Rechner mit Tasten, beides getestet'], braucht: [1] },
+    fertig: ['Vom Stall bis zum Dorfplatz geht es ohne Unterbrechung', 'Zwei Geräte sehen einander beim Reiten', 'Handy mit einem Daumen, Rechner mit Tasten, beides getestet'], braucht: [1],
+    erledigt: '25.12.2026', geprueft: [[true, 'Ritt vom Stall über Tor, Landstraße und Brücke auf den Dorfplatz und zurück, ohne Ladepause und ohne Szenenwechsel'], [true, 'Rechner und Handy am selben Server: Jedes sieht Pferd und Reiterin des anderen, auch die Gangart'], [true, 'Am Handy genügt ein Finger zugleich, am Rechner genügen die Tasten'], [true, 'Mittel höchstens 372.793 Dreiecke, Niedrig höchstens 141.277, gemessen an 14 Stellen im Tal in je vier Richtungen']],
+    bilder: [['tor', 'Aus dem Hoftor'], ['strasse', 'Galopp auf der Landstraße'], ['bruecke', 'Brücke ins Dorf, Herbst'], ['platz', 'Dorfplatz'], ['wald', 'Buchenwald am Morgen'], ['auen', 'Flussauen am Abend'], ['furt', 'Furt unter dem Schloss, Regen'], ['schnee', 'Uferweg im Winter']] },
   { nr: 3, art: 'Bild', zeit: 'April 2027', titel: 'Pferde, die leben', sym: 'pferde',
     ziel: 'Man sieht einem Pferd an, wie es ihm geht und welche Rasse es ist.',
     inhalt: ['Fell mit Glanz, Winterfell, Staub und Schweiß; eigener Körperbau je Rasse', 'Augen, Ohren, Nüstern und Maul zeigen die Stimmung', 'Alle Gangarten mit richtiger Fußfolge und klaren Übergängen', 'Mähne und Schweif schwingen mit; offen, geflochten, eingedreht oder als Stehmähne', 'Zwölf Ruhebewegungen, darunter Grasen, Wälzen, Dösen mit entlastetem Hinterbein und gegenseitige Fellpflege', 'Fohlen, Jungpferd und altes Pferd mit eigenen Proportionen'],
@@ -100,14 +102,14 @@ export const GRAFIK = [
   ['Wasser und Wiese', 'Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen', '9'],
   ['Pferde', 'Körper und Farben stimmen; Fell glänzt wie Kunststoff, das Gesicht bleibt starr', '3, 8'],
   ['Menschen', 'Eigene Gesichter und Frisuren, aber eine Miene für alles', '5, 15'],
-  ['Landschaft', 'Felder, Wald, Nachbarhöfe und Berge umgeben den Hof; hineinreiten kann man noch nicht', '2, 9, 11'],
+  ['Landschaft', 'Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen', '9, 11'],
   ['Winter', 'Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht', '7'],
   ['Gebäude', 'Das Beste am heutigen Bild; innen nur im Schloss zu sehen', '5, 13'],
-  ['Klang', 'Das Spiel ist stumm', '2, dann in jedem Schritt'],
+  ['Klang', 'Hufschlag je Boden, Schnauben, Vögel, Wind, Regen und ein Musikthema; Stimmen und weitere Musik fehlen', 'in jedem Schritt'],
 ];
 
 export const BESTAND = [
-  ['Kapitel', '8', '12'], ['Talwochen', '8', '104'], ['Pferderassen', '21', '45'], ['Gebiete zum Reiten', 'keins, nur seitliche Strecken', 'Tal, Dorf, Küste, Wald und Moor'], ['Neue Spielprinzipien', '', '8'], ['Bauten und Dekorationen', '63', '103'], ['Tierarten neben den Pferden', '5', '37'],
+  ['Kapitel', '8', '12'], ['Talwochen', '8', '104'], ['Pferderassen', '21', '45'], ['Gebiete zum Reiten', 'das ganze Tal mit Dorf, Buchenwald und Flussauen', 'dazu Küste und Moor'], ['Neue Spielprinzipien', '', '8'], ['Bauten und Dekorationen', '63', '103'], ['Tierarten neben den Pferden', '5', '37'],
 ];
 
 export const GRUENDE = [
