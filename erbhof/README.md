@@ -11,7 +11,7 @@ Aufbausimulation mit Pferden, online gespielt: Konten, Spielstand auf dem Server
 ## Aufbau
 
 - `src/1-model.ts` bis `1g-wochen.ts`: alle Regeln und Inhalte, ohne Grafik. Jede Änderung am Spielstand ist ein Befehl aus `1e-befehle.ts`. Browser und Server rechnen denselben Befehl mit demselben Ergebnis
-- `src/2a-form.ts` bis `2h-leben.ts`: 3D-Grafik (Formen, Pferde, Menschen, Gebäude, Landschaft, Räume, Dorfplatz)
+- `src/2a-form.ts` bis `2h-leben.ts`: 3D-Grafik (Formen, Pferde, Menschen, Gebäude, Landschaft, Räume, Dorfplatz). `2e-himmel.ts` Wolken und Berge, `2e-boden.ts` Felder, Wege und Bodenstoff, `2e-ferne.ts` Wald, Hecken und Nachbarhöfe, `2e-wasser.ts` Fluss und Spiegelung, `2e-wiese.ts` Gras, `2g-natur.ts` Rauch, Blätter und Tiere
 - `src/3-mini.ts`: Minispiele, `src/3c-netz.ts`: Verbindung zum Server
 - `src/4-ui.ts`, `4b-ui.ts`, `4c-ui.ts`: Blätter und Listen, `src/5a-leben.ts`, `5b-main.ts`: Leben auf dem Hof, Ablauf, Eingabe
 - `src/stil.css`: Aussehen der Oberfläche. `url(bild:NAME)` und `url(schrift:NAME)` holen Dateien aus `src/bilder/` und `src/schriften/`, `bauen.mjs` bettet sie ein

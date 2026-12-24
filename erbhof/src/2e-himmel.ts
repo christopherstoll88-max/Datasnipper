@@ -17,7 +17,7 @@ function wolkenKarte(): THREE.DataTexture {
 const HIMMEL_GLSL = `uniform vec3 uOben,uUnten,uSonne,uSF,uGlut;uniform float uWolken,uNacht,uT;uniform sampler2D uWK;uniform vec2 uWZ;
  float roete(){return clamp((uUnten.r-uUnten.b)*1.9,0.,1.)*(1.-uWolken*.7);}
  vec3 grund(vec3 d,out float seite){vec3 so=normalize(uSonne);float h=max(d.y,0.),tag=1.-smoothstep(.55,.95,uNacht),se=dot(normalize(d.xz+1e-4),normalize(so.xz+1e-4)),r=roete();seite=max(se,0.);
-  vec3 c=mix(mix(uUnten,uUnten*vec3(.86,.9,1.06),.5-.5*se),uOben,pow(smoothstep(0.,.62,h),.72));
+  vec3 c=mix(mix(uUnten,uUnten*mix(vec3(.86,.9,1.06),vec3(1.16,.86,1.2),r),.5-.5*se)*(1.+.22*r),uOben,pow(smoothstep(0.,.62,h),.72));
   c=mix(c,mix(uGlut,vec3(.95,.36,.42),.55)*.95,r*.5*exp(-pow((h-.13)*8.,2.))*(.45+.55*seite)*tag);
   return mix(c,uGlut*(1.+.25*r),pow(seite,2.5)*exp(-h*6.5)*(.8+.15*r)*tag*(1.-uWolken*.6));}`;
 const KUPPEL_VS = 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -65,5 +65,5 @@ function bergNetz(u: FellWerte): THREE.Mesh {
      vec3 d=normalize(vec3(v.x,max(v.y,0.)*.35,v.z)),hg=grund(d,seite);float du=mix(mix(.36,.22,vA)-.08*uWS2,1.,uBD)+(1.-smoothstep(2.,mix(24.,13.,vA),v.y))*.3;c=mix(c,hg*(1.-uNacht*.12),clamp(du,0.,1.));gl_FragColor=vec4(c,1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
-    }` })); m.layers.enable(1); m.renderOrder = -4; m.frustumCulled = false; (m as unknown as { teilt: boolean }).teilt = true; return m;
+    }` })); m.layers.enable(1); m.renderOrder = 30; m.frustumCulled = false; (m as unknown as { teilt: boolean }).teilt = true; return m;
 }
