@@ -4,7 +4,7 @@
 // Jeder Befehl eines Spielers läuft hier noch einmal durch dieselben Regeln wie im Browser. Es zählt das Ergebnis des Servers.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzipSync } from 'node:zlib'; import { DatabaseSync } from 'node:sqlite';
-import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, SAETZE, TUT_ENDE, wocheVon } from './regeln.mjs';
+import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, TUT_ENDE, wocheVon, RittUhr, lageSauber, inSicht, wegOk, pferdAussehen } from './regeln.mjs';
 
 const hier = path.dirname(fileURLToPath(import.meta.url)), PORT = +(process.env.PORT || 8080), DATEN = process.env.DATEN || path.join(hier, 'daten'), TESTSHOP = process.env.TESTSHOP === '1', VERTRAUE_PROXY = process.env.PROXY === '1', PRUEFTEMPO = +(process.env.PRUEFTEMPO || 1); // größer als 1 nur für automatische Tests
 fs.mkdirSync(DATEN, { recursive: true }); const db = new DatabaseSync(path.join(DATEN, 'erbhof.db'));
@@ -26,7 +26,7 @@ const Q = Object.fromEntries(Object.entries({
   kauf: 'SELECT * FROM kauf WHERE id=?', kaufNeu: 'INSERT INTO kauf VALUES(?,?,?,?)', meldungNeu: 'INSERT INTO meldung(von,hof,grund,zeit) VALUES(?,?,?,?)', kaeufe: 'SELECT id FROM kauf',
 }).map(([k, sql]) => [k, db.prepare(sql)]));
 
-const jetzt = () => Date.now(), hash = t => createHash('sha256').update(t).digest(), kennung = (n = 9) => randomBytes(n).toString('base64url').replace(/[-_]/g, 'x'), schluessel = promisify(scrypt), pwHash = (pw, salz) => schluessel(pw.normalize('NFKC'), salz, 32, { N: 16384, r: 8, p: 1 });
+const BEGINN = Date.now(), jetzt = () => Date.now(), hash = t => createHash('sha256').update(t).digest(), kennung = (n = 9) => randomBytes(n).toString('base64url').replace(/[-_]/g, 'x'), schluessel = promisify(scrypt), pwHash = (pw, salz) => schluessel(pw.normalize('NFKC'), salz, 32, { N: 16384, r: 8, p: 1 });
 const notfallCode = () => Array.from(randomBytes(12), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b & 31]).join('').replace(/(.{4})(?=.)/g, '$1-'), codeForm = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // ---- Talwochen: Beginn aus TALSTART (Datum mit Uhrzeit) oder der Montag der Woche, in der dieser Server zum ersten Mal lief
 if (!db.prepare('SELECT 1 FROM angabe WHERE name=?').get('talstart')) { const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - (t.getDay() + 6) % 7); db.prepare('INSERT INTO angabe VALUES(?,?)').run('talstart', String(+t)); }
@@ -68,17 +68,25 @@ function befehle(id, d) {
   try {
     return amStueck(() => {
       o.guthaben = Math.min(GUTHABEN_MAX, o.guthaben + (t - o.uhr) / 1000 * PRUEFTEMPO); o.uhr = t; let grund = '';
-      for (const b of entpacke(d.b)) { if (!Array.isArray(b) || typeof b[0] !== 'string') { grund = 'abgelehnt'; break; } const z = mindestZeit(b); if (o.guthaben < z) { grund = 'zeit'; break; } o.guthaben -= z; if (!wende(o, b)) { grund = 'abgelehnt'; break; } }
+      for (const b of entpacke(d.b)) { if (!Array.isArray(b) || typeof b[0] !== 'string') { grund = 'abgelehnt'; break; } if (!o.s.ritt) o.ritt = b[0] === 'aufsitzen' ? new RittUhr() : null; const z = o.s.ritt ? (o.ritt ||= new RittUhr(true)).kostet(b) : mindestZeit(b); if (o.guthaben < z) { grund = 'zeit'; break; } o.guthaben -= z; if (!wende(o, b)) { grund = 'abgelehnt'; break; } }
       o.nr += d.b.length || 1; o.lauf = String(d.lauf || '').slice(0, 40); if (!grund && standSumme(o.s) !== d.h) grund = 'abgleich'; if (grund) console.log(new Date().toISOString(), 'Abgleich', id, grund); sichere(o); return antwort(grund);
     });
   } catch (e) { offen.delete(id); throw e; } // die Datenbank hat noch den letzten guten Stand
 }
 
-// ---- Leitung zu allen, die gerade spielen, und der Dorfplatz
+// ---- Leitung zu allen, die gerade spielen, und wer im Tal unterwegs ist
 const leitungen = new Map(), platz = new Map();
 const sende = (id, d) => { for (const r of leitungen.get(id) || []) r.write('data: ' + JSON.stringify(d) + '\n\n'); };
 setInterval(() => { for (const l of leitungen.values()) for (const r of l) r.write(': da\n\n'); for (const [id, g] of platz) if (jetzt() - g.zuletzt > 60000) { platz.delete(id); platzNeu = true; } }, 20000).unref();
-let platzNeu = false; setInterval(() => { if (!platzNeu) return; platzNeu = false; const l = [...platz.values()].slice(0, 40).map(({ zuletzt, ...g }) => g); for (const id of platz.keys()) sende(id, { platz: l.filter(g => g.id !== id) }); }, 250).unref();
+/** Jeder bekommt die Nächsten um sich herum: Aussehen einmal, danach nur, was sich geändert hat. Steht alles still, geht nichts hinaus. */
+let platzNeu = false, platzNr = 0; setInterval(() => {
+  if (!platzNeu) return; platzNeu = false;
+  for (const g of platz.values()) {
+    if (!leitungen.has(g.id)) continue; const alt = g.sieht, nah = inSicht((function* () { for (const q of platz.values()) if (q !== g) yield q; })(), g.x, g.z, q => alt.has(q.k)), wer = [], l = [], sieht = new Map(), zahl = platz.size - 1;
+    for (const q of nah) { const a = alt.get(q.k); if (a?.[0] !== q.kopf) wer.push([q.k, q.id, q.name, q.bild, q.pferd]); if (a?.[1] !== q.stand) l.push([q.k, q.x, q.z, q.blick, q.gang, q.reitet ? 1 : 0, q.satz, q.seit, q.t]); sieht.set(q.k, [q.kopf, q.stand]); }
+    const weg = [...alt.keys()].filter(k => !sieht.has(k)); g.sieht = sieht; if (!wer.length && !l.length && !weg.length && g.zahl === zahl) continue; g.zahl = zahl; sende(g.id, { tal: { ...(wer.length ? { wer } : {}), ...(l.length ? { l } : {}), ...(weg.length ? { weg } : {}), zahl } });
+  }
+}, 200).unref();
 
 // ---- Wege
 const nurText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '', farbe = (c, d) => /^#[0-9a-f]{6}$/i.test(c) ? c : d;
@@ -105,8 +113,14 @@ const wege = {
   'GET tal': (_d, k) => { bremse('tal' + k.id, 30); return talBild([...karten.values()], k.id, id => verkauft.has(id), woche()); },
   'GET hof': (_d, k, _ip, id) => { bremse('ho' + k.id, 60); const h = karten.get(id); if (!h) throw new Nein(404, 'Kein Hof'); return h; },
   'POST platz': (d, k) => {
-    bremse('pl' + k.id, 400); if (d.weg) { platz.delete(k.id); platzNeu = true; return {}; } const h = karten.get(k.id), z = v => Math.max(-9, Math.min(9, Number(v) || 0)); if (!h) throw new Nein(403, 'Erst nach der Einführung'); const alt = platz.get(k.id), satz = Number.isInteger(d.satz) && d.satz >= 0 && d.satz < SAETZE.length ? d.satz : -1;
-    if (!alt) bremse('pn' + k.id, 20); platz.set(k.id, { id: k.id, name: h.name, bild: h.bild, pferd: h.pferde[0] || null, x: z(d.x), z: z(d.z), satz, seit: satz >= 0 ? jetzt() : alt?.seit || 0, zuletzt: jetzt() }); platzNeu = true; return {};
+    bremse('pl' + k.id, 400); if (d.weg) { if (platz.delete(k.id)) platzNeu = true; return {}; } const h = karten.get(k.id), l = lageSauber(d), t = jetzt(); if (!h) throw new Nein(403, 'Erst nach der Einführung'); if (!l) throw new Nein(400, 'Unverständlich'); let g = platz.get(k.id);
+    if (!g) { bremse('pn' + k.id, 20); g = { id: k.id, k: ++platzNr, ...l, satz: -1, seit: 0, raum: 0, uhr: t, gut: t, stand: 0, kopf: 0, sieht: new Map(), zahl: -1 }; platz.set(k.id, g); platzNeu = true; } else if (d.neu) { g.sieht = new Map(); platzNeu = true; }
+    // Wer springt, bleibt für die anderen, wo er war. Nach fünf Sekunden am neuen Ort gilt er als neu angekommen.
+    g.zuletzt = t; if (!wegOk(g, l.x, l.z, t)) { if (t - g.gut < 5000) return { verworfen: true }; g.raum = 0; } g.gut = t;
+    if (!g.stand || ['x', 'z', 'blick', 'gang', 'reitet', 'satz'].some(q => g[q] !== l[q])) { if (g.satz !== l.satz) g.seit = l.satz < 0 ? 0 : t; Object.assign(g, l, { t: t - BEGINN, stand: g.stand + 1 }); platzNeu = true; }
+    // Das Pferd kommt aus dem Spielstand des Servers, der Browser nennt nur die Kennung
+    if (g.karte !== h || g.wahl !== d.pferd) { g.karte = h; g.wahl = d.pferd; const p = hole(k.id)?.s.pferde.find(p => p.id === d.pferd && !p.fohlen), neu = { name: h.name, bild: h.bild, pferd: p ? { ...pferdAussehen(p), w: 0 } : h.pferde[0] || null }; if (JSON.stringify(neu) !== JSON.stringify({ name: g.name, bild: g.bild, pferd: g.pferd })) { Object.assign(g, neu); g.kopf++; platzNeu = true; } }
+    return {};
   },
   'POST melden': (d, k) => { bremse('me' + k.id, 5); if (!Q.kontoId.get(nurText(d.hof, 40))) throw new Nein(404, 'Kein Hof'); Q.meldungNeu.run(k.id, nurText(d.hof, 40), nurText(d.grund, 200), jetzt()); return {}; },
   'GET auskunft': (_d, k) => { bremse('au' + k.id, 5); const z = Q.kontoId.get(k.id), o = hole(k.id); return { konto: { id: z.id, name: z.name, erstellt: new Date(z.erstellt).toISOString() }, hof: o?.s || null, aeltereHoefe: Q.archive.all(k.id).map(a => ({ zeit: new Date(a.zeit).toISOString(), hof: JSON.parse(a.stand) })), post: postVon(k.id) }; },
@@ -127,7 +141,7 @@ export const server = http.createServer(async (req, res) => {
       const z = /gzip/.test(req.headers['accept-encoding'] || ''); return void res.writeHead(200, { ...KOPF, 'content-security-policy': CSP, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', etag: seiteMarke, ...(z ? { 'content-encoding': 'gzip' } : {}) }).end(req.method === 'HEAD' ? undefined : z ? seiteKlein : seite);
     }
     const [, , name, rest] = u.pathname.split('/');
-    if (req.method === 'GET' && name === 'strom') { const k = wer(req), l = leitungen.get(k.id) || new Set(); if (l.size > 5) throw new Nein(429, 'Zu viele Fenster'); l.add(res); leitungen.set(k.id, l); res.writeHead(200, { ...KOPF, 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' }); res.write(': da\n\n'); req.on('close', () => { l.delete(res); if (!l.size) { leitungen.delete(k.id); if (platz.delete(k.id)) platzNeu = true; } }); return; }
+    if (req.method === 'GET' && name === 'strom') { const k = wer(req), l = leitungen.get(k.id) || new Set(); if (l.size > 5) throw new Nein(429, 'Zu viele Fenster'); l.add(res); leitungen.set(k.id, l); const g = platz.get(k.id); if (g) { g.sieht = new Map(); platzNeu = true; } res.writeHead(200, { ...KOPF, 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' }); res.write(': da\n\n'); req.on('close', () => { l.delete(res); if (!l.size) { leitungen.delete(k.id); if (platz.delete(k.id)) platzNeu = true; } }); return; }
     const weg = req.method + ' ' + name, f = Object.hasOwn(wege, weg) ? wege[weg] : null; if (!f) throw new Nein(404, 'Gibt es nicht'); const k = FREI.has(weg) ? null : wer(req); if (!k) bremse('ip' + ip, 60); json(200, await f(req.method === 'POST' ? await lies(req) : {}, k, ip, rest && decodeURIComponent(rest)) ?? {});
   } catch (e) { if (res.headersSent) return void res.end(); if (e instanceof Nein) json(e.s, { fehler: e.message }); else { console.error(new Date().toISOString(), req.method, req.url.split('?')[0], e); json(500, { fehler: 'Da ist etwas schiefgegangen.' }); } }
 });

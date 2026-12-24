@@ -26,7 +26,7 @@ interface Spielstand {
   pferde: Pferd[]; bauten: Bau[]; gaeste: Gast[]; auftraege: Auftrag[]; markt: Pferd[];
   bestellt: string[]; wetter: Wetter;
   tut: number; stat: Record<string, number>; gesehen: string[]; sperre: boolean; nr: number;
-  heute: { ein: number; aus: number; ansehen: number; goldritt: boolean; tausch?: boolean };
+  heute: Heute;
   personal: Kraft[]; bewerber: Kraft[]; einsteller: Einsteller[]; schleifen: Schleife[]; traechtig: { stute: string; vater: Vater; tage: number }[];
   raeume: Raum[]; zuchtbuch: string[]; projekte: string[]; aufgaben: Aufgabe[]; punkte: number; starts: number; feste: Record<string, number>;
   ergebnis: Ergebnis | null; meldung: string; decke: string;
@@ -234,35 +234,46 @@ function dauer(s: Spielstand, h: Handlung, id: string): number {
   return HANDLUNG[h].min;
 }
 
+/** Krank, müde oder barfuß: Dieses Pferd trägt gerade niemanden. */
+const mussRuhen = (p: Pferd): string | null => p.bed.gesund < 35 ? 'Krank' : p.hufe < 12 ? 'Hufschmied nötig' : p.bed.futter < 15 ? 'Zu hungrig' : p.bed.bewegung > 96 ? 'Müde' : null;
+/** Was gegen einen Ritt ins Gelände spricht, ob kurz oder frei. */
+const reitGrund = (s: Spielstand, p: Pferd): string | null => mussRuhen(p) || (p.wert.gehorsam < 25 ? 'Erst Bodenarbeit' : s.wetter === 'gewitter' && p.charakter === 'schreckhaft' ? 'Fürchtet den Donner' : null);
+
 /** Sagt, warum etwas gerade nicht geht, oder null, wenn es geht. */
 function hindernis(s: Spielstand, h: Handlung, id: string, id2 = ''): string | null {
   if (s.min + dauer(s, h, id) > 1320) return 'Heute zu spät';
   const p = pferd(s, h === 'stunde' ? id2 : id), b = s.bauten.find(x => x.id === id);
   if (p && istFohlen(p) && ['ausritt', 'boden', 'stunde', 'kunst', 'reise'].includes(h)) return 'Noch ein Fohlen';
-  const reitbar = (q: Pferd) => q.bed.gesund < 35 ? 'Krank' : q.hufe < 12 ? 'Hufschmied nötig' : q.bed.futter < 15 ? 'Zu hungrig' : q.bed.bewegung > 96 ? 'Müde' : null;
+  if (p && s.ritt?.p === p.id) return 'Ist unterwegs';
   switch (h) {
     case 'futter': return !p ? 'Kein Pferd' : s.heu < 1 ? 'Kein Heu' : p.bed.futter > 88 ? 'Satt' : null;
     case 'wasser': return !p ? 'Kein Pferd' : p.bed.wasser > 88 ? 'Kein Durst' : null;
     case 'putzen': return !p ? 'Kein Pferd' : p.bed.sauber > 97 ? 'Blitzblank' : null;
     case 'fuehren': return !p ? 'Kein Pferd' : p.ort === 'koppel' ? null : !weide(s) ? 'Zaun kaputt' : s.pferde.filter(q => q.ort === 'koppel').length >= weide(s) ? 'Koppel voll' : null;
-    case 'ausritt': return !p ? 'Kein Pferd' : reitbar(p) || (p.wert.gehorsam < 25 ? 'Erst Bodenarbeit' : s.wetter === 'gewitter' && p.charakter === 'schreckhaft' ? 'Fürchtet den Donner' : streckeZu(s, id2));
+    case 'ausritt': return !p ? 'Kein Pferd' : reitGrund(s, p) || streckeZu(s, id2);
     case 'boden': return !p ? 'Kein Pferd' : p.bed.gesund < 35 ? 'Krank' : p.bed.bewegung > 96 ? 'Müde' : null;
     case 'misten': return !b || b.art !== 'stall' ? 'Kein Stall' : b.mist < 8 ? 'Sauber' : null;
     case 'maehen': return !b || b.art !== 'wiese' || b.arbeit ? 'Keine Wiese' : b.reif < 3 ? 'Wächst noch' : nass(s) ? 'Zu nass' : s.wetter === 'schnee' ? 'Alles verschneit' : s.heu >= heuMax(s) ? 'Kein Platz' : null;
     case 'zaun': return !b || b.art !== 'koppel' || b.ok ? 'Zaun steht' : s.taler < ZAUN_PREIS ? 'Zu wenig Taler' : null;
-    case 'stunde': return !s.gaeste.some(g => g.id === id) ? 'Schon weg' : !p ? 'Kein Pferd' : reitbar(p) || (p.wert.gehorsam < 40 ? 'Zu unerzogen' : p.bed.laune < 40 ? 'Schlechte Laune' : p.bed.sauber < 30 ? 'Zu schmutzig' : null);
+    case 'stunde': return !s.gaeste.some(g => g.id === id) ? 'Schon weg' : !p ? 'Kein Pferd' : mussRuhen(p) || (p.wert.gehorsam < 40 ? 'Zu unerzogen' : p.bed.laune < 40 ? 'Schlechte Laune' : p.bed.sauber < 30 ? 'Zu schmutzig' : null);
     case 'auftrag': { const a = s.auftraege.find(x => x.id === id); return !a ? 'Erledigt' : a.art === 'heu' && s.heu < 5 ? '5 Ballen nötig' : null; }
     default: return hindernis2(s, h, id, id2);
   }
 }
 
+/** Lernen, Befinden und Bindung eines Pferds. draussen: Die Geländestrecke hilft mit, solange sie nicht verschneit ist. */
+const pferdWirkung = (s: Spielstand, p: Pferd, draussen = false) => ({
+  lern: (w: Wert, n: number) => { p.wert[w] = Math.min(p.anlage[w], p.wert[w] + n * (fertig(s, 'sattel') ? 1.25 : 1) * (draussen && fertig(s, 'gelaende') && s.wetter !== 'schnee' ? 1.6 : 1) * (s.stufe > 1 ? 1.3 : 1)); },
+  plus: (k: Bed, n: number) => { p.bed[k] = klemm(p.bed[k] + n); },
+  bind: (n: number) => { p.bindung = klemm(p.bindung + n * (p.charakter === 'verschmust' ? 1.3 : p.charakter === 'stur' ? 0.8 : 1)); },
+});
+/** Zählt eine erledigte Handlung für Aufgaben, Taten und die Talwoche. */
+function getan(s: Spielstand, h: Handlung) { if (s.stufe > 1) aufgabeZaehlen(s, h); s.taten++; if (s.woche.n) s.woche.z++; }
 /** Führt eine Handlung aus. guete (0 bis 1) kommt aus dem Minispiel. Liefert den Satz für die Meldung. */
 function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): string {
   const grund = hindernis(s, h, id, id2); if (grund) return grund;
   const zeit = dauer(s, h, id), p = pferd(s, h === 'stunde' ? id2 : id)!, b = s.bauten.find(x => x.id === id)!;
-  const lern = (w: Wert, n: number) => { p.wert[w] = Math.min(p.anlage[w], p.wert[w] + n * (fertig(s, 'sattel') ? 1.25 : 1) * (h === 'ausritt' && fertig(s, 'gelaende') && s.wetter !== 'schnee' ? 1.6 : 1) * (s.stufe > 1 ? 1.3 : 1)); };
-  const plus = (k: Bed, n: number) => { p.bed[k] = klemm(p.bed[k] + n); };
-  const bind = (n: number) => { p.bindung = klemm(p.bindung + n * (p.charakter === 'verschmust' ? 1.3 : p.charakter === 'stur' ? 0.8 : 1)); };
+  const { lern, plus, bind } = pferdWirkung(s, p);
   let t = '';
   const kind = h === 'stunde' ? s.gaeste.find(x => x.id === id) : undefined; if (kind) s.gaeste = s.gaeste.filter(x => x !== kind);   // vor Ablauf der Zeit, sonst nimmt die Reitlehrerin das Kind
   vergeht(s, zeit); zaehl(s, h);
@@ -272,8 +283,7 @@ function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): 
     case 'putzen': plus('sauber', 45 + 35 * guete + (fertig(s, 'wasch') ? 20 : 0)); plus('laune', 4 + 6 * guete); bind(1.5 + 1.5 * guete); t = `${p.name} glänzt.`; break;
     case 'fuehren': p.ort = p.ort === 'stall' ? 'koppel' : 'stall'; if (p.ort === 'koppel') plus('laune', 6); t = p.ort === 'koppel' ? `${p.name} ist auf der Koppel.` : `${p.name} steht in der Box.`; break;
     case 'ausritt':
-      plus('bewegung', 45); plus('laune', 8 + 12 * guete); plus('sauber', -10); plus('futter', -8); plus('wasser', -12); bind(2 + 3 * guete);
-      lern('ausdauer', 2 + guete); lern('tempo', 1.5); lern('springen', 1 + 2 * guete); lern('rittig', 2); p.hufe = klemm(p.hufe - 3);
+      rittWirkung(s, p, 1, guete, 1 + 2 * guete);
       t = `Ausritt mit ${p.name}: ${Math.round(guete * 100)} %.`;
       if (guete > 0.95 && !s.heute.goldritt && zufall() < 0.4) { s.heute.goldritt = true; s.gold++; t += ' Goldhufeisen gefunden!'; }
       t += erkunde(s, id2 || 'dorf', guete);
@@ -296,8 +306,7 @@ function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): 
     }
     default: t = handle2(s, h, id, guete, id2);
   }
-  if (s.stufe > 1) aufgabeZaehlen(s, h);
-  s.taten++; if (s.woche.n) s.woche.z++;
+  getan(s, h);
   return t;
 }
 
@@ -428,13 +437,14 @@ function schlafen(s: Spielstand): Bericht {
   }
   if (s.bestellt.includes('schmied')) { s.pferde.forEach(p => { p.hufe = 100; }); z.push('Der Hufschmied war da. Alle Hufe sind gemacht.'); }
   if (s.bestellt.includes('arzt')) { s.pferde.forEach(p => { p.bed.gesund = 100; }); z.push('Die Tierärztin war da. Alle Pferde sind gesund.'); }
-  s.bestellt = []; s.gaeste = []; s.tag++; s.min = 360; s.heute = { ein: 0, aus: 0, ansehen: 0, goldritt: false };
+  s.bestellt = []; s.gaeste = []; s.tag++; s.min = 360; s.heute = { ein: 0, aus: 0, ansehen: 0, goldritt: false }; delete s.ritt;
   s.wetter = neuesWetter(s);
   if (s.tut >= TUT_ENDE && s.auftraege.length < 3) { neuerAuftrag(s); z.push('Am Brett hängt ein neuer Auftrag.'); }
   s.markt = []; if (wochentag(s) === 2) { if (s.stufe === 1) marktTag(s); z.push('Heute ist Pferdemarkt im Dorf.'); }
   morgen(s, z); dauerMorgen(s, z); if (aufstieg(s) || s.stufe > vorher) ber.stufe = s.stufe;
   if (wochentag(s) === 5 && s.stufe === 1) z.push('Wochenende: Am Nachmittag kommen Dorfkinder zum Ponyreiten.');
   if (s.stufe > vorher) s.kapTag = s.tag;
+  if (s.tut >= TUT_ENDE) s.heute.liegt = legeFunde(s);
   return ber;
 }
 

@@ -136,6 +136,10 @@ class HofWelt {
     this.alleLampen(); this.hofFern = false; this.kamine = kamineAus(this.teile.land, this.teile.bau); this.teiche = s.bauten.filter(b => b.art === 'teich' && b.ok && !b.arbeit).map(b => [b.x + b.w / 2, b.y + b.h / 2]);
   }
   private hofFern = false; private lampenMit = false;
+  /** Das Dorf bringt eigene Laternen und Schornsteine mit. Zusammengelegt wird nur, wenn sich eine der Listen ändert. */
+  dorf: { lampen: Lampe[]; kamine: V3[] } = { lampen: [], kamine: [] }; private zus: { a: unknown; b: unknown; l: Lampe[] } = { a: 0, b: 0, l: [] }; private zusK: { a: unknown; b: unknown; l: V3[] } = { a: 0, b: 0, l: [] };
+  private mitDorf(): Lampe[] { const z = this.zus; if (z.a !== this.lampen || z.b !== this.dorf.lampen) { z.a = this.lampen; z.b = this.dorf.lampen; z.l = [...this.lampen, ...this.dorf.lampen]; } return z.l; }
+  private rauch(): V3[] { const z = this.zusK; if (z.a !== this.kamine || z.b !== this.dorf.kamine) { z.a = this.kamine; z.b = this.dorf.kamine; z.l = [...this.kamine, ...this.dorf.kamine]; } return z.l; }
   private alleLampen() { this.lampenMit = !!this.marken?.fertig; this.lampen = lampenAus(this.teile.land, this.teile.bau, ...(this.lampenMit ? [this.marken!.gruppe] : [])); }
   /** Von weit weg zeigt der Hof nur, was auch Schatten wirft: Mauern und Dächer, keine Kleinteile und keine Halme. */
   private hofGrob(fern: boolean) {
@@ -186,16 +190,16 @@ class HofWelt {
   zeichneRitt(min: number, jz: number, wetter: Wetter3, o: { x: number; z: number; blick: number; fern: number }) {
     if (!this.umDa) this.umgebung(o.x, o.z, true, 3); this.umDa = false; const fl = this.fluegel; if (fl) fl.rotation.z = -WETTERWERT.uZeit.value * .45;
     const c = this.cam, g = buehne.guete, v = this.rv; c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); c.getWorldDirection(v); v.y = 0; v.normalize(); const px = c.position.x, pz = c.position.z, L = g === 'niedrig' ? 13 : g === 'mittel' ? 17 : 22, y = reitHoehe(o.x, o.z);
-    this.ziel.set(px + v.x * L * .72, y + .5, pz + v.z * L * .72); this.licht.stelle(min, jz, wetter, this.ziel, L, buehne.q.schatten); this.licht.nieder.position.set(px, y, pz); this.licht.flocken.position.set(px, y, pz); this.licht.mit(c); lampenNah(this.lampen, o.x + v.x * 3, o.z + v.z * 3); SICHTFREI.uRitt.value.set(o.x, y + .85, o.z, 1); this.pflanzen(c, o.x, o.z);
+    this.ziel.set(px + v.x * L * .72, y + .5, pz + v.z * L * .72); this.licht.stelle(min, jz, wetter, this.ziel, L, buehne.q.schatten); this.licht.nieder.position.set(px, y, pz); this.licht.flocken.position.set(px, y, pz); this.licht.mit(c); lampenNah(this.mitDorf(), o.x + v.x * 3, o.z + v.z * 3); SICHTFREI.uRitt.value.set(o.x, y + .85, o.z, 1); this.pflanzen(c, o.x, o.z);
     this.teppiche.forEach((t, i) => { const a = i === 1 ? 30 : i ? 13 : 9.4; t.stelle(px + v.x * a, pz + v.z * a, this.karte2, jz, this.licht.durch, buehne.dicht, 8); });
-    this.natur.stelle(this.licht, jz, wetter, px + v.x * 7, pz + v.z * 7, 9, this.kamine, min);
+    this.natur.stelle(this.licht, jz, wetter, px + v.x * 7, pz + v.z * 7, 9, this.rauch(), min);
     buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, fok: o.fern, spiegel: this.wasserDa(c) });
   }
   zeichne(min: number, jz: number, wetter: Wetter3) {
     if (!this.umDa) this.umgebung(this.kam.x, this.kam.z, false, 3); this.umDa = false;
     const fl = this.fluegel; if (fl) fl.rotation.z = -WETTERWERT.uZeit.value * .45;
-    const k = this.kam, c = this.cam; this.licht.stelle(min, jz, wetter, this.ziel, klemm(k.d * .78, 11, 30), buehne.q.schatten); this.licht.mit(c); lampenNah(this.lampen, k.x, k.z); SICHTFREI.uRitt.value.w = 0; this.pflanzen(c, HOFBREITE / 2, 5); this.teppiche.forEach((t, i) => { const hk = buehne.h > buehne.b, f = i ? (hk ? .12 : .3) : hk ? -.1 : .16; t.stelle(k.x - Math.sin(k.yaw) * k.d * f, k.z - Math.cos(k.yaw) * k.d * f, this.karte2, jz, this.licht.durch, buehne.dicht, hk ? Math.max(5.5, k.d * .46) : 5.5); });
-    this.natur.stelle(this.licht, jz, wetter, k.x, k.z, k.d, this.kamine, min);
+    const k = this.kam, c = this.cam; this.licht.stelle(min, jz, wetter, this.ziel, klemm(k.d * .78, 11, 30), buehne.q.schatten); this.licht.mit(c); lampenNah(this.mitDorf(), k.x, k.z); SICHTFREI.uRitt.value.w = 0; this.pflanzen(c, HOFBREITE / 2, 5); this.teppiche.forEach((t, i) => { const hk = buehne.h > buehne.b, f = i ? (hk ? .12 : .3) : hk ? -.1 : .16; t.stelle(k.x - Math.sin(k.yaw) * k.d * f, k.z - Math.cos(k.yaw) * k.d * f, this.karte2, jz, this.licht.durch, buehne.dicht, hk ? Math.max(5.5, k.d * .46) : 5.5); });
+    this.natur.stelle(this.licht, jz, wetter, k.x, k.z, k.d, this.rauch(), min);
     buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, tiefe: .28 * glatt(11.5, 6.5, k.d), fok: k.d, spiegel: this.wasserDa(c) });
   }
   private wv = new THREE.Vector3();

@@ -28,6 +28,13 @@
   <div id="unten"><div id="herde"></div><nav id="leiste" aria-label="Bereiche"></nav></div>
   <header id="mini" hidden><div><h2 id="minititel"></h2><p id="minihilfe"></p></div><button type="button" id="miniweg"></button></header>
   <section id="raum" hidden><header id="raumkopf"><h2 id="raumtitel"></h2><span id="raumkasse"></span><button type="button" data-r="zu" class="gelbk"><b>Fertig</b></button></header><div id="raumfuss"><div id="raumwahl"></div><div id="raumstil"></div><div id="raumkat"></div></div></section>
+  <div id="ritt" hidden>
+    <div id="rittkopf" class="brett"></div>
+    <button type="button" id="rittkarte" data-a="karte" aria-label="Karte des Tals"></button>
+    <div id="rittlinks"><button type="button" data-a="kamera" aria-label="Kamera wechseln"><i class="sy" data-s="kamera"></i></button><button type="button" id="rittweg" data-a="absitzen"></button></div>
+    <div id="rittrechts"><button type="button" id="rittauf" aria-label="Schneller"><i class="sy" data-s="schneller"></i></button><div id="rittgang" role="status"></div><button type="button" id="rittab" aria-label="Langsamer"><i class="sy" data-s="langsamer"></i></button></div>
+  </div>
+  <div id="grosskarte" hidden><div class="brett"><header><h2>Das Tal</h2><button type="button" data-a="kartezu" class="gelbk"><b>Weiterreiten</b></button></header><canvas id="kartencv" aria-label="Karte des Tals, ziehen zum Verschieben"></canvas></div></div>
   <div id="dialog" hidden></div>
 </main>
 <script>/*DREI*/</script>
