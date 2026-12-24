@@ -25,6 +25,7 @@ const WEGE: Weg[] = [
   { id: 'auen', name: 'Auenweg', art: 'erde', b: 1.05, p: [[66, .6], [72, 4], [79, 6.6], [87, 7.4], [96, 7.8], [104, 7], [109, 9.6], [111, STRASSE_Z]] },
   { id: 'nord', name: 'Schilfpfad', art: 'erde', b: .9, p: [[66, -7.4], [73, -8.4], [82, -9.4], [92, -10.6], [101, -10]] },
   { id: 'warte', name: 'Wartenweg', art: 'erde', b: 1.05, p: [[24, STRASSE_Z], [24.6, 21], [22.6, 28], [22, 35], [25.6, 41], [30, 45.4], [32.6, 49.6]] },
+  { id: 'turnier', name: 'Einritt zur Turnierwiese', art: 'kies', b: 1.2, p: [[.3, STRASSE_Z], [.3, 17.5], [.3, 20.2]] },
 ];
 
 /** Hindernisse. dreh ist die Richtung, in der man hinüberreitet (0 = nach Osten, Drehsinn wie bei den Figuren), b die Länge quer dazu, t die Tiefe.
