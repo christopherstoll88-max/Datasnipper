@@ -22,7 +22,7 @@ const WUCHS: Record<WuchsArt, Wuchs> = {
   schnitt: { laub: 'laub', h: 1.1, r: .7, k: 9, min: .3, weit: 50, klotz: 0, farbe: ['#86b44a', '#6da044', '#8a8a3c', '#7d8a60'], saaten: 1, streu: .12 },
   farn: { laub: 'farn', h: .5, r: .5, k: 10, min: .4, weit: 24, klotz: 0, farbe: ['#8cc04a', '#5f9a3a', '#b0803a', '#8a6a48'], saaten: 2, streu: .3 },
   schilf: { laub: 'schilf', h: 1.1, r: .5, k: 14, min: .34, weit: 62, klotz: 0, farbe: ['#9ab255', '#86a04a', '#c0a052', '#bda878'], saaten: 2, streu: .3 },
-  staude: { laub: 'wild', h: .7, r: .4, k: 9, min: .34, weit: 26, klotz: 0, farbe: ['#eef6dc', '#f2f0dc', '#e8d2a0', '#d8c8a8'], saaten: 3, streu: .16 },
+  staude: { laub: 'wild', h: .7, r: .4, k: 9, min: .34, weit: 26, klotz: 0, farbe: ['#eef6dc', '#f2f0dc', '#b39a4e', '#a89a78'], saaten: 3, streu: .16 },
   pilz: { laub: 'laub', h: .2, r: .2, k: 9, min: 1, weit: 13, klotz: 0, farbe: ['#fff', '#fff', '#fff', '#fff'], saaten: 2, streu: 0 },
   stein: { laub: 'laub', h: .5, r: .5, k: 30, min: 1, weit: 40, klotz: 0, farbe: ['#a29c8e', '#a29c8e', '#9a9384', '#a8a8a8'], saaten: 3, streu: .24 },
 };
@@ -184,7 +184,7 @@ class Bestand {
     for (const p of l) {
       const dx = p.x - cx, dz = p.z - cz, y = p.y + W.h * p.g * .5, d = Math.hypot(dx, dz, y - cy); let w = d > weit ? 0 : d > weit * .82 ? (weit - d) / (weit * .18) : 1; if (p.reihe) { const df = Math.hypot(p.x - fx, p.z - fz), R = p.reihe === 1 ? this.r : this.r * .5 + 5; w = Math.min(w, klemm((R - df) / 8, 0, 1)); } if (w <= 0) continue;
       const sch = Math.abs(p.x - sx) < sr && Math.abs(p.z - sz) < sr, rad = W.h * p.g * .5 + W.r * p.g + (sch ? 1.2 : 0); let drin = true; for (let n = 0; n < 5; n++) if (e[n * 4] * p.x + e[n * 4 + 1] * y + e[n * 4 + 2] * p.z + e[n * 4 + 3] < -rad) { drin = false; break; } if (!drin) continue;
-      const a = klemm(k * p.g / d, min, max); let b = EIMER.length - 1; while (b && EIMER[b] < a) b--; const id = nr * 8 + b; let m = this.eimer.get(id); if (!m) { m = new Eimer(wuchsForm(WUCHS_ARTEN[nr >> 2], nr & 3), JZ3 === 3 && W.laub === 'laub' && WUCHS_ARTEN[nr >> 2] !== 'hecke' && WUCHS_ARTEN[nr >> 2] !== 'schnitt' ? 'zweig' : W.laub, b, this.gruppe, this.spiegel && W.h > .8); this.eimer.set(id, m); } m.dazu(p, a, w, sch && W.h > .15);
+      const a = klemm(k * p.g / d, min, max); let b = EIMER.length - 1; while (b && EIMER[b] < a) b--; const id = nr * 8 + b; let m = this.eimer.get(id); if (!m) { m = new Eimer(wuchsForm(WUCHS_ARTEN[nr >> 2], nr & 3), JZ3 === 3 && W.laub === 'laub' && WUCHS_ARTEN[nr >> 2] !== 'hecke' && WUCHS_ARTEN[nr >> 2] !== 'schnitt' ? 'zweig' : W.laub === 'wild' && JZ3 > 1 ? 'halm' : W.laub, b, this.gruppe, this.spiegel && W.h > .8); this.eimer.set(id, m); } m.dazu(p, a, w, sch && W.h > .15);
     }
   }
   /** Baut alle Formen vor, damit beim ersten Ausritt nichts stockt. */
