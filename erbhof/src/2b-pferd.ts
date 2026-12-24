@@ -2,7 +2,6 @@
 // Maße in Metern, Nase zeigt nach +x, Hufe bei y = 0, Widerrist bei etwa 1,6. In der Welt wird mit PFERD_MASS verkleinert.
 
 const PFERD_MASS = .5;
-type Abzeichen = { kopf: number; beine: [number, number, number, number]; muster: number };   // kopf 0 ohne, 1 Stern, 2 Schnippe, 3 Blesse, 4 Laterne; muster 0 einfarbig, 1 Schecke, 2 Tiger, 3 Apfel, 4 Aalstrich
 interface PferdBild { fell: string; maehne: string; blesse: boolean; socken: boolean; halfter: string; groesse?: number; rasse?: string; id?: string; name?: string; zeichen?: Abzeichen }
 
 // Knochen: [Elternteil, Drehpunkt]
@@ -160,7 +159,7 @@ class PferdFigur extends THREE.Group {
   }
   faerbe(b: PferdBild, dreck = 0, decke = '#f5f0e4') {
     const key = [b.fell, b.maehne, b.halfter, decke, Math.round(dreck * 8), JSON.stringify(b.zeichen), b.blesse, b.socken].join(); if (key === this.key) return; this.key = key; this.bild = b; const u = this.stoffe.userData.u as FellWerte, z = abzeichenVon(b), hell = (h: string) => { const c = farbe3(h); return c[0] * .3 + c[1] * .6 + c[2] * .1; };
-    (u.uFell.value as THREE.Color).set(b.fell); (u.uMaehne.value as THREE.Color).set(b.maehne); (u.uHalfter.value as THREE.Color).set(b.halfter); (u.uDecke.value as THREE.Color).set(decke); (u.uBeine.value as THREE.Vector4).set(...z.beine); u.uKopf.value = z.kopf; u.uMuster.value = z.muster; u.uPunkt.value = hell(b.maehne) < hell(b.fell) * .55 && z.muster !== 1 ? 1 : 0; u.uDreck.value = klemm(dreck, 0, 1); u.uSaat.value = [...(b.id || b.name || 'x')].reduce((a, c) => a + c.charCodeAt(0) * 1.7, 0) % 37;
+    (u.uFell.value as THREE.Color).set(b.fell); (u.uMaehne.value as THREE.Color).set(b.maehne); (u.uHalfter.value as THREE.Color).set(b.halfter); (u.uDecke.value as THREE.Color).set(decke); (u.uBeine.value as THREE.Vector4).set(...(z.beine as [number, number, number, number])); u.uKopf.value = z.kopf; u.uMuster.value = z.muster; u.uPunkt.value = hell(b.maehne) < hell(b.fell) * .55 && z.muster !== 1 ? 1 : 0; u.uDreck.value = klemm(dreck, 0, 1); u.uSaat.value = [...(b.id || b.name || 'x')].reduce((a, c) => a + c.charCodeAt(0) * 1.7, 0) % 37;
   }
   /** Stellt alle Knochen. phase zählt Schritte, zeit läuft immer weiter. */
   pose(o: Pose, zeit: number) {

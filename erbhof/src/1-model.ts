@@ -1,5 +1,6 @@
 // Spiellogik ohne Grafik und ohne DOM. Alle Regeln und Zahlen der Phase 1 stehen hier.
 
+type Wetter = 'sonne' | 'wolken' | 'regen' | 'gewitter' | 'schnee' | 'nebel';
 type Bed = 'futter' | 'wasser' | 'sauber' | 'bewegung' | 'laune' | 'gesund';
 type Wert = 'ausdauer' | 'tempo' | 'springen' | 'rittig' | 'gehorsam';
 type Bauart = 'haus' | 'stall' | 'koppel' | 'wiese' | 'heuboden' | 'sattel' | 'mist' | 'wasser'
@@ -23,9 +24,9 @@ interface Spielstand {
   v: 1; tag: number; min: number; taler: number; gold: number; heu: number; ansehen: number; stufe: number;
   name: string; haar: string; haut: string; jacke: string; hat: string[];
   pferde: Pferd[]; bauten: Bau[]; gaeste: Gast[]; auftraege: Auftrag[]; markt: Pferd[];
-  bestellt: string[]; wetter: 'sonne' | 'wolken' | 'regen';
+  bestellt: string[]; wetter: Wetter;
   tut: number; stat: Record<string, number>; gesehen: string[]; sperre: boolean; nr: number;
-  heute: { ein: number; aus: number; ansehen: number; goldritt: boolean };
+  heute: { ein: number; aus: number; ansehen: number; goldritt: boolean; tausch?: boolean };
   personal: Kraft[]; bewerber: Kraft[]; einsteller: Einsteller[]; schleifen: Schleife[]; traechtig: { stute: string; vater: Vater; tage: number }[];
   raeume: Raum[]; zuchtbuch: string[]; projekte: string[]; aufgaben: Aufgabe[]; punkte: number; starts: number; feste: Record<string, number>;
   ergebnis: Ergebnis | null; meldung: string; decke: string;
@@ -98,6 +99,9 @@ const BAUTEN: Record<Bauart, BauInfo> = {
 };
 
 let zufall: () => number = Math.random;
+/** Mischt eine Kopie der Liste. Überall gleich, damit Server und Browser dasselbe Ergebnis bekommen. */
+const mische = <T,>(l: T[]): T[] => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const nass = (s: Spielstand) => s.wetter === 'regen' || s.wetter === 'gewitter';
 const klemm = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 const waehle = <T,>(a: T[]): T => a[Math.floor(zufall() * a.length)];
 const bed = (f: number, w: number, s: number, b: number, l: number, g: number): Record<Bed, number> =>
@@ -147,7 +151,7 @@ const zaehl = (s: Spielstand, k: string) => { s.stat[k] = (s.stat[k] || 0) + 1; 
 function vergeht(s: Spielstand, minuten: number) {
   const m = Math.min(minuten, 1320 - s.min); if (m <= 0) return;
   const vor = s.min; s.min += m;
-  const jz = jahreszeit(s), traenke = fertig(s, 'wasser'), regen = s.wetter === 'regen', d = dekoWert(s);
+  const jz = jahreszeit(s), traenke = fertig(s, 'wasser'), regen = nass(s), d = dekoWert(s), donner = s.wetter === 'gewitter';
   const mist = s.bauten.find(b => b.art === 'stall')?.mist || 0;
   for (const p of s.pferde) {
     const b = p.bed, k = p.ort === 'koppel';
@@ -155,7 +159,7 @@ function vergeht(s: Spielstand, minuten: number) {
     b.wasser = klemm(b.wasser + m * (k && traenke ? 0.3 : jz === 1 ? -0.09 : -0.075));
     b.sauber = klemm(b.sauber - m * (k ? (regen ? 0.07 : 0.03) : 0.012 + mist * 0.0004));
     if (k ? b.bewegung < 75 : true) b.bewegung = klemm(b.bewegung + m * (k ? 0.08 : -0.045));
-    const ziel = (b.futter + b.wasser + b.sauber + b.bewegung) / 4 + p.bindung * 0.1 + d - (k ? 0 : mist * 0.08);
+    const ziel = (b.futter + b.wasser + b.sauber + b.bewegung) / 4 + p.bindung * 0.1 + d - (k ? 0 : mist * 0.08) - (donner && p.charakter === 'schreckhaft' ? 18 : 0) + (k && s.wetter === 'schnee' ? 4 : 0);
     b.laune = klemm(b.laune + klemm(ziel - b.laune, -1, 1) * 0.04 * m);
     const not = Math.min(b.futter, b.wasser, b.sauber + 10, p.hufe + 10);
     b.gesund = klemm(b.gesund + m * (not < 15 ? -0.03 : not > 40 ? 0.012 : 0), 10);
@@ -170,17 +174,17 @@ function gaesteKommen(s: Spielstand) {
   if (s.tut < TUT_ENDE) return;
   const wo = wochentag(s) >= 5;
   let n = wo ? 3 : 1 + (s.ansehen > 30 ? 1 : 0) + (s.ansehen > 65 ? 1 : 0);
-  if (s.stufe > 1) n += 1 + zahlBau(s, 'parkplatz') + (jahreszeit(s) === 1 && zahlBau(s, 'stueb') ? 3 : 0) + (s.wetter !== 'regen' ? zahlBau(s, 'platz') : 0);
-  if (s.wetter === 'regen' && s.stufe === 1) n = Math.max(1, n - 1);
-  const namen = [...KINDER].sort(() => zufall() - 0.5);
+  if (s.stufe > 1) n += 1 + zahlBau(s, 'parkplatz') + (jahreszeit(s) === 1 && zahlBau(s, 'stueb') ? 3 : 0) + (nass(s) || s.wetter === 'schnee' ? 0 : zahlBau(s, 'platz'));
+  if (nass(s) && s.stufe === 1) n = Math.max(1, n - 1);
+  const namen = mische(KINDER);
   s.gaeste = Array.from({ length: n }, (_, i) => ({ id: 'g' + s.nr++, name: namen[i], art: wo ? 'pony' as const : 'schule' as const, lohn: (wo ? 26 : 30) + Math.round(Math.min(s.ansehen, 250) / 8) - (wo && s.stufe === 1 ? Math.round(s.ansehen / 8) : 0) }));
 }
 
 const NACHBARN = ['Frau Petersen', 'Bauer Hinrichs', 'Familie Lorenz', 'Herr Tamm', 'Frau Okafor'];
 function neuerAuftrag(s: Spielstand) {
   const art = waehle(['ausreiten', 'fohlen', 'heu'] as const), von = waehle(NACHBARN);
-  const text = { ausreiten: 'Unser Pferd braucht Bewegung. Wer reitet es aus?', fohlen: 'Unser Fohlen soll zwei Stunden nicht allein sein.', heu: 'Uns fehlen 5 Ballen Heu.' }[art];
-  s.auftraege.push({ id: 'a' + s.nr++, art, von, text, lohn: { ausreiten: 45, fohlen: 50, heu: 55 }[art] + Math.floor(zufall() * 4) * 5 });
+  const alle = AUFTRAGSTEXTE[art], neu = alle.filter(t => !s.auftraege.some(a => a.text === t)), text = waehle(neu.length ? neu : alle);
+  s.auftraege.push({ id: 'a' + s.nr++, art, von, text, lohn: { ausreiten: 45, fohlen: 50, heu: 55 }[art] + Math.floor(zufall() * 4) * 5 + (s.stufe - 1) * 12 });
 }
 
 const MARKTPFERDE: [string, string, 'Stute' | 'Wallach', string, string, number, string][] = [
@@ -192,7 +196,7 @@ const MARKTPFERDE: [string, string, 'Stute' | 'Wallach', string, string, number,
   ['Fjell', 'Fjordpferd', 'Wallach', '#d8bd8a', '#4d4338', 0.9, 'mutig'],
 ];
 function marktTag(s: Spielstand) {
-  const frei = MARKTPFERDE.filter(m => !s.pferde.some(p => p.name === m[0])).sort(() => zufall() - 0.5).slice(0, 3);
+  const frei = mische(MARKTPFERDE.filter(m => !s.pferde.some(p => p.name === m[0]))).slice(0, 3);
   s.markt = frei.map(m => {
     const r = (a: number, b: number) => Math.round(a + zufall() * (b - a));
     return { id: 'p' + s.nr++, name: m[0], rasse: m[1], alter: r(5, 13), art: m[2], fell: m[3], maehne: m[4], blesse: zufall() > 0.5, socken: zufall() > 0.5, groesse: m[5], charakter: m[6],
@@ -205,13 +209,14 @@ const marktPreis = (p: Pferd) => Math.round((260 + WERTE.reduce((a, w) => a + p.
 // ---------------------------------------------------------------- Handlungen
 
 type Handlung = 'futter' | 'wasser' | 'putzen' | 'fuehren' | 'ausritt' | 'boden' | 'misten' | 'maehen' | 'zaun'
-  | 'stunde' | 'auftrag' | 'runde' | 'raus' | 'einstell' | 'turnier' | 'fest';
+  | 'stunde' | 'auftrag' | 'runde' | 'raus' | 'einstell' | 'turnier' | 'fest' | 'kunst' | 'reise';
 const HANDLUNG: Record<Handlung, { name: string; min: number }> = {
   futter: { name: 'Füttern', min: 10 }, wasser: { name: 'Tränken', min: 5 }, putzen: { name: 'Putzen', min: 20 },
   fuehren: { name: 'Führen', min: 5 }, ausritt: { name: 'Ausreiten', min: 60 }, boden: { name: 'Bodenarbeit', min: 40 },
   misten: { name: 'Misten', min: 30 }, maehen: { name: 'Heu machen', min: 60 }, zaun: { name: 'Zaun reparieren', min: 60 },
   stunde: { name: 'Reitstunde', min: 45 }, auftrag: { name: 'Auftrag', min: 60 },
   runde: { name: 'Stallrunde', min: 30 }, raus: { name: 'Alle raus oder rein', min: 15 }, einstell: { name: 'Einsteller versorgen', min: 40 }, turnier: { name: 'Turnier', min: 150 }, fest: { name: 'Fest', min: 240 },
+  kunst: { name: 'Lektion üben', min: 40 }, reise: { name: 'Reise', min: 420 },
 };
 const ZAUN_PREIS = 60, STALL_PREIS = 150;
 
@@ -225,17 +230,17 @@ function dauer(s: Spielstand, h: Handlung, id: string): number {
 function hindernis(s: Spielstand, h: Handlung, id: string, id2 = ''): string | null {
   if (s.min + dauer(s, h, id) > 1320) return 'Heute zu spät';
   const p = pferd(s, h === 'stunde' ? id2 : id), b = s.bauten.find(x => x.id === id);
-  if (p && istFohlen(p) && (h === 'ausritt' || h === 'boden' || h === 'stunde')) return 'Noch ein Fohlen';
+  if (p && istFohlen(p) && ['ausritt', 'boden', 'stunde', 'kunst', 'reise'].includes(h)) return 'Noch ein Fohlen';
   const reitbar = (q: Pferd) => q.bed.gesund < 35 ? 'Krank' : q.hufe < 12 ? 'Hufschmied nötig' : q.bed.futter < 15 ? 'Zu hungrig' : q.bed.bewegung > 96 ? 'Müde' : null;
   switch (h) {
     case 'futter': return !p ? 'Kein Pferd' : s.heu < 1 ? 'Kein Heu' : p.bed.futter > 88 ? 'Satt' : null;
     case 'wasser': return !p ? 'Kein Pferd' : p.bed.wasser > 88 ? 'Kein Durst' : null;
-    case 'putzen': return !p ? 'Kein Pferd' : p.bed.sauber > 92 ? 'Blitzblank' : null;
+    case 'putzen': return !p ? 'Kein Pferd' : p.bed.sauber > 97 ? 'Blitzblank' : null;
     case 'fuehren': return !p ? 'Kein Pferd' : p.ort === 'koppel' ? null : !weide(s) ? 'Zaun kaputt' : s.pferde.filter(q => q.ort === 'koppel').length >= weide(s) ? 'Koppel voll' : null;
-    case 'ausritt': return !p ? 'Kein Pferd' : reitbar(p) || (p.wert.gehorsam < 25 ? 'Erst Bodenarbeit' : null);
-    case 'boden': return !p ? 'Kein Pferd' : p.bed.gesund < 35 ? 'Krank' : p.bed.bewegung > 96 ? 'Müde' : p.wert.gehorsam >= p.anlage.gehorsam ? 'Ausgelernt' : null;
+    case 'ausritt': return !p ? 'Kein Pferd' : reitbar(p) || (p.wert.gehorsam < 25 ? 'Erst Bodenarbeit' : s.wetter === 'gewitter' && p.charakter === 'schreckhaft' ? 'Fürchtet den Donner' : streckeZu(s, id2));
+    case 'boden': return !p ? 'Kein Pferd' : p.bed.gesund < 35 ? 'Krank' : p.bed.bewegung > 96 ? 'Müde' : null;
     case 'misten': return !b || b.art !== 'stall' ? 'Kein Stall' : b.mist < 8 ? 'Sauber' : null;
-    case 'maehen': return !b || b.art !== 'wiese' || b.arbeit ? 'Keine Wiese' : b.reif < 3 ? 'Wächst noch' : s.wetter === 'regen' ? 'Zu nass' : s.heu >= heuMax(s) ? 'Kein Platz' : null;
+    case 'maehen': return !b || b.art !== 'wiese' || b.arbeit ? 'Keine Wiese' : b.reif < 3 ? 'Wächst noch' : nass(s) ? 'Zu nass' : s.wetter === 'schnee' ? 'Alles verschneit' : s.heu >= heuMax(s) ? 'Kein Platz' : null;
     case 'zaun': return !b || b.art !== 'koppel' || b.ok ? 'Zaun steht' : s.taler < ZAUN_PREIS ? 'Zu wenig Taler' : null;
     case 'stunde': return !s.gaeste.some(g => g.id === id) ? 'Schon weg' : !p ? 'Kein Pferd' : reitbar(p) || (p.wert.gehorsam < 40 ? 'Zu unerzogen' : p.bed.laune < 40 ? 'Schlechte Laune' : p.bed.sauber < 30 ? 'Zu schmutzig' : null);
     case 'auftrag': { const a = s.auftraege.find(x => x.id === id); return !a ? 'Erledigt' : a.art === 'heu' && s.heu < 5 ? '5 Ballen nötig' : null; }
@@ -247,10 +252,11 @@ function hindernis(s: Spielstand, h: Handlung, id: string, id2 = ''): string | n
 function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): string {
   const grund = hindernis(s, h, id, id2); if (grund) return grund;
   const zeit = dauer(s, h, id), p = pferd(s, h === 'stunde' ? id2 : id)!, b = s.bauten.find(x => x.id === id)!;
-  const lern = (w: Wert, n: number) => { p.wert[w] = Math.min(p.anlage[w], p.wert[w] + n * (fertig(s, 'sattel') ? 1.25 : 1) * (h === 'ausritt' && fertig(s, 'gelaende') ? 1.6 : 1) * (s.stufe > 1 ? 1.3 : 1)); };
+  const lern = (w: Wert, n: number) => { p.wert[w] = Math.min(p.anlage[w], p.wert[w] + n * (fertig(s, 'sattel') ? 1.25 : 1) * (h === 'ausritt' && fertig(s, 'gelaende') && s.wetter !== 'schnee' ? 1.6 : 1) * (s.stufe > 1 ? 1.3 : 1)); };
   const plus = (k: Bed, n: number) => { p.bed[k] = klemm(p.bed[k] + n); };
   const bind = (n: number) => { p.bindung = klemm(p.bindung + n * (p.charakter === 'verschmust' ? 1.3 : p.charakter === 'stur' ? 0.8 : 1)); };
   let t = '';
+  const kind = h === 'stunde' ? s.gaeste.find(x => x.id === id) : undefined; if (kind) s.gaeste = s.gaeste.filter(x => x !== kind);   // vor Ablauf der Zeit, sonst nimmt die Reitlehrerin das Kind
   vergeht(s, zeit); zaehl(s, h);
   switch (h) {
     case 'futter': s.heu--; plus('futter', 45); plus('laune', 3); bind(0.6); t = `${p.name} frisst.`; break;
@@ -261,17 +267,18 @@ function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): 
       plus('bewegung', 45); plus('laune', 8 + 12 * guete); plus('sauber', -10); plus('futter', -8); plus('wasser', -12); bind(2 + 3 * guete);
       lern('ausdauer', 2 + guete); lern('tempo', 1.5); lern('springen', 1 + 2 * guete); lern('rittig', 2); p.hufe = klemm(p.hufe - 3);
       t = `Ausritt mit ${p.name}: ${Math.round(guete * 100)} %.`;
-      if (guete > 0.95 && !s.heute.goldritt) { s.heute.goldritt = true; s.gold++; t += ' Goldhufeisen gefunden!'; }
+      if (guete > 0.95 && !s.heute.goldritt && zufall() < 0.4) { s.heute.goldritt = true; s.gold++; t += ' Goldhufeisen gefunden!'; }
+      t += erkunde(s, id2 || 'dorf', guete);
       break;
-    case 'boden': plus('bewegung', 18); plus('laune', p.charakter === 'stur' ? 1 : 4); bind(1 + 2 * guete); lern('gehorsam', 5 + 6 * guete); lern('rittig', 2 + 2 * guete); t = `${p.name} hat dazugelernt.`; break;
+    case 'boden': plus('bewegung', 18); plus('laune', p.charakter === 'stur' ? 1 : 4); bind(1 + 2 * guete); lern('gehorsam', 5 + 6 * guete); lern('rittig', 2 + 2 * guete); t = p.wert.gehorsam < p.anlage.gehorsam ? `${p.name} hat dazugelernt.` : `${p.name} kann das längst und macht trotzdem gern mit.`; break;
     case 'misten': b.mist = 0; t = 'Der Stall ist ausgemistet.'; break;
     case 'maehen': { const n = Math.min(heuMax(s) - s.heu, fertig(s, 'heuboden') ? 10 : 8); s.heu += n; b.reif = 0; t = `${n} Ballen Heu eingebracht.`; break; }
     case 'zaun': geld(s, -ZAUN_PREIS); b.ok = true; ruf(s, 6); t = 'Der Zaun steht wieder.'; break;
     case 'stunde': {
-      const g = s.gaeste.find(x => x.id === id)!; s.gaeste = s.gaeste.filter(x => x !== g);
+      const g = kind!;
       const lohn = Math.round(g.lohn * (0.7 + 0.5 * (p.bed.laune + p.wert.gehorsam) / 200)) + (fertig(s, 'sattel') ? 5 : 0);
       geld(s, lohn); ruf(s, p.bed.laune > 65 ? 2 : 1); plus('bewegung', 20); plus('laune', -4); plus('sauber', -5); plus('futter', -4); p.hufe = klemm(p.hufe - 1.5);
-      lern('gehorsam', 0.5); t = `${g.name} strahlt. ${lohn} Taler.`; break;
+      lern('gehorsam', 0.5); t = `${g.name} strahlt. ${lohn} Taler.`; kindLernt(s, g.name); break;
     }
     case 'auftrag': {
       const a = s.auftraege.find(x => x.id === id)!; s.auftraege = s.auftraege.filter(x => x !== a);
@@ -282,6 +289,7 @@ function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): 
     default: t = handle2(s, h, id, guete, id2);
   }
   if (s.stufe > 1) aufgabeZaehlen(s, h);
+  s.taten++;
   return t;
 }
 
@@ -294,14 +302,15 @@ function passt(s: Spielstand, x: number, y: number, w: number, h: number, ohne =
 function bauHindernis(s: Spielstand, art: Bauart): string | null {
   const i = BAUTEN[art];
   if ((i.stufe || 1) > s.stufe) return 'Ab ' + STUFEN[i.stufe!];
+  if (i.frei && !s.frei.includes('bau:' + art)) return 'Noch nicht verdient';
   if (i.max && s.bauten.filter(b => b.art === art).length >= i.max) return 'Schon gebaut';
   if (art === 'halle' && ziele(s).some(z => !z.ok && z.k !== 'taler')) return 'Ziele noch offen';
-  return s.taler < i.preis ? 'Zu wenig Taler' : null;
+  return s.taler < i.preis && !s.gratis['bau:' + art] ? 'Zu wenig Taler' : null;
 }
 function baue(s: Spielstand, art: Bauart, x: number, y: number): string | null {
   const i = BAUTEN[art], g = bauHindernis(s, art) || (passt(s, x, y, i.w, i.h) ? null : 'Kein Platz');
   if (g) return g;
-  geld(s, -i.preis);
+  if (s.gratis['bau:' + art]) s.gratis['bau:' + art]--; else geld(s, -i.preis);
   s.bauten.push({ id: 'b' + s.nr++, art, x, y, w: i.w, h: i.h, ok: true, arbeit: i.deko ? 0 : 1, mist: 0, reif: 0 });
   ruf(s, i.deko ? 1 : 3); return null;
 }
@@ -323,7 +332,7 @@ function stallReparieren(s: Spielstand, b: Bau): string | null {
 }
 function bauFertig(s: Spielstand, b: Bau) {
   b.arbeit = 0; if (!b.ok) { b.ok = true; ruf(s, 8); }
-  if (b.art === 'halle' && s.stufe === 1) { s.stufe = 2; neueBewerber(s); neueAufgaben(s); }
+  if (b.art === 'halle' && s.stufe === 1) { s.stufe = 2; s.kapTag = s.tag; neueBewerber(s); neueAufgaben(s, 3); }
 }
 function kaufPferd(s: Spielstand, id: string): string | null {
   const p = s.markt.find(x => x.id === id); if (!p) return 'Verkauft';
@@ -361,7 +370,7 @@ function tutorialWeiter(s: Spielstand): boolean {
   return false;
 }
 
-interface Szene { id: string; wer: 'tante' | 'nachbarin' | 'rabenau'; titel: string; text: string; antworten: string[] }
+interface Szene { id: string; wer: string; titel: string; text: string; antworten: string[] }
 const SZENEN: (Szene & { wann: (s: Spielstand) => boolean })[] = [
   { id: 'r1', wer: 'rabenau', wann: s => s.stufe === 1 && s.tag >= 3, titel: 'Besuch vom Nachbardorf', antworten: ['Der Hof ist unverkäuflich', 'Ich denke nicht mal darüber nach'],
     text: 'Ein dunkler Wagen hält am Tor. „Von Rabenau, mir gehört das Land ringsum. Ein junger Mensch, zwei Pferde, ein kaputtes Dach. Ich biete 5.000 Taler für alles, das Schloss inklusive. Ein großzügiges Angebot.“' },
@@ -384,7 +393,7 @@ const SZENEN: (Szene & { wann: (s: Spielstand) => boolean })[] = [
   { id: 'n2', wer: 'nachbarin', wann: s => s.stufe === 1 && s.ansehen >= 80, titel: 'Fast geschafft', antworten: ['Ich bin bereit'],
     text: '„Die Kinder im Dorf fragen schon, wann es im Winter weitergeht. Mit einer Halle wärst du ein richtiger Reiterhof. Deine Großtante wäre stolz.“' },
 ];
-const naechsteSzene = (s: Spielstand) => s.tut < TUT_ENDE ? undefined : SZENEN.find(z => !s.gesehen.includes(z.id) && z.wann(s));
+const naechsteSzene = (s: Spielstand): Szene | undefined => s.tut < TUT_ENDE ? undefined : SZENEN.find(z => !s.gesehen.includes(z.id) && z.wann(s)) || kapitelSzene(s);
 
 interface Bericht { stufe: number; tag: number; ein: number; aus: number; ansehen: number; zeilen: string[]; halle: boolean }
 /** Nacht: Baustellen werden fertig, Bestellte kommen, ein neuer Tag beginnt um 6 Uhr. */
@@ -406,17 +415,18 @@ function schlafen(s: Spielstand): Bericht {
   for (const p of s.pferde) {
     const k = p.ort === 'koppel';
     p.bed.futter = klemm(p.bed.futter - (k ? 8 : 18)); p.bed.wasser = klemm(p.bed.wasser - 15); p.bed.sauber = klemm(p.bed.sauber - (k ? 14 : 6));
-    p.bed.bewegung = klemm(p.bed.bewegung - 16); p.hufe = klemm(p.hufe - 1.5);
+    p.bed.bewegung = klemm(p.bed.bewegung - 16); p.hufe = klemm(p.hufe - (zahlBau(s, 'schmiede') ? 0.75 : 1.5));
     if (Math.min(p.bed.futter, p.bed.wasser) < 10) p.bindung = klemm(p.bindung - 2);
   }
   if (s.bestellt.includes('schmied')) { s.pferde.forEach(p => { p.hufe = 100; }); z.push('Der Hufschmied war da. Alle Hufe sind gemacht.'); }
   if (s.bestellt.includes('arzt')) { s.pferde.forEach(p => { p.bed.gesund = 100; }); z.push('Die Tierärztin war da. Alle Pferde sind gesund.'); }
   s.bestellt = []; s.gaeste = []; s.tag++; s.min = 360; s.heute = { ein: 0, aus: 0, ansehen: 0, goldritt: false };
-  const w = zufall(); s.wetter = w < 0.55 ? 'sonne' : w < 0.8 ? 'wolken' : 'regen';
+  s.wetter = neuesWetter(s);
   if (s.tut >= TUT_ENDE && s.auftraege.length < 3) { neuerAuftrag(s); z.push('Am Brett hängt ein neuer Auftrag.'); }
   s.markt = []; if (wochentag(s) === 2) { if (s.stufe === 1) marktTag(s); z.push('Heute ist Pferdemarkt im Dorf.'); }
-  morgen(s, z); if (aufstieg(s) || s.stufe > vorher) ber.stufe = s.stufe;
+  morgen(s, z); dauerMorgen(s, z); if (aufstieg(s) || s.stufe > vorher) ber.stufe = s.stufe;
   if (wochentag(s) === 5 && s.stufe === 1) z.push('Wochenende: Am Nachmittag kommen Dorfkinder zum Ponyreiten.');
+  if (s.stufe > vorher) s.kapTag = s.tag;
   return ber;
 }
 
@@ -430,7 +440,7 @@ function ladeStand(text: string): Spielstand | null {
     if (![...s.pferde, ...s.markt].every(p => id(p.id) && farbe(p.fell) && farbe(p.maehne) && farbe(p.halfter) && zahl(p.bindung) && BEDS.every(b => zahl(p.bed[b])) && WERTE.every(w => zahl(p.wert[w]) && zahl(p.anlage[w])))) return null;
     if (!s.bauten.every(b => id(b.id) && b.art in BAUTEN && zahl(b.x) && zahl(b.y))) return null;
     if (![...s.gaeste, ...s.auftraege].every(g => id(g.id) && zahl(g.lohn)) || !s.heute || !s.stat || !Array.isArray(s.gesehen) || !Array.isArray(s.bestellt)) return null;
-    if (!(s.stufe >= 1 && s.stufe <= 5) || !farbe(s.decke) || !s.raeume.every(r => r.id in RAEUME && r.stil in STILE && r.moebel.every(m => m.art in MOEBEL && m.stil in STILE && zahl(m.x) && zahl(m.y)))) return null;
+    if (!(s.stufe >= 1 && s.stufe <= 9) || !farbe(s.decke) || !dauerOk(s) || !s.raeume.every(r => r.id in RAEUME && r.stil in STILE && r.moebel.every(m => m.art in MOEBEL && m.stil in STILE && zahl(m.x) && zahl(m.y)))) return null;
     if (!s.personal.concat(s.bewerber).every(k => id(k.id) && k.rolle in ROLLEN && zahl(k.laune)) || !s.einsteller.every(e => id(e.id) && farbe(e.fell) && farbe(e.maehne))) return null;
     return s;
   } catch { return null; }
