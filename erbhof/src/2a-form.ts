@@ -55,7 +55,7 @@ const stoffe = new Map<string, THREE.Material>();
 /** Liegt Schnee, werden alle nach oben zeigenden Flächen weiß; Nässe macht sie dunkel und glänzend. */
 const WETTERWERT = { uSchnee: { value: 0 }, uNass: { value: 0 }, uZeit: { value: 0 } };
 function schneeig(m: THREE.Material) {
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, WETTERWERT);
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, WETTERWERT); weltStoff(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wpp=vec4(transformed,1.);vec3 wnn=objectNormal;\n#ifdef USE_INSTANCING\nwpp=instanceMatrix*wpp;wnn=mat3(instanceMatrix)*wnn;\n#endif\nvWP=(modelMatrix*wpp).xyz;vWN=normalize(mat3(modelMatrix)*wnn);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;varying vec3 vWP;uniform float uSchnee,uNass;').replace('#include <map_fragment>', '#include <map_fragment>\nfloat lag=0.;').replace('#include <color_fragment>', '#include <color_fragment>\nlag=uSchnee*smoothstep(.3,.62,vWN.y+.1*sin(vWP.x*9.)*sin(vWP.z*8.));diffuseColor.rgb=mix(diffuseColor.rgb*(1.-uNass*.28*max(0.,vWN.y)),vec3(.9,.93,.97),lag);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor*(1.-uNass*.5*max(0.,vWN.y)),.9,lag);'); };
   m.customProgramCacheKey = () => 'schnee';
@@ -67,16 +67,30 @@ function stoff(m: Muster): THREE.Material {
   if (m === 'glas') { const s = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .12, metalness: .1, emissive: '#ffb648', emissiveIntensity: 0 }); s.onBeforeRender = () => { s.emissiveIntensity = FENSTERLICHT.value; }; q = s; }
   else if (m === 'licht') { const s = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, emissive: '#ffd27a', emissiveIntensity: .1 }); s.onBeforeRender = () => { s.emissiveIntensity = .15 + FENSTERLICHT.value * 2.2; }; q = s; }
   else if (m === 'metall') q = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .75 });
-  else if (m === 'wasser') q = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .06, metalness: .2 });
+  else if (m === 'wasser') q = wasserStoff('teich');
   else q = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: m === 'glatt' ? .62 : m === 'parkett' ? .42 : .88, map: textur(m, 'farbe'), normalMap: textur(m, 'relief'), side: m === 'stoff' ? THREE.DoubleSide : THREE.FrontSide });
   if (m !== 'licht' && m !== 'wasser') schneeig(q); q.name = m; stoffe.set(m, q); return q;
 }
 
 // ---------------------------------------------------------------- Form: sammelt Flächen je Material und macht daraus wenige große Netze
 
+/** Feinheit runder und kleiner Teile: 2 voll, 1 sparsam, 0 grob. */
+let FEIN = 2;
+const eck = (n: number, min = 3) => Math.max(min, Math.round(n * [.5, .74, 1][FEIN]));
+/** Für den Schatten reicht ein Teil der Geometrie: alle Punkte im Bild, start und zahl nur im Schattenbild. */
+function schattenTeil(o: THREE.Mesh, alle: number, start: number, zahl: number): void { o.geometry.userData.schatten = [alle, start, zahl]; o.geometry.setDrawRange(0, alle); schattenAn(o); }
+/** Weicher dunkler Fleck unter Figuren, die keinen eigenen Schatten werfen. */
+let fleckStoff: THREE.MeshBasicMaterial | null = null;
+function schattenFleck(b: number, t: number): THREE.Mesh {
+  if (!fleckStoff) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, v = g.createRadialGradient(32, 32, 2, 32, 32, 32); v.addColorStop(0, 'rgba(0,0,0,.55)'); v.addColorStop(.55, 'rgba(0,0,0,.3)'); v.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = v; g.fillRect(0, 0, 64, 64); fleckStoff = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }); }
+  const g = new THREE.PlaneGeometry(b, t); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, fleckStoff); m.position.y = .03; m.visible = false; return m;
+}
+function schattenAn(o: THREE.Mesh): void { o.onBeforeShadow = () => { const q = o.geometry.userData.schatten; if (q) o.geometry.setDrawRange(q[1], q[2]); }; o.onAfterShadow = () => { const q = o.geometry.userData.schatten; if (q) o.geometry.setDrawRange(0, q[0]); }; }
 interface Lage { p: number[]; n: number[]; u: number[]; c: number[] }
 class Form {
-  lagen = new Map<Muster, Lage>(); m = new THREE.Matrix4(); private stapel: THREE.Matrix4[] = []; private e = new THREE.Vector3(); private nm = new THREE.Matrix3();
+  lagen = new Map<Muster, Lage>(); m = new THREE.Matrix4(); lichter: Lampe[] = [];
+  /** Merkt sich eine Lampe, damit sie nachts ihre Umgebung beleuchtet. */
+  leuchte(x: number, y: number, z: number, s = 1) { const e = this.e.set(x, y, z).applyMatrix4(this.m); this.lichter.push({ x: e.x, y: e.y, z: e.z, s }); return this; } private stapel: THREE.Matrix4[] = []; private e = new THREE.Vector3(); private nm = new THREE.Matrix3();
   /** Arbeitet in einem verschobenen, um y gedrehten und skalierten Raum. */
   in(x: number, y: number, z: number, dreh: number, tu: () => void, groesse = 1, neig: V3 = [0, 0, 0]) {
     this.stapel.push(this.m.clone()); this.m.multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(neig[0], dreh, neig[2], 'YXZ')), new THREE.Vector3(groesse, groesse, groesse))); tu(); this.m.copy(this.stapel.pop()!); return this;
@@ -94,7 +108,7 @@ class Form {
   dreieck(m: Muster, farbe: string, a: V3, b: V3, c: V3, uv: number[] | null = null) { return this.viereck(m, farbe, a, b, c, c, uv); }
   /** Quader ab der Ecke (x, y, z). Wände werden nach unten hin dunkler. */
   kasten(m: Muster, farbe: string, x: number, y: number, z: number, w: number, h: number, d: number, ao = .16, seiten = 'nswoOU') {
-    const X = x + w, Y = y + h, Z = z + d, u = 1 - ao, s = [u, u, 1, 1];
+    const X = x + w, Y = y + h, Z = z + d, u = 1 - ao, s = [u, u, 1, 1]; if (m === 'licht') this.leuchte(x + w / 2, y + h / 2, z + d / 2);
     if (seiten.includes('s')) this.viereck(m, farbe, [x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z], [x, y, X, y, X, Y, x, Y], s); if (seiten.includes('n')) this.viereck(m, farbe, [X, y, z], [x, y, z], [x, Y, z], [X, Y, z], [x, y, X, y, X, Y, x, Y], s);
     if (seiten.includes('o')) this.viereck(m, farbe, [X, y, Z], [X, y, z], [X, Y, z], [X, Y, Z], [z, y, Z, y, Z, Y, z, Y], s); if (seiten.includes('w')) this.viereck(m, farbe, [x, y, z], [x, y, Z], [x, Y, Z], [x, Y, z], [z, y, Z, y, Z, Y, z, Y], s);
     if (seiten.includes('O')) this.viereck(m, farbe, [x, Y, Z], [X, Y, Z], [X, Y, z], [x, Y, z], [x, Z, X, Z, X, z, x, z]); if (seiten.includes('U')) this.viereck(m, farbe, [x, y, z], [X, y, z], [X, y, Z], [x, y, Z], null, [.6, .6, .6, .6]); return this;
@@ -102,17 +116,17 @@ class Form {
   /** Quader mit Mitte unten bei (x, y, z), frei gedreht. */
   block(m: Muster, farbe: string, x: number, y: number, z: number, w: number, h: number, d: number, dreh = 0, ao = .16) { return this.in(x, y, z, dreh, () => this.kasten(m, farbe, -w / 2, 0, -d / 2, w, h, d, ao)); }
   /** Drehkörper aus Profilpunkten [Radius, Höhe] von unten nach oben. */
-  dreh(m: Muster, farbe: string, x: number, y: number, z: number, profil: [number, number][], seg = 14, ao = 0) {
+  dreh(m: Muster, farbe: string, x: number, y: number, z: number, profil: [number, number][], seg = 14, ao = 0) { if (seg > 5) seg = eck(seg, 5); if (m === 'licht') this.leuchte(x, y + .05, z);
     for (let i = 0; i < profil.length - 1; i++) { const [r1, y1] = profil[i], [r2, y2] = profil[i + 1], l = Math.hypot(r2 - r1, y2 - y1) || 1, ny = (r1 - r2) / l, nr = (y2 - y1) / l;
       for (let k = 0; k < seg; k++) { const a = k / seg * Math.PI * 2, b = (k + 1) / seg * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), R = Math.max(r1, r2), na: V3 = [ca * nr, ny, sa * nr], nb: V3 = [cb * nr, ny, sb * nr], s1 = 1 - ao * (1 - i / profil.length), s2 = 1 - ao * (1 - (i + 1) / profil.length);
         this.viereck(m, farbe, [x + cb * r1, y + y1, z + sb * r1], [x + ca * r1, y + y1, z + sa * r1], [x + ca * r2, y + y2, z + sa * r2], [x + cb * r2, y + y2, z + sb * r2], [b * R, y1, a * R, y1, a * R, y2, b * R, y2], [s1, s1, s2, s2], [nb, na, na, nb]); } } return this;
   }
-  kugel(m: Muster, farbe: string, x: number, y: number, z: number, r: number, ry = r, seg = 12, rz = r) {
-    const n = Math.max(5, Math.round(seg * .6)), q = (i: number, k: number): V3 => { const t = -Math.PI / 2 + i / n * Math.PI, a = k / seg * Math.PI * 2; return [Math.cos(t) * Math.cos(a), Math.sin(t), Math.cos(t) * Math.sin(a)]; }, w = (v: V3): V3 => [x + v[0] * r, y + v[1] * ry, z + v[2] * rz], nn = (v: V3): V3 => [v[0] / r, v[1] / ry, v[2] / rz];
+  kugel(m: Muster, farbe: string, x: number, y: number, z: number, r: number, ry = r, seg = 12, rz = r) { seg = eck(seg, r < .06 ? 4 : 5); if (m === 'licht') this.leuchte(x, y, z);
+    const n = Math.max(FEIN < 2 ? 3 : 5, Math.round(seg * .6)), q = (i: number, k: number): V3 => { const t = -Math.PI / 2 + i / n * Math.PI, a = k / seg * Math.PI * 2; return [Math.cos(t) * Math.cos(a), Math.sin(t), Math.cos(t) * Math.sin(a)]; }, w = (v: V3): V3 => [x + v[0] * r, y + v[1] * ry, z + v[2] * rz], nn = (v: V3): V3 => [v[0] / r, v[1] / ry, v[2] / rz];
     for (let i = 0; i < n; i++) for (let k = 0; k < seg; k++) { const a = q(i, k + 1), b = q(i, k), c = q(i + 1, k), d = q(i + 1, k + 1); this.viereck(m, farbe, w(a), w(b), w(c), w(d), [k * r, i * r, k * r + r, i * r, k * r + r, i * r + r, k * r, i * r + r], [1, 1, 1, 1], [nn(a), nn(b), nn(c), nn(d)]); } return this;
   }
   /** Rundes Rohr entlang von Punkten, Radius je Punkt oder fest. */
-  rohr(m: Muster, farbe: string, pkt: V3[], r: number | number[], seg = 7) {
+  rohr(m: Muster, farbe: string, pkt: V3[], r: number | number[], seg = 7) { seg = eck(seg);
     const P3 = pkt.map(p => new THREE.Vector3(...p)), oben = new THREE.Vector3(0, 1, 0); let alt: [V3, V3][] | null = null, laenge = 0;
     P3.forEach((p, i) => { const t = new THREE.Vector3().subVectors(P3[Math.min(i + 1, P3.length - 1)], P3[Math.max(0, i - 1)]).normalize(), s = new THREE.Vector3().crossVectors(t, Math.abs(t.y) > .98 ? new THREE.Vector3(1, 0, 0) : oben).normalize(), o = new THREE.Vector3().crossVectors(s, t), rad = typeof r === 'number' ? r : r[i], ring: [V3, V3][] = [], l0 = laenge; if (i) laenge += p.distanceTo(P3[i - 1]);
       for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2, n: V3 = [s.x * Math.cos(a) + o.x * Math.sin(a), s.y * Math.cos(a) + o.y * Math.sin(a), s.z * Math.cos(a) + o.z * Math.sin(a)]; ring.push([[p.x + n[0] * rad, p.y + n[1] * rad, p.z + n[2] * rad], n]); }
@@ -120,17 +134,23 @@ class Form {
   }
   /** Gerader Rundstab. Dicke Stäbe bekommen helle Schnittflächen. */
   stab(m: Muster, farbe: string, a: V3, b: V3, r: number, seg = 7) {
-    this.rohr(m, farbe, [a, b], r, seg); if (r < .025) return this; const t = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize(), s = new THREE.Vector3().crossVectors(t, Math.abs(t.y) > .98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), o = new THREE.Vector3().crossVectors(s, t), holz = m === 'rinde', ring = (p: V3, k: number): V3 => { const w = k / seg * Math.PI * 2, c = Math.cos(w) * r, d = Math.sin(w) * r; return [p[0] + s.x * c + o.x * d, p[1] + s.y * c + o.y * d, p[2] + s.z * c + o.z * d]; };
+    this.rohr(m, farbe, [a, b], r, seg); if (r < (FEIN ? .025 : .06)) return this; seg = eck(seg); const t = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize(), s = new THREE.Vector3().crossVectors(t, Math.abs(t.y) > .98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), o = new THREE.Vector3().crossVectors(s, t), holz = m === 'rinde', ring = (p: V3, k: number): V3 => { const w = k / seg * Math.PI * 2, c = Math.cos(w) * r, d = Math.sin(w) * r; return [p[0] + s.x * c + o.x * d, p[1] + s.y * c + o.y * d, p[2] + s.z * c + o.z * d]; };
     for (let k = 0; k < seg; k++) { this.dreieck(holz ? 'glatt' : m, holz ? '#d0a878' : farbe, a, ring(a, k), ring(a, k + 1)); this.dreieck(holz ? 'glatt' : m, holz ? '#d0a878' : farbe, b, ring(b, k + 1), ring(b, k)); } return this;
   }
   /** Balken mit eckigem Querschnitt zwischen zwei Punkten. */
   latte(m: Muster, farbe: string, a: V3, b: V3, bh: number, bd = bh) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), t = new THREE.Vector3().subVectors(B, A), l = t.length(); t.normalize(); const s = new THREE.Vector3().crossVectors(t, Math.abs(t.y) > .98 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0)).normalize(), o = new THREE.Vector3().crossVectors(s, t), alt = this.m; this.m = alt.clone().multiply(new THREE.Matrix4().makeBasis(t, o, s).setPosition(A)); this.kasten(m, farbe, 0, -bh / 2, -bd / 2, l, bh, bd, 0); this.m = alt; return this;
   }
+  /** Fertige Netze je Muster. Flächen ohne Inhalt fallen weg, kleine Teile stehen hinten und werfen keinen Schatten. */
   netze(schatten = true): THREE.Mesh[] {
-    return [...this.lagen].map(([m, l]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(l.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(l.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(l.c, 3)); const k = new THREE.Mesh(g, stoff(m)); k.castShadow = schatten && m !== 'wasser'; k.receiveShadow = true; return k; });
+    const klein = [.4, .13, .07][FEIN], weg = FEIN ? 0 : .05;
+    return [...this.lagen].map(([m, l]) => {
+      const p = l.p, gross: number[] = [], rest: number[] = []; for (let i = 0; i < p.length; i += 9) { const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2]; if (Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) < 1e-7) continue; const k = Math.max(Math.hypot(ax, ay, az), Math.hypot(bx, by, bz), Math.hypot(ax - bx, ay - by, az - bz)); if (k > weg) (k > klein ? gross : rest).push(i / 3); }
+      const folge = gross.concat(rest), feld = (q: number[], k: number) => { const f = new Float32Array(folge.length * 3 * k); folge.forEach((v, n) => { for (let c = 0; c < 3 * k; c++) f[n * 3 * k + c] = q[v * k + c]; }); return new THREE.BufferAttribute(f, k); };
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', feld(p, 3)); g.setAttribute('normal', feld(l.n, 3)); g.setAttribute('uv', feld(l.u, 2)); g.setAttribute('color', feld(l.c, 3)); const k = new THREE.Mesh(g, stoff(m)); k.receiveShadow = true; k.castShadow = schatten && m !== 'wasser' && gross.length > 0; if (k.castShadow) schattenTeil(k, folge.length * 3, 0, gross.length * 3); return k;
+    });
   }
-  gruppe(schatten = true): THREE.Group { const g = new THREE.Group(); const n = this.netze(schatten); if (n.length) g.add(...n); return g; }
+  gruppe(schatten = true): THREE.Group { const g = new THREE.Group(); g.userData.lichter = this.lichter; const n = this.netze(schatten); if (n.length) g.add(...n); return g; }
 }
 const leere = (g: THREE.Object3D) => { g.traverse(o => { if (o instanceof THREE.Mesh && !(o as unknown as { teilt?: boolean }).teilt) o.geometry.dispose(); }); g.clear(); };
 

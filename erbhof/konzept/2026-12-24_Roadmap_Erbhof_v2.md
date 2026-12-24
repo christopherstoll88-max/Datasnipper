@@ -4,17 +4,25 @@ Stand 24.12.2026, Christopher Stoll
 
 16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.
 
-## So soll das Spiel aussehen
+Schritt 1 ist seit dem 24.12.2026 im Spiel.
 
-Links das heutige Spiel, rechts die Grafikprobe für Schritt 1: gleicher Hof, gleiche Uhrzeit, gleiche Kamera.
+## So sieht das Spiel jetzt aus
 
-![Sommerabend, 18:30 Uhr. Tiefe Sonne, lange Schatten, Dunst über den Hügeln.](roadmap/paare/abend.jpg)
+Links vor Schritt 1, rechts danach: gleicher Hof, gleiche Uhrzeit, gleiche Kamera. Bilder aus dem Spiel in der Stufe Hoch.
+
+![Sommerabend, 18:30 Uhr. Warme Sonne, lange Schatten, Dunst über den Hügeln.](roadmap/paare/abend.jpg)
 
 ![Regennacht im Herbst. Fenster und Laternen beleuchten Hof und Wände.](roadmap/paare/nacht.jpg)
 
-![Der Blick beim freien Reiten. Kamera hinter dem Pferd, dichte Blumenwiese, weiche Ferne.](roadmap/paare/ritt.jpg)
+![Frühlingsmorgen vor dem Hoftor. Dichte Blumenwiese, die Ferne liegt im Dunst.](roadmap/paare/ritt.jpg)
 
-![Der Fluss. Das Wasser spiegelt Himmel und Bäume.](roadmap/paare/fluss.jpg)
+![Der Fluss am frühen Abend. Das Wasser spiegelt Himmel und Bäume.](roadmap/paare/fluss.jpg)
+
+## Das Jahr in 16 Bildern
+
+Vier Jahreszeiten zu je vier Tageszeiten, aus dem Spiel in der Stufe Mittel.
+
+![Frühling, Sommer, Herbst und Winter, jeweils Morgen, Mittag, Abend und Nacht](roadmap/paare/jahr-klein.jpg)
 
 ## Der Fahrplan
 
@@ -49,11 +57,11 @@ Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis f
 
 ## Die 16 Schritte
 
-Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 1 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
+Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 2 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
 
 ### 1. Das Tal im neuen Licht
 
-Grafik, Januar 2027. Kann sofort beginnen.
+Grafik, im Spiel seit 24.12.2026.
 
 Morgen, Mittag, Abend und Nacht sehen verschieden aus, in jeder Jahreszeit.
 
@@ -68,11 +76,17 @@ Fertig, wenn:
 
 - 16 Bilder liegen vor: vier Jahreszeiten zu je vier Tageszeiten
 - Auf dem Handy zeigt die Stufe Mittel mindestens 30 Bilder je Sekunde
-- Die Stufe Mittel zeichnet höchstens 400.000 Dreiecke je Bild (heute bis 574.000), die Stufe Niedrig höchstens 150.000 (heute bis 516.000)
+- Die Stufe Mittel zeichnet höchstens 400.000 Dreiecke je Bild (vorher bis 574.000), die Stufe Niedrig höchstens 150.000 (vorher bis 516.000)
+
+Geprüft am 24.12.2026:
+
+- Erfüllt: 16 Bilder liegen vor, alle in der Stufe Mittel
+- Erfüllt: Mittel höchstens 385.164 Dreiecke, Niedrig höchstens 145.744, gemessen auf einem Hof mit 16 Pferden und 22 Leuten
+- Offen: 30 Bilder je Sekunde am Handy: abzulesen im Spiel unter Menü, Einstellungen, „Bildrate im Spiel anzeigen“
 
 ### 2. Freies Reiten
 
-Spielprinzip, Februar und März 2027. Baut auf Schritt 1 auf.
+Spielprinzip, Februar und März 2027. Kann sofort beginnen.
 
 Aufsitzen, durch das Hoftor reiten und das ganze Tal erkunden.
 
@@ -130,7 +144,7 @@ Fertig, wenn:
 
 ### 5. Dorf und Leute
 
-Grafik, Juli 2027. Baut auf Schritt 1 auf.
+Grafik, Juli 2027. Kann sofort beginnen.
 
 Das Dorf wird ein Ort, an dem man ankommt, absteigt und jemanden trifft.
 
@@ -167,7 +181,7 @@ Fertig, wenn:
 
 ### 7. Herbststurm und tiefer Schnee
 
-Grafik, Oktober 2027. Baut auf Schritt 1 auf.
+Grafik, Oktober 2027. Kann sofort beginnen.
 
 Wetter verändert Boden, Bäume und Tiere, nicht nur den Himmel.
 
@@ -205,7 +219,7 @@ Fertig, wenn:
 
 ### 9. Die Küste
 
-Grafik, Januar 2028. Baut auf Schritt 1 und 2 auf.
+Grafik, Januar 2028. Baut auf Schritt 2 auf.
 
 Die Kleinbahn fährt weiter als bisher: Am Ende der Strecke liegt das Meer.
 
@@ -278,7 +292,7 @@ Fertig, wenn:
 
 ### 13. Handwerk und Höfe
 
-Grafik, Juli 2028. Baut auf Schritt 1 auf.
+Grafik, Juli 2028. Kann sofort beginnen.
 
 Kein Hof sieht mehr aus wie der andere.
 
@@ -349,16 +363,16 @@ Fertig, wenn:
 - Eine Kür lässt sich in fünf Minuten bauen
 - Das Finale läuft für das ganze Tal gleichzeitig
 
-## Woran die Grafik heute hängt
+## Wo die Grafik heute steht
 
 | Bereich | Heute | Schritte |
 | --- | --- | --- |
-| Licht und Himmel | Der Abend sieht fast aus wie der Mittag, die Nacht ist dunkel statt stimmungsvoll | 1, 7, 15 |
-| Wasser und Wiese | Der Fluss ist eine blaue Fläche, Gras steht in einzelnen Büscheln | 1, 9 |
+| Licht und Himmel | Tages- und Jahreszeiten sind klar verschieden; Gewitter, Lichterfest und Feuerwerk fehlen | 7, 15 |
+| Wasser und Wiese | Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen | 9 |
 | Pferde | Körper und Farben stimmen; Fell glänzt wie Kunststoff, das Gesicht bleibt starr | 3, 8 |
 | Menschen | Freundlich, aber eine Miene für alles | 5, 15 |
 | Landschaft | Hof und Schloss sind ausgearbeitet, die Hügel dahinter leer | 2, 9, 11 |
-| Winter | Schnee ist eine weiße Fläche, Laubbäume wirken wie Stümpfe | 7 |
+| Winter | Laubbäume haben Astwerk, der Schnee ist noch eine glatte Fläche ohne Spuren | 7 |
 | Gebäude | Das Beste am heutigen Bild; innen nur im Schloss zu sehen | 5, 13 |
 | Klang | Das Spiel ist stumm | 2, dann in jedem Schritt |
 

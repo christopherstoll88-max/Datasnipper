@@ -2,13 +2,15 @@
 import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { STAND, VERSION, SCHRITTE, QUARTALE, PROBEN, GRAFIK, BESTAND, GRUENDE } from './daten.mjs';
 const hier = fileURLToPath(new URL('.', import.meta.url)), aus = hier + 'dist/', S = JSON.parse(fs.readFileSync(hier + '../../src/bilder/symbole.json', 'utf8'));
-fs.mkdirSync(aus + 'bilder', { recursive: true });
+fs.rmSync(aus, { recursive: true, force: true }); fs.mkdirSync(aus + 'bilder', { recursive: true });
 for (const f of fs.readdirSync(hier + 'bilder')) fs.copyFileSync(hier + 'bilder/' + f, aus + 'bilder/' + f);
 fs.copyFileSync(hier + '../../src/bilder/symbole.webp', aus + 'bilder/symbole.webp');
 const SP = S.spalten, ZE = Math.ceil(S.namen.length / SP);
 const sym = n => { const i = S.namen.indexOf(n); if (i < 0) throw Error('Symbol fehlt: ' + n); return `<i class="sym" aria-hidden="true" style="--x:${(i % SP) / (SP - 1) * 100}%;--y:${Math.floor(i / SP) / (ZE - 1) * 100}%"></i>`; };
 const befehl = n => `Schritt ${n} ausführen`, SPIEL = 'https://claude.ai/artifact/DjQ3hSERbGRhPUBww8tqyU';
-const vor = s => s.braucht.length ? 'Baut auf Schritt ' + s.braucht.join(' und ') + ' auf' : 'Kann sofort beginnen';
+const JAHR = [['fruehling', 'Frühling', 360, 1170], ['sommer', 'Sommer', 325, 1280], ['herbst', 'Herbst', 395, 1110], ['winter', 'Winter', 450, 1020]].map(([id, name, a, u]) => ({ id, name, zeiten: [['morgen', 'Morgen', a + 30], ['mittag', 'Mittag', a + (u - a) * .48], ['abend', 'Abend', u - 62], ['nacht', 'Nacht', u + 110]].map(([z, n, m]) => ({ z, n, uhr: `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')} Uhr` })) }));
+const dran = SCHRITTE.find(s => !s.erledigt);
+const vor = s => s.braucht.filter(n => !SCHRITTE[n - 1].erledigt).length ? 'Baut auf Schritt ' + s.braucht.filter(n => !SCHRITTE[n - 1].erledigt).join(' und ') + ' auf' : 'Kann sofort beginnen';
 const li = a => '<ul>' + a.map(x => `<li>${x}</li>`).join('') + '</ul>';
 const jahr = (j, q) => `<h3 class="jahr" id="j${j}">${j}</h3><ol class="weg">${q.map(x => `<li class="q ${x.jz}"><p class="wann">${x.zeit.replace(/ \d{4}$/, '')}</p><h4>${x.titel}</h4>
 <div class="zuege">${x.schritte.map(n => { const s = SCHRITTE[n - 1]; return `<a href="#schritt-${n}">${sym(s.sym)}<span><b>${n}. ${s.titel}</b><small>${s.art === 'Bild' ? 'Grafik' : 'Spielprinzip'}</small></span></a>`; }).join('')}</div>
@@ -30,7 +32,7 @@ a{color:var(--rot);text-underline-offset:3px}:focus-visible{outline:3px solid va
 .sym{flex:none;display:inline-block;width:44px;height:44px;background:url(bilder/symbole.webp) var(--x) var(--y)/${SP * 100}% ${ZE * 100}%}
 .breite{max-width:1240px;margin:0 auto;padding-inline:28px}section{padding-top:64px}
 h2{font-size:clamp(1.65rem,3.4vw,2.25rem);color:var(--rot)}.unter{margin:8px 0 24px;max-width:66ch;color:var(--leise)}
-.kopf{position:relative;min-height:min(74vh,680px);display:flex;align-items:end;color:#fff;background:#141a33 url(bilder/nacht-ziel.webp) 50% 42%/cover}
+.kopf{position:relative;min-height:min(74vh,680px);display:flex;align-items:end;color:#fff;background:#141a33 url(bilder/nacht-jetzt.webp) 50% 42%/cover}
 .kopf::before{content:"";position:absolute;inset:0;background:linear-gradient(#0d102400 34%,#0d1024d9 78%,#0d1024f2)}.kopf .breite{position:relative;width:100%;padding-block:120px 38px}
 h1{font-size:clamp(2.4rem,6.4vw,4.4rem);max-width:14ch}.kopf p{margin-top:12px;max-width:58ch;font-size:1.08rem;color:#f1ebf4}.kopf .knoepfe{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
 .kopf .knoepfe a{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:12px;font-weight:800;text-decoration:none;background:var(--gelb);color:#2a1420}.kopf .knoepfe a+a{background:#ffffff24;color:#fff}.kopf .knoepfe a:hover{filter:brightness(1.08)}
@@ -54,29 +56,36 @@ summary .auf{width:12px;height:12px;border:solid var(--rot);border-width:0 3px 3
 table{width:100%;border-collapse:collapse;font-size:.98rem;line-height:1.42}thead th{text-align:left;font-weight:800;font-size:.92rem;color:var(--leise);padding:0 14px 8px 0;vertical-align:bottom}tbody th{text-align:left;font-weight:800;width:24%}tbody th,tbody td{padding:11px 14px 11px 0;vertical-align:top;border-top:1px solid var(--linie)}
 .zwei{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 64px}.zahlen td,.zahlen th{font-variant-numeric:tabular-nums}.zahlen tbody th{width:44%}
 .quellen{list-style:none;padding:0;max-width:900px;margin-top:18px}.quellen li{padding:12px 0;margin:0;border-top:1px solid var(--linie)}.quellen b{display:block}footer{padding:56px 0 48px;color:var(--leise);font-size:.94rem}
+h3.jz{font-size:1.2rem;margin:24px 0 10px}.tage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.tag{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:zoom-in}.tag img{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}.tag:hover img{filter:brightness(1.06)}.tag span{display:block;margin-top:6px;font-size:.94rem;color:var(--leise)}.tag b{color:var(--ink)}
+#gross{border:0;padding:0;width:min(1280px,96vw);max-width:none;max-height:none;border-radius:16px;overflow:hidden;background:var(--grund);color:var(--ink)}#gross[open]{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}#gross::backdrop{background:#120a10d9}#gross img{grid-column:1/-1;display:block;width:100%;height:auto}#gross p{padding:0 18px;font-weight:800}#gross button{font:800 1rem Nunito,system-ui,sans-serif;min-height:46px;margin:10px;padding:0 20px;border:0;border-radius:12px;background:var(--gelb);color:#2a1420;cursor:pointer}
+.pruef{grid-column:1/-1;margin-top:10px;border-top:1px solid var(--linie);padding-top:6px}.pruef ul{list-style:none;padding:0}.pruef li{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;margin:.45em 0}.pruef b{color:var(--fk)}.pruef .offen b{color:var(--hk)}
 @media(max-width:1080px){.weg{grid-template-columns:repeat(2,minmax(0,1fr))}.zwei{grid-template-columns:minmax(0,1fr)}.zwei>div+div{padding-top:36px}}
-@media(max-width:720px){body{font-size:16px}.breite{padding-inline:16px}section{padding-top:48px}.proben,.weg,.inhalt{grid-template-columns:minmax(0,1fr)}.kopf{min-height:560px;background-position:26% 40%}.kopf .breite{padding-block:90px 28px}
+@media(max-width:720px){body{font-size:16px}.tage{grid-template-columns:repeat(2,minmax(0,1fr))}.breite{padding-inline:16px}section{padding-top:48px}.proben,.weg,.inhalt{grid-template-columns:minmax(0,1fr)}.kopf{min-height:560px;background-position:26% 40%}.kopf .breite{padding-block:90px 28px}
 summary{grid-template-columns:46px minmax(0,1fr) 20px;padding:13px 14px;gap:3px 12px}summary .sym{width:46px;height:46px;grid-row:1/3;align-self:start}summary .wann{grid-column:2;grid-row:2;text-align:left}summary .wann b{display:inline}summary .auf{grid-column:3;grid-row:1}summary h3{font-size:1.18rem}summary .ziel{margin-top:3px}.inhalt{padding:2px 16px 20px}.start button{width:100%}
 .breit thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.breit tr,.breit th,.breit td{display:block;width:auto}.breit tr{border-top:1px solid var(--linie);padding:11px 0}.breit tbody th,.breit tbody td{border:0;padding:0 0 3px;width:auto}.breit td::before{content:attr(data-k) ": ";color:var(--leise)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body>
-<header class="kopf"><div class="breite"><h1>Erbhof: Roadmap 2027 und 2028</h1><p>16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.</p><div class="knoepfe"><a href="#schritt-1">Schritt 1 ansehen</a><a target="_blank" rel="noopener" href="${SPIEL}">Zum Spiel</a></div></div></header>
+<header class="kopf"><div class="breite"><h1>Erbhof: Roadmap 2027 und 2028</h1><p>16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip. Schritt 1 ist im Spiel.</p><div class="knoepfe"><a target="_blank" rel="noopener" href="${SPIEL}">Zum Spiel</a><a href="#schritt-${dran.nr}">Schritt ${dran.nr} ansehen</a></div></div></header>
 <main>
-<section class="breite" id="grafik"><h2>So soll das Spiel aussehen</h2><p class="unter">Links das heutige Spiel, rechts die Grafikprobe für Schritt 1: gleicher Hof, gleiche Uhrzeit, gleiche Kamera. Der Regler lässt sich ziehen.</p>
-<div class="proben">${PROBEN.map(p => `<figure class="probe"><div class="vgl" style="--p:${p.start}%"><img src="bilder/${p.id}-ziel.webp" alt="${p.titel}, Grafikprobe" width="1280" height="720"><img class="heute" src="bilder/${p.id}-heute.webp" alt="${p.titel}, heutiges Spiel" width="1280" height="720"><em class="l">Heute</em><em class="r">Ziel</em><span class="griff"><svg viewBox="0 0 24 24" fill="none" stroke="#6b1d3a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></svg></span><input type="range" min="0" max="100" value="${p.start}" aria-label="Vergleich ${p.titel}"></div><figcaption><b>${p.titel}</b><span>${p.text}</span></figcaption></figure>`).join('')}</div></section>
+<section class="breite" id="grafik"><h2>So sieht das Spiel jetzt aus</h2><p class="unter">Links vor Schritt 1, rechts danach: gleicher Hof, gleiche Uhrzeit, gleiche Kamera. Bilder aus dem Spiel in der Stufe Hoch. Der Regler lässt sich ziehen.</p>
+<div class="proben">${PROBEN.map(p => `<figure class="probe"><div class="vgl" style="--p:${p.start}%"><img src="bilder/${p.id}-jetzt.webp" alt="${p.titel}, nach Schritt 1" width="1280" height="720"><img class="heute" src="bilder/${p.id}-vorher.webp" alt="${p.titel}, vor Schritt 1" width="1280" height="720"><em class="l">Vorher</em><em class="r">Jetzt</em><span class="griff"><svg viewBox="0 0 24 24" fill="none" stroke="#6b1d3a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></svg></span><input type="range" min="0" max="100" value="${p.start}" aria-label="Vergleich ${p.titel}"></div><figcaption><b>${p.titel}</b><span>${p.text}</span></figcaption></figure>`).join('')}</div></section>
+<section class="breite" id="jahr"><h2>Das Jahr in 16 Bildern</h2><p class="unter">Vier Jahreszeiten zu je vier Tageszeiten, aus dem Spiel in der Stufe Mittel. Antippen vergrößert.</p>
+${JAHR.map(j => `<h3 class="jz">${j.name}</h3><div class="tage">${j.zeiten.map(z => `<button type="button" class="tag" data-g="bilder/jahr-${j.id}-${z.z}.webp" data-t="${j.name}, ${z.n}, ${z.uhr}"><img src="bilder/jahr-${j.id}-${z.z}.webp" alt="${j.name}, ${z.n}" width="1280" height="720" loading="lazy"><span><b>${z.n}</b> ${z.uhr}</span></button>`).join('')}</div>`).join('')}
+<dialog id="gross" aria-label="Bild vergrößert"><img alt="" width="1280" height="720"><p></p><button type="button" data-zu>Schließen</button></dialog></section>
 <section class="breite" id="fahrplan"><h2>Der Fahrplan</h2><p class="unter">Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis fünf Talwochen. Die Monate sagen, wann etwas im Spiel erscheint. Gebaut wird ein Schritt, sobald er freigegeben ist.</p>
 ${jahr(2027, QUARTALE.slice(0, 4))}${jahr(2028, QUARTALE.slice(4))}</section>
 <section class="breite" id="schritte"><h2>Die 16 Schritte</h2><p class="unter">Zum Starten den Befehl kopieren und in den Chat schicken. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.</p>
-<div class="schritte">${SCHRITTE.map(s => `<details class="schritt" id="schritt-${s.nr}"${s.nr === 1 ? ' open' : ''}><summary>${sym(s.sym)}<div><h3>${s.nr}. ${s.titel}</h3><p class="ziel">${s.ziel}</p></div><p class="wann"><b>${s.art === 'Bild' ? 'Grafik' : 'Spielprinzip'}</b> ${s.zeit}</p><i class="auf" aria-hidden="true"></i></summary>
-<div class="inhalt"><div><h4>Was dazukommt</h4>${li(s.inhalt)}</div><div><h4>Fertig, wenn</h4>${li(s.fertig)}</div><div class="start"><button type="button" data-b="${befehl(s.nr)}">„${befehl(s.nr)}“ kopieren</button><span>${vor(s)}</span></div></div></details>`).join('')}</div></section>
-<section class="breite zwei" id="stand"><div class="breit"><h2>Woran die Grafik heute hängt</h2><p class="unter">Aus Bildern des laufenden Spiels, Stand ${STAND}.</p>${tab(['Bereich', 'Heute', 'Schritte'], GRAFIK)}</div>
+<div class="schritte">${SCHRITTE.map(s => `<details class="schritt" id="schritt-${s.nr}"${s.nr === dran.nr ? ' open' : ''}${s.erledigt ? ' data-fertig' : ''}><summary>${sym(s.sym)}<div><h3>${s.nr}. ${s.titel}</h3><p class="ziel">${s.ziel}</p></div><p class="wann"><b>${s.art === 'Bild' ? 'Grafik' : 'Spielprinzip'}</b> ${s.erledigt ? 'Im Spiel seit ' + s.erledigt : s.zeit}</p><i class="auf" aria-hidden="true"></i></summary>
+<div class="inhalt"><div><h4>Was dazukommt</h4>${li(s.inhalt)}</div><div><h4>Fertig, wenn</h4>${li(s.fertig)}</div>${s.erledigt ? `<div class="pruef"><h4>Geprüft am ${s.erledigt}</h4><ul>${s.geprueft.map(([ok, x]) => `<li class="${ok ? 'ok' : 'offen'}"><b>${ok ? 'Erfüllt' : 'Offen'}</b><span>${x}</span></li>`).join('')}</ul></div>` : `<div class="start"><button type="button" data-b="${befehl(s.nr)}">„${befehl(s.nr)}“ kopieren</button><span>${vor(s)}</span></div>`}</div></details>`).join('')}</div></section>
+<section class="breite zwei" id="stand"><div class="breit"><h2>Wo die Grafik heute steht</h2><p class="unter">Aus Bildern des laufenden Spiels, Stand ${STAND}.</p>${tab(['Bereich', 'Heute', 'Schritte'], GRAFIK)}</div>
 <div class="zahlen"><h2>Umfang des Spiels</h2><p class="unter">Heute und nach Schritt 16.</p>${tab(['', 'Heute', 'Ende 2028'], BESTAND.map(r => [r[0], r[1] || '–', r[2]]))}</div></section>
 <section class="breite" id="quellen"><h2>Worauf sich die Auswahl stützt</h2><ul class="quellen">${GRUENDE.map(g => `<li><b>${g[0]}</b>${g[1]} (<a target="_blank" rel="noopener" href="${g[2]}">${new URL(g[2]).hostname.replace('www.', '')}</a>)</li>`).join('')}</ul></section>
 </main><footer class="breite">Stand ${STAND}, Fassung ${VERSION}. Christopher Stoll.</footer>
 <script>
 document.querySelectorAll('.vgl input').forEach(i=>i.addEventListener('input',()=>i.parentNode.style.setProperty('--p',i.value+'%')));
 const auf=()=>{const e=location.hash.startsWith('#schritt-')&&document.getElementById(location.hash.slice(1));if(e){e.open=true;e.scrollIntoView()}};addEventListener('hashchange',auf);auf();
-document.addEventListener('click',async e=>{const a=e.target.closest('a[href^="#schritt-"]');if(a){document.getElementById(a.hash.slice(1)).open=true;return}const b=e.target.closest('button[data-b]');if(!b)return;const t=b.dataset.b;let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const f=document.createElement('textarea');f.value=t;f.style.cssText='position:fixed;opacity:0';document.body.append(f);f.select();try{ok=document.execCommand('copy')}catch{}f.remove();b.focus()}
+const gross=document.getElementById('gross');gross.addEventListener('click',e=>{if(e.target===gross||e.target.closest('[data-zu]'))gross.close()});
+document.addEventListener('click',async e=>{const g=e.target.closest('.tag');if(g){const i=gross.querySelector('img');i.src=g.dataset.g;i.alt=g.dataset.t;gross.querySelector('p').textContent=g.dataset.t;gross.showModal();return}const a=e.target.closest('a[href^="#schritt-"]');if(a){document.getElementById(a.hash.slice(1)).open=true;return}const b=e.target.closest('button[data-b]');if(!b)return;const t=b.dataset.b;let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const f=document.createElement('textarea');f.value=t;f.style.cssText='position:fixed;opacity:0';document.body.append(f);f.select();try{ok=document.execCommand('copy')}catch{}f.remove();b.focus()}
 b.textContent=ok?'Kopiert':'Im Chat schreiben: '+t;setTimeout(()=>b.textContent='„'+t+'“ kopieren',2200)});
 </script></body></html>`;
 fs.writeFileSync(aus + 'index.html', html);
@@ -88,11 +97,19 @@ Stand ${STAND}, Christopher Stoll
 
 16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.
 
-## So soll das Spiel aussehen
+Schritt 1 ist seit dem ${SCHRITTE[0].erledigt} im Spiel.
 
-Links das heutige Spiel, rechts die Grafikprobe für Schritt 1: gleicher Hof, gleiche Uhrzeit, gleiche Kamera.
+## So sieht das Spiel jetzt aus
+
+Links vor Schritt 1, rechts danach: gleicher Hof, gleiche Uhrzeit, gleiche Kamera. Bilder aus dem Spiel in der Stufe Hoch.
 
 ${PROBEN.map(p => `![${p.titel}. ${p.text}](paare/${p.id}.jpg)`).join('\n\n')}
+
+## Das Jahr in 16 Bildern
+
+Vier Jahreszeiten zu je vier Tageszeiten, aus dem Spiel in der Stufe Mittel.
+
+![Frühling, Sommer, Herbst und Winter, jeweils Morgen, Mittag, Abend und Nacht](paare/jahr-klein.jpg)
 
 ## Der Fahrplan
 
@@ -101,10 +118,10 @@ Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis f
 ${mdt(['Monat', 'Schritt', 'Thema', 'Ereignis', 'Neue Rasse'], QUARTALE.flatMap(q => q.monate.map((m, i) => [m[0] + ' ' + q.zeit.slice(-4), (n => `${n}. ${SCHRITTE[n - 1].titel}`)(q.schritte[i ? 1 : 0]), m[1], m[3], m[2]])))}
 ## Die 16 Schritte
 
-Zum Starten genügt der Befehl im Chat, zum Beispiel „${befehl(1)}“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
+Zum Starten genügt der Befehl im Chat, zum Beispiel „${befehl(dran.nr)}“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
 
-${SCHRITTE.map(s => `### ${s.nr}. ${s.titel}\n\n${s.art === 'Bild' ? 'Grafik' : 'Spielprinzip'}, ${s.zeit}. ${vor(s)}.\n\n${s.ziel}\n\n${s.inhalt.map(x => '- ' + x).join('\n')}\n\nFertig, wenn:\n\n${s.fertig.map(x => '- ' + x).join('\n')}\n`).join('\n')}
-## Woran die Grafik heute hängt
+${SCHRITTE.map(s => `### ${s.nr}. ${s.titel}\n\n${s.art === 'Bild' ? 'Grafik' : 'Spielprinzip'}, ${s.erledigt ? 'im Spiel seit ' + s.erledigt : s.zeit + '. ' + vor(s)}.\n\n${s.ziel}\n\n${s.inhalt.map(x => '- ' + x).join('\n')}\n\nFertig, wenn:\n\n${s.fertig.map(x => '- ' + x).join('\n')}\n${s.erledigt ? `\nGeprüft am ${s.erledigt}:\n\n${s.geprueft.map(([ok, x]) => `- ${ok ? 'Erfüllt' : 'Offen'}: ${x}`).join('\n')}\n` : ''}`).join('\n')}
+## Wo die Grafik heute steht
 
 ${mdt(['Bereich', 'Heute', 'Schritte'], GRAFIK)}
 ## Umfang des Spiels
@@ -114,5 +131,5 @@ ${mdt(['Umfang', 'Heute', 'Ende 2028'], BESTAND.map(r => [r[0], r[1] || '–', r
 
 ${GRUENDE.map(g => `- ${g[0]}: ${g[1]} ([${new URL(g[2]).hostname.replace('www.', '')}](${g[2]}))`).join('\n')}
 `;
-fs.writeFileSync(hier + '../2026-12-24_Roadmap_Erbhof_v1.md', md.replaceAll('](paare/', '](roadmap/paare/'));
+fs.writeFileSync(hier + '../2026-12-24_Roadmap_Erbhof_v2.md', md.replaceAll('](paare/', '](roadmap/paare/'));
 console.log(Math.round(html.length / 1024) + ' KB', md.split(/\s+/).length + ' Wörter');

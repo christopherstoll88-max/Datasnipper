@@ -10,9 +10,20 @@
   const welt = new HofWelt(), leben = new Hofleben(welt), ich = leben.ich, W = () => besuch ? besuch.s : s;
 
   // ---- Grafikstufe
-  const stufen: Guete[] = ['niedrig', 'mittel', 'hoch']; wahl.grafik = speicher.hol('erbhof_grafik') || 'auto'; let autoStufe = stufen.indexOf(speicher.hol('erbhof_auto') as Guete); if (autoStufe < 0) autoStufe = grob ? 1 : 2; let mess = { n: 0, t: 0, warm: 2.5 };
-  const gueteSetzen = () => { const g = wahl.grafik === 'auto' ? stufen[autoStufe] : wahl.grafik as Guete; if (buehne.guete !== g) { buehne.guete = g; for (const m of [welt.pferde, welt.leute] as Map<string, THREE.Object3D>[]) { for (const f of m.values()) f.parent?.remove(f); m.clear(); } } groesse(); welt.baue(W()); mess = { n: 0, t: 0, warm: 2.5 }; };
-  function messe(dt: number) { if (wahl.grafik !== 'auto' || !laeuft || dialog || document.hidden || dt > .4) return; if (mess.warm > 0) { mess.warm -= dt; return; } mess.n++; mess.t += dt; if (mess.t < 4) return; const fps = mess.n / mess.t; mess = { n: 0, t: 0, warm: 0 }; if (fps < 27 && autoStufe > 0) { autoStufe--; speicher.setz('erbhof_auto', stufen[autoStufe]); gueteSetzen(); } }
+  const stufen: Guete[] = ['niedrig', 'mittel', 'hoch']; wahl.grafik = speicher.hol('erbhof_grafik') || 'auto'; wahl.rate = speicher.hol('erbhof_rate') || 'aus'; let autoStufe = stufen.indexOf(speicher.hol('erbhof_auto') as Guete); if (autoStufe < 0) autoStufe = grob ? 1 : 2; let mess = { n: 0, t: 0, warm: 2.5 };
+  const gueteSetzen = () => { const g = wahl.grafik === 'auto' ? stufen[autoStufe] : wahl.grafik as Guete; if (buehne.guete !== g) { buehne.guete = g; buehne.skala = 1; hochVersuch = 0; tiefs.length = 0; for (const m of [welt.pferde, welt.leute] as Map<string, THREE.Object3D>[]) { for (const f of m.values()) f.parent?.remove(f); m.clear(); } } groesse(); welt.baue(W()); mess = { n: 0, t: 0, warm: 2.5 }; };
+  /** Misst die Bildrate. Reicht sie nicht, sinkt erst die Auflösung in zwei Schritten, danach bei „Automatisch“ die Stufe. Unter 18 Bildern sinkt die Stufe sofort. */
+  const SKALEN = [1, .85, .72]; let bps = 0, bpsN = 0, bpsT = 0, hochVersuch = 0; const tiefs: number[] = [];
+  function messe(dt: number) {
+    if (document.hidden || dt > .4 || dt <= 0) return; bpsN++; bpsT += dt; if (bpsT >= .5) { bps = bpsN / bpsT; bpsN = bpsT = 0; tiefs.push(bps); if (tiefs.length > 20) tiefs.shift(); } if (!laeuft || dialog) return; if (mess.warm > 0) { mess.warm -= dt; return; } mess.n++; mess.t += dt; if (mess.t < 4) return;
+    const fps = mess.n / mess.t, i = SKALEN.indexOf(buehne.skala); mess = { n: 0, t: 0, warm: 0 };
+    const runter = wahl.grafik === 'auto' && autoStufe > 0; if (fps < 29 && i < SKALEN.length - 1 && !(runter && fps < 18)) { if (hochVersuch > 0) hochVersuch = -1; buehne.skala = SKALEN[i + 1]; groesse(); mess.warm = 1; } else if (fps < 27 && runter) { autoStufe--; speicher.setz('erbhof_auto', stufen[autoStufe]); gueteSetzen(); } else if (fps > 52 && i > 0 && hochVersuch >= 0 && ++hochVersuch > 4) { hochVersuch = 1; buehne.skala = SKALEN[i - 1]; groesse(); mess.warm = 1; }
+  }
+  const STUFE_NAME: Record<Guete, string> = { hoch: 'Hoch', mittel: 'Mittel', niedrig: 'Niedrig' };
+  function maleRate() {
+    const an = wahl.rate === 'an', e = $('rate'); e.hidden = !an; wahl.jetzt = `Stufe ${STUFE_NAME[buehne.guete]}, ${Math.round(bps)} Bilder je Sekunde, ${buehne.canvas.width} × ${buehne.canvas.height} Bildpunkte.`; if (!an) return;
+    e.className = bps >= 30 ? 'gut' : bps >= 22 ? 'knapp' : 'zu'; e.innerHTML = `<b>${Math.round(bps)}</b><span>Bilder/s<small>${STUFE_NAME[buehne.guete]} · tiefster Wert ${Math.round(Math.min(...tiefs))}</small><small>${(Math.round(buehne.zahl.dreiecke / 1000) * 1000).toLocaleString('de-DE')} Dreiecke</small></span>`;
+  }
 
   // ---- Befehle
   function gib(...b: Befehl): Antwort { const a = fuehreAus(s, b); zufall = Math.random; netz.nimm(b, s); if (s.meldung) melde(s.meldung); return a; }
@@ -166,7 +177,7 @@ const wer = o.wer ? o.wer === 'tante' ? 'Großtante Adelheid' : o.wer === 'raben
     const [k, x, y, z] = a.split(':'), b = s.bauten.find(q => q.id === x);
     switch (k) {
       case 'zu': oeffne(null); break; case 'tempo': tempo = +x === tempo && innerWidth <= 560 ? tempo === 0 ? 1 : tempo === 1 ? 4 : 0 : +x; break; case 'pferd': oeffne(blatt?.art === 'pferd' && blatt.id === x ? null : { art: 'pferd', id: x }); break; case 'blatt': oeffne(blatt?.art === x ? null : { art: x as BlattArt }); if (x === 'tal') netz.holeTal(); break; case 'ziele': if (s.tut >= TUT_ENDE) oeffne(blatt?.art === 'ziele' ? null : { art: 'ziele' }); break;
-      case 'zu2': break; case 'gast': oeffne({ art: 'gast', id: x }); break; case 'wahl': wahl[x] = y; if (x === 'grafik') { speicher.setz('erbhof_grafik', y); if (y === 'auto') autoStufe = grob ? 1 : 2; gueteSetzen(); } else if (blatt?.art === x) { male(); const r = document.querySelector('#blatt .rumpf'); if (r) r.scrollTop = 0; if (x === 'tal') netz.holeTal(); } break;
+      case 'zu2': break; case 'gast': oeffne({ art: 'gast', id: x }); break; case 'wahl': wahl[x] = y; if (x === 'rate') { speicher.setz('erbhof_rate', y); maleRate(); male(); } else if (x === 'grafik') { speicher.setz('erbhof_grafik', y); if (y === 'auto') autoStufe = grob ? 1 : 2; gueteSetzen(); } else if (blatt?.art === x) { male(); const r = document.querySelector('#blatt .rumpf'); if (r) r.scrollTop = 0; if (x === 'tal') netz.holeTal(); } break;
       case 'tu': auftragGeben(x as Handlung, y, a.split(':').slice(3).join(':')); if (['turnier', 'fest', 'ausritt', 'reise', 'kunst', 'boden', 'putzen'].includes(x)) blatt = null; break; case 'stunde': auftragGeben('stunde', x, y); blatt = null; break; case 'schlafen': nacht(); break;
       case 'einstellen': case 'praemie': case 'decken': case 'allee': case 'projekt': case 'restaurieren': case 'turboraum': case 'turbofohlen': case 'premium': case 'stallrep': case 'heukauf': case 'heuverkauf': case 'bestell': case 'pferdkauf': case 'paket': case 'hut': case 'folge_gib': case 'verein': case 'tuer': case 'zurueck': if (tu(...([k, x, y].filter(q => q !== undefined) as [string, ...string[]])) && ['projekt', 'pferdkauf', 'tuer', 'zurueck', 'premium', 'allee'].includes(k)) sichere(); break;
       case 'farbe': tu('farbe', x, y); break; case 'tausch': tu('tausch', +x); break; case 'talziel': if (tu('talziel', +x)) sichere(); break; case 'talwoche': if (tu('talwoche', +x)) { oeffne(null); lies('tw' + x); } break; case 'lies': lies(x); break; case 'nochmal': lies(x, true); break;
@@ -279,7 +290,7 @@ const wer = o.wer ? o.wer === 'tante' ? 'Großtante Adelheid' : o.wer === 'raben
   function bild(t: number) {
     requestAnimationFrame(bild); const roh = (t - letzte) / 1000 || 0, dt = Math.min(.1, roh); letzte = t; zeit += dt; WETTERWERT.uZeit.value = ruhe ? 5 : zeit; maleBilder(s, mini ? 3 : 9);
     if (mini) { const m = mini; m.bild(dt); if (mini === m) { og.setTransform(ob, 0, 0, ob, 0, 0); og.clearRect(0, 0, buehne.b, buehne.h); m.hud(og, buehne.b, buehne.h); } } else if (modus === 'raum' && editor) { editor.zeige(zeit, ruhe); og.clearRect(0, 0, oc.width, oc.height); } else if (modus === 'platz') platzSchritt(dt); else hofBild(dt);
-    if (meldT > 0 && (meldT -= dt) <= 0) $('meld').className = ''; if ((sek += dt) > .4) { sek = 0; male(); pruefe(); } if ((sich += dt) > 4) { sich = 0; if (laeuft) void netz.raus(s); } messe(roh);
+    if (meldT > 0 && (meldT -= dt) <= 0) $('meld').className = ''; if ((sek += dt) > .4) { sek = 0; maleRate(); male(); pruefe(); } if ((sich += dt) > 4) { sich = 0; if (laeuft) void netz.raus(s); } messe(roh);
   }
   if (window.ResizeObserver) { const r = new ResizeObserver(() => groesse()); r.observe($('raumfuss')); r.observe($('raumkopf')); r.observe($('mini')); }
   groesse(); gueteSetzen(); void los(); requestAnimationFrame(bild); setInterval(() => { if (laeuft && !document.hidden && (blatt?.art === 'tal' || modus === 'platz')) netz.holeTal(); }, 20000);

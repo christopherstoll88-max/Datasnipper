@@ -1,11 +1,12 @@
 // Fahrplan für 24 Monate. Aus dieser Datei entstehen die Seite und das Dokument (bauen.mjs).
-export const STAND = '24.12.2026', VERSION = 1;
+export const STAND = '24.12.2026', VERSION = 2;
 
 export const SCHRITTE = [
   { nr: 1, art: 'Bild', zeit: 'Januar 2027', titel: 'Das Tal im neuen Licht', sym: 'sonne',
     ziel: 'Morgen, Mittag, Abend und Nacht sehen verschieden aus, in jeder Jahreszeit.',
     inhalt: ['Abendsonne mit langen Schatten, Morgendunst, klare Mittage, blaue Nächte', 'Fenster und Laternen werfen Licht auf Hof und Wände', 'Fluss und Teich spiegeln Himmel, Ufer und Bäume', 'Dichte Wiesen mit Blumen, die sich im Wind bewegen', 'Schatten in Ecken und unter Dächern, leuchtende helle Flächen, weiche Ferne in der Nahansicht', 'Anzeige der Bildrate in den Einstellungen'],
-    fertig: ['16 Bilder liegen vor: vier Jahreszeiten zu je vier Tageszeiten', 'Auf dem Handy zeigt die Stufe Mittel mindestens 30 Bilder je Sekunde', 'Die Stufe Mittel zeichnet höchstens 400.000 Dreiecke je Bild (heute bis 574.000), die Stufe Niedrig höchstens 150.000 (heute bis 516.000)'], braucht: [] },
+    fertig: ['16 Bilder liegen vor: vier Jahreszeiten zu je vier Tageszeiten', 'Auf dem Handy zeigt die Stufe Mittel mindestens 30 Bilder je Sekunde', 'Die Stufe Mittel zeichnet höchstens 400.000 Dreiecke je Bild (vorher bis 574.000), die Stufe Niedrig höchstens 150.000 (vorher bis 516.000)'], braucht: [],
+    erledigt: '24.12.2026', geprueft: [[true, '16 Bilder liegen vor, alle in der Stufe Mittel'], [true, 'Mittel höchstens 385.164 Dreiecke, Niedrig höchstens 145.744, gemessen auf einem Hof mit 16 Pferden und 22 Leuten'], [false, '30 Bilder je Sekunde am Handy: abzulesen im Spiel unter Menü, Einstellungen, „Bildrate im Spiel anzeigen“']] },
   { nr: 2, art: 'Spiel', zeit: 'Februar und März 2027', titel: 'Freies Reiten', sym: 'reiten',
     ziel: 'Aufsitzen, durch das Hoftor reiten und das ganze Tal erkunden.',
     inhalt: ['Kamera hinter, neben und vor dem Pferd', 'Schritt, Trab, Galopp und Renngalopp als feste Gänge; ein Daumen lenkt, zwei Knöpfe schalten', 'Ein offenes Gebiet ohne Ladepause: Hof, Fluss, Schlosshügel, Dorf, Buchenwald und Flussauen', 'Baumstämme, Gräben und Furten; mit dem Können des Pferds öffnen sich neue Wege', 'Die Fundstücke liegen in der Landschaft, die sechs Strecken bleiben als kurze Ausritte', 'Andere Spielerinnen reiten sichtbar durch dasselbe Tal', 'Erster Klang im Spiel: Hufschlag je Untergrund, Schnauben, Vögel, Wind, Regen und ein Musikthema'],
@@ -88,19 +89,19 @@ export const QUARTALE = [
 ];
 
 export const PROBEN = [
-  { id: 'abend', start: 42, titel: 'Sommerabend, 18:30 Uhr', text: 'Tiefe Sonne, lange Schatten, Dunst über den Hügeln.' },
+  { id: 'abend', start: 42, titel: 'Sommerabend, 18:30 Uhr', text: 'Warme Sonne, lange Schatten, Dunst über den Hügeln.' },
   { id: 'nacht', start: 24, titel: 'Regennacht im Herbst', text: 'Fenster und Laternen beleuchten Hof und Wände.' },
-  { id: 'ritt', start: 40, titel: 'Der Blick beim freien Reiten', text: 'Kamera hinter dem Pferd, dichte Blumenwiese, weiche Ferne.' },
-  { id: 'fluss', start: 20, titel: 'Der Fluss', text: 'Das Wasser spiegelt Himmel und Bäume.' },
+  { id: 'ritt', start: 40, titel: 'Frühlingsmorgen vor dem Hoftor', text: 'Dichte Blumenwiese, die Ferne liegt im Dunst.' },
+  { id: 'fluss', start: 20, titel: 'Der Fluss am frühen Abend', text: 'Das Wasser spiegelt Himmel und Bäume.' },
 ];
 
 export const GRAFIK = [
-  ['Licht und Himmel', 'Der Abend sieht fast aus wie der Mittag, die Nacht ist dunkel statt stimmungsvoll', '1, 7, 15'],
-  ['Wasser und Wiese', 'Der Fluss ist eine blaue Fläche, Gras steht in einzelnen Büscheln', '1, 9'],
+  ['Licht und Himmel', 'Tages- und Jahreszeiten sind klar verschieden; Gewitter, Lichterfest und Feuerwerk fehlen', '7, 15'],
+  ['Wasser und Wiese', 'Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen', '9'],
   ['Pferde', 'Körper und Farben stimmen; Fell glänzt wie Kunststoff, das Gesicht bleibt starr', '3, 8'],
   ['Menschen', 'Freundlich, aber eine Miene für alles', '5, 15'],
   ['Landschaft', 'Hof und Schloss sind ausgearbeitet, die Hügel dahinter leer', '2, 9, 11'],
-  ['Winter', 'Schnee ist eine weiße Fläche, Laubbäume wirken wie Stümpfe', '7'],
+  ['Winter', 'Laubbäume haben Astwerk, der Schnee ist noch eine glatte Fläche ohne Spuren', '7'],
   ['Gebäude', 'Das Beste am heutigen Bild; innen nur im Schloss zu sehen', '5, 13'],
   ['Klang', 'Das Spiel ist stumm', '2, dann in jedem Schritt'],
 ];

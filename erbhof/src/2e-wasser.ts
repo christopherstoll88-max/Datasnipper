@@ -1,0 +1,70 @@
+// Lampenlicht, Dunst und Wasser: gemeinsame Zutaten für alle Stoffe der Außenwelt.
+
+const LAMPEN_ZAHL = 8;
+/** Lampen und Fenster in der Nähe, im Raum der Kamera. Dazu Bodennebel und die Farbe des Dunstes vor der Sonne. */
+const WELTLICHT = {
+  uLP: { value: Array.from({ length: LAMPEN_ZAHL }, () => new THREE.Vector4(0, -99, 0, 1)) }, uLF: { value: Array.from({ length: LAMPEN_ZAHL }, () => new THREE.Color(0, 0, 0)) }, uLN: { value: 0 },
+  uSV: { value: new THREE.Vector3(0, 1, 0) }, uSN: { value: new THREE.Color() }, uDunst: { value: 0 }, uDunstA: { value: 5 }, uDunstF: { value: new THREE.Color() },
+};
+const WELT_GLSL = `uniform vec4 uLP[${LAMPEN_ZAHL}];uniform vec3 uLF[${LAMPEN_ZAHL}];uniform float uLN,uDunst,uDunstA;uniform vec3 uSV,uSN,uDunstF;`;
+const LAMPEN_GLSL = `if(uLN>0.){vec3 lg=vec3(0.);for(int i=0;i<${LAMPEN_ZAHL};i++){vec3 ld=uLP[i].xyz+vViewPosition;float lq=dot(ld,ld),la=max(0.,1.-lq/(uLP[i].w*uLP[i].w));if(la>0.)lg+=uLF[i]*la*la/(.85+lq)*max(dot(normal,ld)*inversesqrt(lq)*.72+.28,0.);}reflectedLight.directDiffuse+=lg*uLN*diffuseColor.rgb;}`;
+/** Ferne in der Farbe des Himmels, vor der Sonne wärmer, dazu Dunst, der am Boden liegt. */
+const DUNST_GLSL = `#ifdef USE_FOG
+ {vec3 wv=-vViewPosition;float wd=length(wv),wy=dot(viewMatrix[1].xyz,wv-viewMatrix[3].xyz),wf=smoothstep(fogNear,fogFar,vFogDepth);float du=uDunst*(1.-exp(-max(wd-uDunstA,0.)*.045))*exp(-max(wy+.3,0.)*.5);
+ vec3 wc=mix(fogColor,uSN,pow(max(dot(wv/wd,uSV),0.),5.)*.55);gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,wc,wf),uDunstF,clamp(du,0.,.9));}
+#endif`;
+function weltStoff(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }): void {
+  Object.assign(s.uniforms, WELTLICHT); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WELT_GLSL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LAMPEN_GLSL).replace('#include <fog_fragment>', DUNST_GLSL);
+}
+
+interface Lampe { x: number; y: number; z: number; s: number }
+/** Fasst dicht stehende Lichter zusammen, damit eine Hauswand mit sechs Fenstern als ein Schein zählt. */
+function lampenGruppen(l: Lampe[], weite = 1.7): Lampe[] {
+  const m = new Map<string, Lampe & { n: number }>(); for (const q of l) { const k = [q.x, q.y * .8, q.z].map(v => Math.floor(v / weite)).join(), a = m.get(k); if (a) { a.x += q.x * q.s; a.y += q.y * q.s; a.z += q.z * q.s; a.n += q.s; } else m.set(k, { x: q.x * q.s, y: q.y * q.s, z: q.z * q.s, s: 0, n: q.s }); }
+  return [...m.values()].map(a => ({ x: a.x / a.n, y: a.y / a.n, z: a.z / a.n, s: Math.min(1.5, .35 + a.n * .5) }));
+}
+/** Sammelt alle Lampen und Fenster aus fertigen Bauten. */
+function lampenAus(...os: THREE.Object3D[]): Lampe[] { const l: Lampe[] = [], v = new THREE.Vector3(); for (const o of os) { o.updateMatrixWorld(true); o.traverse(c => { for (const q of (c.userData.lichter || []) as Lampe[]) { v.set(q.x, q.y, q.z).applyMatrix4(c.matrixWorld); l.push({ x: v.x, y: v.y, z: v.z, s: q.s }); } }); } return lampenGruppen(l); }
+/** Wählt die nächsten Lampen zum Blickpunkt. Am Rand der Auswahl werden sie leiser, damit beim Schieben nichts springt. */
+const lampenWahl: Lampe[] = [];
+function lampenNah(l: Lampe[], x: number, z: number): void {
+  const d = l.map(q => ({ q, d: Math.hypot(q.x - x, q.z - z) })).sort((a, b) => a.d - b.d), g = d[LAMPEN_ZAHL]?.d ?? 1e9; lampenWahl.length = 0; for (let i = 0; i < Math.min(LAMPEN_ZAHL, d.length); i++) lampenWahl.push({ ...d[i].q, s: d[i].q.s * (g > 1e8 ? 1 : glatt(g, g * .72, d[i].d)) });
+}
+const lampenV = new THREE.Vector3();
+function lampenStellen(cam: THREE.Camera, sonne: THREE.Vector3): void {
+  const m = cam.matrixWorldInverse; for (let i = 0; i < LAMPEN_ZAHL; i++) { const q = lampenWahl[i]; if (!q) { WELTLICHT.uLF.value[i].setRGB(0, 0, 0); WELTLICHT.uLP.value[i].set(0, 0, -999, 1); continue; } lampenV.set(q.x, q.y, q.z).applyMatrix4(m); WELTLICHT.uLP.value[i].set(lampenV.x, lampenV.y, lampenV.z, 5.6); WELTLICHT.uLF.value[i].setRGB(2.5 * q.s, 1.16 * q.s, .36 * q.s); }
+  WELTLICHT.uSV.value.copy(sonne).normalize().transformDirection(m);
+}
+
+// ---------------------------------------------------------------- Wasser
+
+const FLUSS_WASSER = -.3, TEICH_Y = .03;
+const SPIEGEL = {
+  uSp: { value: null as THREE.Texture | null }, uSpM: { value: new THREE.Matrix4() }, uSpAn: { value: 0 }, uSpY: { value: FLUSS_WASSER }, uSo: { value: new THREE.Vector3(0, 1, 0) }, uSoF: { value: new THREE.Color('#fff1da') }, uOb: { value: new THREE.Color('#3f86cc') }, uUn: { value: new THREE.Color('#cfe4ef') }, uHell: { value: 1 }, uNebF: { value: new THREE.Color() }, uNebN: { value: 40 }, uNebW: { value: 130 },
+};
+const FLACH_GLSL = 'float hs2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float ns2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs2(i),hs2(i+vec2(1.,0.)),f.x),mix(hs2(i+vec2(0.,1.)),hs2(i+vec2(1.,1.)),f.x),f.y);}';
+const wasserStoffe = new Map<string, THREE.ShaderMaterial>();
+/** Fluss mit Strömung, Tiefe und Schaum am Ufer; Teich mit stehenden Wellen. Beide spiegeln, was darüber liegt. */
+function wasserStoff(art: 'fluss' | 'teich'): THREE.ShaderMaterial {
+  let m = wasserStoffe.get(art); if (m) return m; const fluss = art === 'fluss';
+  m = new THREE.ShaderMaterial({ transparent: fluss, uniforms: { ...SPIEGEL, ...WETTERWERT }, vertexShader: 'varying vec3 p;void main(){vec4 q=modelMatrix*vec4(position,1.);p=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
+    fragmentShader: `varying vec3 p;uniform sampler2D uSp;uniform mat4 uSpM;uniform float uSpAn,uSpY,uZeit,uSchnee,uNass,uHell,uNebN,uNebW;uniform vec3 uSo,uSoF,uOb,uUn,uNebF;${FLACH_GLSL}
+    float hh(vec2 q){float T=uZeit;return ${fluss ? 'ns2(q*vec2(1.1,2.6)+vec2(-T*.5,T*.2))*.6+ns2(q*vec2(3.1,6.)+vec2(-T*1.1,-T*.3))*.28+ns2(q*vec2(9.,14.)+vec2(-T*1.7,T*.5))*.12' : 'ns2(q*2.2+vec2(T*.22,-T*.17))*.5+ns2(q*5.+vec2(-T*.3,T*.26))*.3+ns2(q*13.+vec2(T*.5,T*.4))*.2'};}
+    void main(){vec2 q=p.xz;float e=.03,h=hh(q),k=${fluss ? '.10' : '.055'}*(1.+uNass*.8)*(1.-uSchnee*.85);vec3 n=normalize(vec3((h-hh(q+vec2(e,0.)))/e*k,1.,(h-hh(q+vec2(0.,e)))/e*k)),v=normalize(cameraPosition-p);
+    ${fluss ? 'float mi=-5.+sin(q.x*.13+1.)*1.6+q.x*.03,ab=abs(q.y-mi),ti=smoothstep(1.75,.5,ab+ns2(q*2.)*.25);' : 'float ti=.7,ab=0.;'}
+    vec3 r=reflect(-v,n);r.y=abs(r.y);vec3 hi=mix(uUn,uOb,pow(smoothstep(0.,.62,r.y),.75));if(uSpAn>.5&&abs(p.y-uSpY)<.12){vec4 s=uSpM*vec4(p,1.);vec2 uv=s.xy/s.w+n.xz*vec2(.12,.17);hi=texture2D(uSp,clamp(uv,.002,.998)).rgb;}
+    float f=.04+.96*pow(1.-max(dot(n,v),0.),5.);f=clamp(f*1.25+.1,0.,.94);vec3 so=normalize(uSo),g=mix(vec3(.21,.47,.35),vec3(.012,.1,.12),ti)*uHell;vec3 c=mix(g,hi,f);c+=uSoF*pow(max(dot(n,normalize(v+so)),0.),420.)*7.*(1.-uNass)*(1.-uSchnee);
+    ${fluss ? 'float sch=smoothstep(1.55,1.95,ab+(ns2(q*3.+uZeit*.25)-.5)*.5)*smoothstep(.42,.62,ns2(q*vec2(7.,9.)+vec2(-uZeit*.7,0.)))*smoothstep(26.,9.,length(cameraPosition-p));c=mix(c,vec3(.8,.9,.88)*uHell,sch*.55*(1.-uSchnee));' : ''}
+    float eis=uSchnee*${fluss ? '(.35+.6*smoothstep(.5,1.7,ab+ns2(q*1.7)*.8))' : '.72'};c=mix(c,mix(vec3(.55,.7,.8),vec3(.8,.87,.93),ns2(q*2.3))*uHell*(.8+.25*ns2(q*9.)),eis);
+    float d=length(cameraPosition-p);c=mix(c,uNebF,smoothstep(uNebN,uNebW,d));gl_FragColor=vec4(c,${fluss ? 'mix(.8,1.,max(ti,eis))' : '1.'});
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    }` }); m.name = 'wasser' + art; wasserStoffe.set(art, m); return m;
+}
+const spiegelV = new THREE.Vector3();
+/** Kamera unter der Wasserfläche. Alles unterhalb der Fläche wird abgeschnitten. */
+function spiegelKamera(cam: THREE.PerspectiveCamera, k: THREE.PerspectiveCamera, y: number): void {
+  k.near = cam.near; k.far = cam.far; k.position.copy(cam.position); k.position.y = 2 * y - k.position.y; const ziel = spiegelV.set(0, 0, -1).applyQuaternion(cam.quaternion).add(cam.position); ziel.y = 2 * y - ziel.y; k.up.set(0, -1, 0); k.lookAt(ziel); k.updateMatrixWorld(); k.matrixWorldInverse.copy(k.matrixWorld).invert(); k.projectionMatrix.copy(cam.projectionMatrix);
+  const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y - .02).applyMatrix4(k.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = k.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; k.projectionMatrixInverse.copy(k.projectionMatrix).invert();
+  SPIEGEL.uSpM.value.set(-.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+}
