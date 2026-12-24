@@ -1,0 +1,131 @@
+// Spielserver für Erbhof. Braucht nur Node.js ab Version 22.5, keine weiteren Pakete.
+//   node server.mjs            Start auf Port 8080, Daten in ./daten/erbhof.db
+//   PORT, DATEN, TESTSHOP=1    Einstellungen über Umgebungsvariablen
+// Jeder Befehl eines Spielers läuft hier noch einmal durch dieselben Regeln wie im Browser. Es zählt das Ergebnis des Servers.
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzipSync } from 'node:zlib'; import { DatabaseSync } from 'node:sqlite';
+import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, SAETZE, TUT_ENDE } from './regeln.mjs';
+
+const hier = path.dirname(fileURLToPath(import.meta.url)), PORT = +(process.env.PORT || 8080), DATEN = process.env.DATEN || path.join(hier, 'daten'), TESTSHOP = process.env.TESTSHOP === '1', VERTRAUE_PROXY = process.env.PROXY === '1', PRUEFTEMPO = +(process.env.PRUEFTEMPO || 1); // größer als 1 nur für automatische Tests
+fs.mkdirSync(DATEN, { recursive: true }); const db = new DatabaseSync(path.join(DATEN, 'erbhof.db'));
+db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;
+CREATE TABLE IF NOT EXISTS konto(id TEXT PRIMARY KEY, name TEXT NOT NULL, klein TEXT NOT NULL UNIQUE, salz BLOB NOT NULL, pw BLOB NOT NULL, notfall BLOB NOT NULL, erstellt INTEGER NOT NULL, gesperrt INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sitzung(marke BLOB PRIMARY KEY, konto TEXT NOT NULL REFERENCES konto(id) ON DELETE CASCADE, zuletzt INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS stand(konto TEXT PRIMARY KEY REFERENCES konto(id) ON DELETE CASCADE, nr INTEGER NOT NULL, stand TEXT NOT NULL, karte TEXT, geaendert INTEGER NOT NULL, lauf TEXT, guthaben REAL NOT NULL, uhr INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS archiv(konto TEXT NOT NULL REFERENCES konto(id) ON DELETE CASCADE, zeit INTEGER NOT NULL, stand TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS post(id TEXT PRIMARY KEY, an TEXT NOT NULL REFERENCES konto(id) ON DELETE CASCADE, von TEXT NOT NULL, art TEXT NOT NULL, wert INTEGER NOT NULL, angebot TEXT, zeit INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS post_an ON post(an);
+CREATE TABLE IF NOT EXISTS kauf(id TEXT PRIMARY KEY, kaeufer TEXT NOT NULL, preis INTEGER NOT NULL, zeit INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS meldung(id INTEGER PRIMARY KEY, von TEXT NOT NULL, hof TEXT NOT NULL, grund TEXT NOT NULL, zeit INTEGER NOT NULL, erledigt INTEGER NOT NULL DEFAULT 0);`);
+const Q = Object.fromEntries(Object.entries({
+  kontoName: 'SELECT * FROM konto WHERE klein=?', kontoId: 'SELECT * FROM konto WHERE id=?', kontoNeu: 'INSERT INTO konto(id,name,klein,salz,pw,notfall,erstellt) VALUES(?,?,?,?,?,?,?)', kontoPw: 'UPDATE konto SET salz=?,pw=?,notfall=? WHERE id=?', kontoWeg: 'DELETE FROM konto WHERE id=?',
+  sitzung: 'SELECT s.konto,s.zuletzt,k.gesperrt FROM sitzung s JOIN konto k ON k.id=s.konto WHERE s.marke=?', sitzungNeu: 'INSERT INTO sitzung VALUES(?,?,?)', sitzungZeit: 'UPDATE sitzung SET zuletzt=? WHERE marke=?', sitzungWeg: 'DELETE FROM sitzung WHERE marke=?', sitzungenWeg: 'DELETE FROM sitzung WHERE konto=?', sitzungAlt: 'DELETE FROM sitzung WHERE zuletzt<?',
+  stand: 'SELECT * FROM stand WHERE konto=?', standSetz: 'INSERT INTO stand(konto,nr,stand,karte,geaendert,lauf,guthaben,uhr) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(konto) DO UPDATE SET nr=excluded.nr,stand=excluded.stand,karte=excluded.karte,geaendert=excluded.geaendert,lauf=excluded.lauf,guthaben=excluded.guthaben,uhr=excluded.uhr', karten: 'SELECT s.karte,s.geaendert FROM stand s JOIN konto k ON k.id=s.konto WHERE s.karte IS NOT NULL AND k.gesperrt=0', archivNeu: 'INSERT INTO archiv VALUES(?,?,?)', archive: 'SELECT zeit,stand FROM archiv WHERE konto=?',
+  post: 'SELECT id,von,art,wert,angebot FROM post WHERE an=? ORDER BY zeit LIMIT 60', postEin: 'SELECT id,von,art,wert,angebot FROM post WHERE id=? AND an=?', postNeu: 'INSERT INTO post VALUES(?,?,?,?,?,?,?)', postWeg: 'DELETE FROM post WHERE id=?', postZahl: 'SELECT count(*) n FROM post WHERE an=?',
+  kauf: 'SELECT * FROM kauf WHERE id=?', kaufNeu: 'INSERT INTO kauf VALUES(?,?,?,?)', meldungNeu: 'INSERT INTO meldung(von,hof,grund,zeit) VALUES(?,?,?,?)', kaeufe: 'SELECT id FROM kauf',
+}).map(([k, sql]) => [k, db.prepare(sql)]));
+
+const jetzt = () => Date.now(), hash = t => createHash('sha256').update(t).digest(), kennung = (n = 9) => randomBytes(n).toString('base64url').replace(/[-_]/g, 'x'), schluessel = promisify(scrypt), pwHash = (pw, salz) => schluessel(pw.normalize('NFKC'), salz, 32, { N: 16384, r: 8, p: 1 });
+const notfallCode = () => Array.from(randomBytes(12), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b & 31]).join('').replace(/(.{4})(?=.)/g, '$1-'), codeForm = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+class Nein extends Error { constructor(s, t) { super(t); this.s = s; } }
+
+// ---- Grenzen gegen Dauerfeuer: so viele Versuche je Schlüssel und Minute
+const zaehler = new Map(); setInterval(() => { zaehler.clear(); Q.sitzungAlt.run(jetzt() - 180 * 864e5); }, 60000).unref();
+const bremse = (k, max) => { const n = (zaehler.get(k) || 0) + 1; zaehler.set(k, n); if (n > max) throw new Nein(429, 'Zu viele Versuche. Bitte warte eine Minute.'); };
+
+// ---- Spielstände: im Speicher, solange jemand spielt; jede Änderung geht sofort in die Datenbank
+const offen = new Map(), GUTHABEN_START = 60, GUTHABEN_MAX = 600;
+function hole(id) { let o = offen.get(id); if (!o) { const z = Q.stand.get(id); if (!z) return null; o = { id, s: JSON.parse(z.stand), nr: z.nr, lauf: z.lauf, guthaben: z.guthaben, uhr: z.uhr }; offen.set(id, o); } o.benutzt = jetzt(); return o; }
+setInterval(() => { for (const [k, o] of offen) if (jetzt() - o.benutzt > 15 * 60000) offen.delete(k); }, 60000).unref();
+function sichere(o) { const t = jetzt(), k = o.s.tut >= TUT_ENDE ? { ...karte(o.s, o.id), zeit: t } : null; Q.standSetz.run(o.id, o.nr, JSON.stringify(o.s), k && JSON.stringify(k), t, o.lauf ?? null, o.guthaben, o.uhr); if (k) karten.set(o.id, karteSauber(JSON.parse(JSON.stringify(k)))); talAlt = true; }
+const karten = new Map(), verkauft = new Set(); for (const z of Q.karten.iterate()) { const k = karteSauber(JSON.parse(z.karte)); if (k) karten.set(k.id, k); } for (const z of Q.kaeufe.iterate()) verkauft.add(z.id);
+let talAlt = true, talZeit = 0, talSumme = [0, 0]; const summen = () => { if (talAlt && jetzt() - talZeit > 5000) { talSumme = [[...karten.values()].reduce((a, k) => a + k.taten, 0), karten.size]; talAlt = false; talZeit = jetzt(); } return talSumme; };
+const brief = (an, von, art, angebot = null) => { if (Q.postZahl.get(an).n >= 200) return; const b = { id: 'p' + kennung(), von, art, wert: 0, ...(angebot ? { angebot } : {}) }; Q.postNeu.run(b.id, an, von, art, 0, angebot, jetzt()); nachher.push(() => sende(an, { post: [b] })); };
+let nachher = []; const postVon = id => Q.post.all(id).map(b => ({ id: b.id, art: b.art, von: b.von, wert: b.wert, ...(b.angebot ? { angebot: b.angebot } : {}) }));
+const amStueck = tu => { db.exec('BEGIN IMMEDIATE'); nachher = []; try { const r = tu(); db.exec('COMMIT'); const l = nachher; nachher = []; l.forEach(f => f()); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+
+/** Führt einen Befehl mit den Prüfungen aus, die nur der Server machen kann. Liefert true, wenn der Browser dasselbe Ergebnis haben muss. */
+function wende(o, b) {
+  const s = o.s, art = b[0];
+  if (art === 'paket' && !TESTSHOP) return false; if (art === 'talziel') { const [t, n] = summen(); if (!(b[1] <= talErreicht(t, n))) return false; }
+  if (art === 'brief') { const p = b[1] && Q.postEin.get(String(b[1].id), o.id); if (!p) return false; const echt = { id: p.id, art: p.art, von: p.von, wert: p.wert, ...(p.angebot ? { angebot: p.angebot } : {}) }; Q.postWeg.run(p.id); fuehreAus(s, ['brief', echt]); return true; }
+  if (art === 'zurueck' && verkauft.has(o.id + ':' + b[1])) return false;
+  if (art === 'kaufe') {
+    const id = String(b[1]?.id), [hof, ang] = id.split(':'); if (hof === o.id || Q.kauf.get(id)) return false; const v = hole(hof), a = v?.s.angebote.find(x => x.id === ang); if (!a || Q.kontoId.get(hof)?.gesperrt) return false;
+    const r = fuehreAus(s, ['kaufe', { id, hof, von: v.s.name, preis: a.preis, pferd: a.pferd }]); if (r.f) return true; Q.kaufNeu.run(id, o.id, a.preis, jetzt()); nachher.push(() => verkauft.add(id)); brief(hof, s.name, 'erloes', ang); return true;
+  }
+  const r = fuehreAus(s, b); if (art === 'gruss' && !r.f && Q.kontoId.get(b[1])) brief(b[1], s.name, b[2]); return true;
+}
+function befehle(id, d) {
+  const o = hole(id); if (!o) throw new Nein(404, 'Noch kein Hof'); if (!Array.isArray(d.b) || d.b.length > 3000 || !Number.isInteger(d.nr)) throw new Nein(400, 'Unverständlich');
+  const antwort = grund => ({ nr: o.nr, post: postVon(id), ...(grund ? { stand: o.s, grund } : {}) }); if (d.lauf && d.lauf === o.lauf) return antwort(); if (d.nr !== o.nr) return antwort('geraet');
+  const t = jetzt();
+  try {
+    return amStueck(() => {
+      o.guthaben = Math.min(GUTHABEN_MAX, o.guthaben + (t - o.uhr) / 1000 * PRUEFTEMPO); o.uhr = t; let grund = '';
+      for (const b of entpacke(d.b)) { if (!Array.isArray(b) || typeof b[0] !== 'string') { grund = 'abgelehnt'; break; } const z = mindestZeit(b); if (o.guthaben < z) { grund = 'zeit'; break; } o.guthaben -= z; if (!wende(o, b)) { grund = 'abgelehnt'; break; } }
+      o.nr += d.b.length || 1; o.lauf = String(d.lauf || '').slice(0, 40); if (!grund && standSumme(o.s) !== d.h) grund = 'abgleich'; if (grund) console.log(new Date().toISOString(), 'Abgleich', id, grund); sichere(o); return antwort(grund);
+    });
+  } catch (e) { offen.delete(id); throw e; } // die Datenbank hat noch den letzten guten Stand
+}
+
+// ---- Leitung zu allen, die gerade spielen, und der Dorfplatz
+const leitungen = new Map(), platz = new Map();
+const sende = (id, d) => { for (const r of leitungen.get(id) || []) r.write('data: ' + JSON.stringify(d) + '\n\n'); };
+setInterval(() => { for (const l of leitungen.values()) for (const r of l) r.write(': da\n\n'); for (const [id, g] of platz) if (jetzt() - g.zuletzt > 60000) { platz.delete(id); platzNeu = true; } }, 20000).unref();
+let platzNeu = false; setInterval(() => { if (!platzNeu) return; platzNeu = false; const l = [...platz.values()].slice(0, 40).map(({ zuletzt, ...g }) => g); for (const id of platz.keys()) sende(id, { platz: l.filter(g => g.id !== id) }); }, 250).unref();
+
+// ---- Wege
+const nurText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '', farbe = (c, d) => /^#[0-9a-f]{6}$/i.test(c) ? c : d;
+const anmeldung = id => { const m = randomBytes(32).toString('base64url'); Q.sitzungNeu.run(hash(m), id, jetzt()); return m; };
+const pruefePw = pw => { if (typeof pw !== 'string' || pw.length < 8 || pw.length > 200) throw new Nein(400, 'Das Passwort braucht mindestens 8 Zeichen.'); return pw; };
+const neuerHof = (id, name, d) => { const o = { id, s: ladeStand(JSON.stringify(neuesSpiel(name, farbe(d.haar, '#8a4b24'), farbe(d.haut, '#eebf9b')))), nr: 0, lauf: null, guthaben: GUTHABEN_START, uhr: jetzt(), benutzt: jetzt() }; offen.set(id, o); sichere(o); return o; };
+const wege = {
+  'GET da': () => ({ spiel: 'erbhof', testshop: TESTSHOP, hoefe: karten.size }),
+  'POST konto': async (d, _k, ip) => {
+    bremse('neu' + ip, 5); const name = nurText(d.name, 16), klein = name.toLowerCase(); if (name.length < 2 || !nameOk(name)) throw new Nein(400, 'Dieser Name geht nicht.'); pruefePw(d.pw); if (Q.kontoName.get(klein)) throw new Nein(409, 'Diesen Namen gibt es schon.');
+    const salz = randomBytes(16), pw = await pwHash(d.pw, salz), code = notfallCode(), id = kennung(); let token, o; amStueck(() => { if (Q.kontoName.get(klein)) throw new Nein(409, 'Diesen Namen gibt es schon.'); Q.kontoNeu.run(id, name, klein, salz, pw, hash(codeForm(code)), jetzt()); token = anmeldung(id); o = neuerHof(id, name, d); }); return { token, id, nr: o.nr, stand: o.s, notfall: code };
+  },
+  'POST anmelden': async (d, _k, ip) => {
+    const klein = nurText(d.name, 16).toLowerCase(); bremse('an' + ip, 20); bremse('an:' + klein, 10); const k = Q.kontoName.get(klein), h = await pwHash(String(d.pw || '').slice(0, 200), k ? k.salz : Buffer.alloc(16)); if (!k || !timingSafeEqual(h, k.pw)) throw new Nein(401, 'Name oder Passwort stimmt nicht.'); if (k.gesperrt) throw new Nein(403, 'Dieses Konto ist gesperrt.'); return { token: anmeldung(k.id), id: k.id };
+  },
+  'POST notfall': async (d, _k, ip) => {
+    const klein = nurText(d.name, 16).toLowerCase(); bremse('no' + ip, 5); bremse('no:' + klein, 5); const k = Q.kontoName.get(klein); if (!k || !timingSafeEqual(hash(codeForm(d.code)), k.notfall)) throw new Nein(401, 'Name oder Rettungscode stimmt nicht.'); if (k.gesperrt) throw new Nein(403, 'Dieses Konto ist gesperrt.');
+    const salz = randomBytes(16), pw = await pwHash(pruefePw(d.pw), salz), code = notfallCode(); Q.kontoPw.run(salz, pw, hash(codeForm(code)), k.id); Q.sitzungenWeg.run(k.id); return { token: anmeldung(k.id), id: k.id, notfall: code };
+  },
+  'POST abmelden': (_d, k) => { Q.sitzungWeg.run(k.marke); return {}; },
+  'GET stand': (_d, k) => { const o = hole(k.id); if (!o) throw new Nein(404, 'Noch kein Hof'); return { id: k.id, nr: o.nr, stand: o.s, post: postVon(k.id) }; },
+  'POST neu': (d, k) => { bremse('hof' + k.id, 3); const o = hole(k.id); return amStueck(() => { if (o) Q.archivNeu.run(k.id, jetzt(), JSON.stringify(o.s)); const n = neuerHof(k.id, Q.kontoId.get(k.id).name, d); n.nr = (o?.nr || 0) + 1; sichere(n); return { id: k.id, nr: n.nr, stand: n.s }; }); },
+  'POST befehle': (d, k) => { bremse('be' + k.id, 120); return befehle(k.id, d); },
+  'GET tal': (_d, k) => { bremse('tal' + k.id, 30); return talBild([...karten.values()], k.id, id => verkauft.has(id)); },
+  'GET hof': (_d, k, _ip, id) => { bremse('ho' + k.id, 60); const h = karten.get(id); if (!h) throw new Nein(404, 'Kein Hof'); return h; },
+  'POST platz': (d, k) => {
+    bremse('pl' + k.id, 400); if (d.weg) { platz.delete(k.id); platzNeu = true; return {}; } const h = karten.get(k.id), z = v => Math.max(-9, Math.min(9, Number(v) || 0)); if (!h) throw new Nein(403, 'Erst nach der Einführung'); const alt = platz.get(k.id), satz = Number.isInteger(d.satz) && d.satz >= 0 && d.satz < SAETZE.length ? d.satz : -1;
+    if (!alt) bremse('pn' + k.id, 20); platz.set(k.id, { id: k.id, name: h.name, bild: h.bild, pferd: h.pferde[0] || null, x: z(d.x), z: z(d.z), satz, seit: satz >= 0 ? jetzt() : alt?.seit || 0, zuletzt: jetzt() }); platzNeu = true; return {};
+  },
+  'POST melden': (d, k) => { bremse('me' + k.id, 5); if (!Q.kontoId.get(nurText(d.hof, 40))) throw new Nein(404, 'Kein Hof'); Q.meldungNeu.run(k.id, nurText(d.hof, 40), nurText(d.grund, 200), jetzt()); return {}; },
+  'GET auskunft': (_d, k) => { bremse('au' + k.id, 5); const z = Q.kontoId.get(k.id), o = hole(k.id); return { konto: { id: z.id, name: z.name, erstellt: new Date(z.erstellt).toISOString() }, hof: o?.s || null, aeltereHoefe: Q.archive.all(k.id).map(a => ({ zeit: new Date(a.zeit).toISOString(), hof: JSON.parse(a.stand) })), post: postVon(k.id) }; },
+  'POST loeschen': async (d, k, ip) => { bremse('lo' + ip, 5); const z = Q.kontoId.get(k.id); if (!timingSafeEqual(await pwHash(String(d.pw || '').slice(0, 200), z.salz), z.pw)) throw new Nein(401, 'Das Passwort stimmt nicht.'); Q.kontoWeg.run(k.id); offen.delete(k.id); karten.delete(k.id); platz.delete(k.id); talAlt = true; for (const r of leitungen.get(k.id) || []) r.end(); return {}; },
+};
+const FREI = new Set(['GET da', 'POST konto', 'POST anmelden', 'POST notfall']);
+const wer = req => { const m = /^Bearer ([\w-]{20,80})$/.exec(req.headers.authorization || ''); if (!m) throw new Nein(401, 'Nicht angemeldet'); const marke = hash(m[1]), z = Q.sitzung.get(marke); if (!z || z.gesperrt) throw new Nein(401, 'Nicht angemeldet'); if (jetzt() - z.zuletzt > 36e5) Q.sitzungZeit.run(jetzt(), marke); return { id: z.konto, marke }; };
+const lies = req => new Promise((ja, nein) => { let n = 0; const l = []; req.on('data', c => { n += c.length; if (n > 262144) { nein(new Nein(413, 'Zu groß')); req.destroy(); } else l.push(c); }).on('end', () => { try { const d = n ? JSON.parse(Buffer.concat(l).toString()) : {}; if (!d || typeof d !== 'object' || Array.isArray(d)) throw 0; ja(d); } catch { nein(new Nein(400, 'Unverständlich')); } }).on('error', nein); });
+
+const KOPF = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' }, seiteWeg = [path.join(hier, 'index.html'), path.join(hier, '../dist/index.html')].find(f => fs.existsSync(f)), seite = seiteWeg ? fs.readFileSync(seiteWeg) : Buffer.from('Erst "node bauen.mjs" ausführen.'), seiteKlein = gzipSync(seite), seiteMarke = '"' + hash(seite).toString('base64url').slice(0, 16) + '"';
+const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+export const server = http.createServer(async (req, res) => {
+  const json = (s, d) => { let t = Buffer.from(JSON.stringify(d)); const z = t.length > 1500 && /gzip/.test(req.headers['accept-encoding'] || ''); if (z) t = gzipSync(t, { level: 4 }); res.writeHead(s, { ...KOPF, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': t.length, ...(z ? { 'content-encoding': 'gzip' } : {}) }).end(t); };
+  try {
+    const u = new URL(req.url, 'http://x'), ip = (VERTRAUE_PROXY && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
+    if (!u.pathname.startsWith('/api/')) {
+      if (u.pathname !== '/' && u.pathname !== '/index.html') return void res.writeHead(404, KOPF).end(); if (req.headers['if-none-match'] === seiteMarke) return void res.writeHead(304, { etag: seiteMarke }).end();
+      const z = /gzip/.test(req.headers['accept-encoding'] || ''); return void res.writeHead(200, { ...KOPF, 'content-security-policy': CSP, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', etag: seiteMarke, ...(z ? { 'content-encoding': 'gzip' } : {}) }).end(req.method === 'HEAD' ? undefined : z ? seiteKlein : seite);
+    }
+    const [, , name, rest] = u.pathname.split('/');
+    if (req.method === 'GET' && name === 'strom') { const k = wer(req), l = leitungen.get(k.id) || new Set(); if (l.size > 5) throw new Nein(429, 'Zu viele Fenster'); l.add(res); leitungen.set(k.id, l); res.writeHead(200, { ...KOPF, 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' }); res.write(': da\n\n'); req.on('close', () => { l.delete(res); if (!l.size) { leitungen.delete(k.id); if (platz.delete(k.id)) platzNeu = true; } }); return; }
+    const weg = req.method + ' ' + name, f = Object.hasOwn(wege, weg) ? wege[weg] : null; if (!f) throw new Nein(404, 'Gibt es nicht'); const k = FREI.has(weg) ? null : wer(req); if (!k) bremse('ip' + ip, 60); json(200, await f(req.method === 'POST' ? await lies(req) : {}, k, ip, rest && decodeURIComponent(rest)) ?? {});
+  } catch (e) { if (res.headersSent) return void res.end(); if (e instanceof Nein) json(e.s, { fehler: e.message }); else { console.error(new Date().toISOString(), req.method, req.url.split('?')[0], e); json(500, { fehler: 'Da ist etwas schiefgegangen.' }); } }
+});
+server.requestTimeout = 30000; server.headersTimeout = 15000;
+server.listen(PORT, () => console.log(`Erbhof läuft auf Port ${server.address().port}, ${karten.size} Höfe, Testshop ${TESTSHOP ? 'an' : 'aus'}`));
+const ende = () => { for (const l of leitungen.values()) for (const r of l) r.end(); server.close(() => { db.close(); process.exit(0); }); setTimeout(() => process.exit(0), 3000).unref(); }; process.on('SIGTERM', ende); process.on('SIGINT', ende);

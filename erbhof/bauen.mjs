@@ -1,8 +1,13 @@
 // Übersetzt src/*.ts, bündelt die benutzten Teile von three.js und legt alles in eine einzige Datei: dist/index.html
-import { execSync } from 'node:child_process'; import fs from 'node:fs'; import { buildSync } from 'esbuild'; import * as T from 'three'; import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process'; import fs from 'node:fs'; import { buildSync } from 'esbuild'; import { fileURLToPath } from 'node:url';
 const hier = fileURLToPath(new URL('.', import.meta.url)), lies = p => fs.readFileSync(hier + p, 'utf8');
+const T = await import('three');
 execSync('tsc -p .', { cwd: hier, stdio: 'inherit' });
 const js = fs.readdirSync(hier + 'src').filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts')).sort().map(f => lies('build/' + f.replace('.ts', '.js'))).join('\n').replace(/"use strict";\n/g, '');
+// Dieselben Regeln für den Server, als Modul
+const regeln = fs.readdirSync(hier + 'src').filter(f => /^1.*\.ts$/.test(f)).sort().map(f => lies('build/' + f.replace('.ts', '.js'))).join('\n').replace(/"use strict";\n/g, '');
+fs.writeFileSync(hier + 'server/regeln.mjs', '// Erzeugt von bauen.mjs aus src/1*.ts. Nicht von Hand ändern.\n' + regeln + '\nexport { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, packe, mindestZeit, karte, karteSauber, talBild, talErreicht, talGrenze, nameOk, GRUSS, SAETZE, TUT_ENDE };\n');
+if (process.argv.includes('--regeln')) process.exit(0);
 const namen = [...new Set([...js.matchAll(/\bTHREE\.(\w+)/g)].map(m => m[1]))].filter(n => n in T).sort();
 const drei = buildSync({ stdin: { contents: `export {${namen}} from 'three'`, resolveDir: hier }, bundle: true, minify: true, format: 'iife', globalName: 'THREE', write: false, legalComments: 'inline' }).outputFiles[0].text;
 fs.mkdirSync(hier + 'dist', { recursive: true }); fs.writeFileSync(hier + 'build/three.js', drei);

@@ -1,7 +1,7 @@
 // Ein einfacher Spieler, der ausschließlich Befehle benutzt. Dient für Balance-, Inhalts- und Servertests.
 import fs from 'node:fs'; import vm from 'node:vm';
 const lies = f => fs.readFileSync(new URL('../build/' + f, import.meta.url), 'utf8');
-export const regeln = ['1-model', '1b-ausbau', '1c-inhalt', '1d-dauer', '1e-befehle'].map(f => lies(f + '.js')).join('\n').replace(/"use strict";\n/g, '');
+export const regeln = ['1-model', '1b-ausbau', '1c-inhalt', '1d-dauer', '1e-befehle', '1f-tal'].map(f => lies(f + '.js')).join('\n').replace(/"use strict";\n/g, '');
 /** Zeitbedarf in echten Sekunden. Minispiele nach ihrer Streckenlänge, Lesen mit 15 Zeichen je Sekunde, ein Tipp mit Weg und Balken 5 s. */
 const bot = `
 const SEK={ausritt:23,putzen:10,boden:9,turnier:24,fest:14,kunst:12,reise:26},LESEN=15;

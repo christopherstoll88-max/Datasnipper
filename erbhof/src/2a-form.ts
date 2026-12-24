@@ -118,7 +118,11 @@ class Form {
       for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2, n: V3 = [s.x * Math.cos(a) + o.x * Math.sin(a), s.y * Math.cos(a) + o.y * Math.sin(a), s.z * Math.cos(a) + o.z * Math.sin(a)]; ring.push([[p.x + n[0] * rad, p.y + n[1] * rad, p.z + n[2] * rad], n]); }
       if (alt) for (let k = 0; k < seg; k++) this.viereck(m, farbe, alt[k + 1][0], alt[k][0], ring[k][0], ring[k + 1][0], [(k + 1) * rad, l0, k * rad, l0, k * rad, laenge, (k + 1) * rad, laenge], [1, 1, 1, 1], [alt[k + 1][1], alt[k][1], ring[k][1], ring[k + 1][1]]); alt = ring; }); return this;
   }
-  stab(m: Muster, farbe: string, a: V3, b: V3, r: number, seg = 7) { return this.rohr(m, farbe, [a, b], r, seg); }
+  /** Gerader Rundstab. Dicke Stäbe bekommen helle Schnittflächen. */
+  stab(m: Muster, farbe: string, a: V3, b: V3, r: number, seg = 7) {
+    this.rohr(m, farbe, [a, b], r, seg); if (r < .025) return this; const t = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize(), s = new THREE.Vector3().crossVectors(t, Math.abs(t.y) > .98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), o = new THREE.Vector3().crossVectors(s, t), holz = m === 'rinde', ring = (p: V3, k: number): V3 => { const w = k / seg * Math.PI * 2, c = Math.cos(w) * r, d = Math.sin(w) * r; return [p[0] + s.x * c + o.x * d, p[1] + s.y * c + o.y * d, p[2] + s.z * c + o.z * d]; };
+    for (let k = 0; k < seg; k++) { this.dreieck(holz ? 'glatt' : m, holz ? '#d0a878' : farbe, a, ring(a, k), ring(a, k + 1)); this.dreieck(holz ? 'glatt' : m, holz ? '#d0a878' : farbe, b, ring(b, k + 1), ring(b, k)); } return this;
+  }
   /** Balken mit eckigem Querschnitt zwischen zwei Punkten. */
   latte(m: Muster, farbe: string, a: V3, b: V3, bh: number, bd = bh) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), t = new THREE.Vector3().subVectors(B, A), l = t.length(); t.normalize(); const s = new THREE.Vector3().crossVectors(t, Math.abs(t.y) > .98 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0)).normalize(), o = new THREE.Vector3().crossVectors(s, t), alt = this.m; this.m = alt.clone().multiply(new THREE.Matrix4().makeBasis(t, o, s).setPosition(A)); this.kasten(m, farbe, 0, -bh / 2, -bd / 2, l, bh, bd, 0); this.m = alt; return this;
@@ -126,7 +130,7 @@ class Form {
   netze(schatten = true): THREE.Mesh[] {
     return [...this.lagen].map(([m, l]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(l.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(l.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(l.c, 3)); const k = new THREE.Mesh(g, stoff(m)); k.castShadow = schatten && m !== 'wasser'; k.receiveShadow = true; return k; });
   }
-  gruppe(schatten = true): THREE.Group { const g = new THREE.Group(); g.add(...this.netze(schatten)); return g; }
+  gruppe(schatten = true): THREE.Group { const g = new THREE.Group(); const n = this.netze(schatten); if (n.length) g.add(...n); return g; }
 }
 const leere = (g: THREE.Object3D) => { g.traverse(o => { if (o instanceof THREE.Mesh && !(o as unknown as { teilt?: boolean }).teilt) o.geometry.dispose(); }); g.clear(); };
 

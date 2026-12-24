@@ -83,7 +83,20 @@ function fuehreAus(s: Spielstand, b: Befehl): Antwort {
   wuerfel(s); s.meldung = ''; s.ergebnis = null; const a = f(s, ...(b.slice(1) as never[])); nachlauf(s); return a;
 }
 const summe32 = (t: string): number => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return h >>> 0; };
-const standSumme = (s: Spielstand) => summe32(JSON.stringify(s));
+/** Text eines Standes mit sortierten Feldern: gleich, egal in welcher Reihenfolge er entstanden ist. */
+const geordnet = (v: unknown): string => {
+  if (Array.isArray(v)) return '[' + v.map(geordnet).join() + ']'; if (!v || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
+  const o = v as Record<string, unknown>; return '{' + Object.keys(o).filter(k => o[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + geordnet(o[k])).join() + '}';
+};
+const standSumme = (s: Spielstand) => summe32(geordnet(s));
+
+/** Gleiche Zeitbefehle hintereinander werden für die Leitung zu einem Eintrag mit Anzahl. */
+function packe(l: Befehl[]): Befehl[] { const r: Befehl[] = []; for (const b of l) { const v = r[r.length - 1]; if (b[0] === 'zeit' && v?.[0] === 'zeit' && v[1] === b[1]) v[2] = (v[2] as number) + 1; else r.push(b[0] === 'zeit' ? ['zeit', b[1], 1] : b); } return r; }
+function entpacke(l: Befehl[]): Befehl[] { const r: Befehl[] = []; for (const b of l) if (b[0] === 'zeit') for (let i = Math.floor(zahlR(b[2] ?? 1, 0, 2000)); i > 0; i--) r.push(['zeit', b[1]]); else r.push(b); return r; }
+/** Handlungen mit Minispiel. Wer dort eine eigene Leistung meldet, muss auch gespielt haben. */
+const MIT_SPIEL = new Set<string>(['putzen', 'ausritt', 'boden', 'turnier', 'fest', 'kunst', 'reise']);
+/** So viele echte Sekunden vergehen mindestens, bis ein Mensch diesen Befehl geben kann. Der Server rechnet damit gegen Zeitraffer. */
+const mindestZeit = (b: Befehl): number => b[0] === 'zeit' ? zahlR(b[1], 0, MAX_TICKS) / 4 : b[0] === 'tu' ? MIT_SPIEL.has(b[1] as string) && b[3] !== .5 ? 5 : .8 : b[0] === 'schlaf' ? 2 : .05;
 
 // ---------------------------------------------------------------- Das Tal: Karten der Höfe, gemeinsame Ziele, Vereine, Handel
 
