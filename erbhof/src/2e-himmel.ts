@@ -28,9 +28,9 @@ const kuppelFS = () => `varying vec3 v;${HIMMEL_GLSL}${RAUSCH_GLSL}
  // Wolkenfarben: beschienene Seite, Schattenseite
  vec3 hell=mix(mix(uUnten,vec3(1.03),.72),mix(uSF*1.12,uGlut*1.25,r*.42),.28+.55*r)*(1.-uNacht*.8)*mix(1.12,.8,uWolken*uWolken),dkl=mix(mix(uUnten,uOben,.42),vec3(.56,.4,.58),r*.45)*mix(.98,.66,uWolken)*(1.-uNacht*.35);
  // Schleier hoch oben
- vec2 p=d.xz/(h+.14);float zi=texture2D(uWK,vec2(p.x*.05+p.y*.02,p.y*.19-p.x*.05)+uWZ*.35).b*texture2D(uWK,p*.03+.2).a,zw=smoothstep(.27,.62,zi)*smoothstep(.05,.3,h)*(1.-uWolken*.8)*(1.-uNacht*.75);c=mix(c,mix(hell,uGlut*1.15,r*.45*(1.-h)),zw*.5);
+ vec2 p=d.xz/(h+.26);float zi=texture2D(uWK,vec2(p.x*.05+p.y*.02,p.y*.19-p.x*.05)+uWZ*.35).b*texture2D(uWK,p*.03+.2).a,zw=smoothstep(.27,.62,zi)*smoothstep(.05,.3,h)*(1.-uWolken*.8)*(1.-uNacht*.75);c=mix(c,mix(hell,uGlut*1.15,r*.45*(1.-h)),zw*.5);
  // Haufenwolken über dem Tal
- vec2 q=d.xz/(h+.24)*.2+uWZ*1.6;vec2 zs=normalize(so.xz+1e-4)*.022;vec4 a=texture2D(uWK,q);float fe=texture2D(uWK,q*3.3+.31).g,n=a.r*.68+fe*.32,n2=texture2D(uWK,q+zs).r*.68+texture2D(uWK,(q+zs)*3.3+.31).g*.32,th=mix(.76,.2,uWolken),w=smoothstep(th,th+.09,n)*smoothstep(.07,.22,h),li=clamp(.7+(n-n2)*3.4,0.,1.)*(1.-.55*smoothstep(th+.06,th+.36,n));
+ vec2 q=d.xz/(h+.58)*.36+uWZ*1.6;vec2 zs=normalize(so.xz+1e-4)*.022;vec4 a=texture2D(uWK,q);float fe=texture2D(uWK,q*3.3+.31).g,n=a.r*.68+fe*.32,n2=texture2D(uWK,q+zs).r*.68+texture2D(uWK,(q+zs)*3.3+.31).g*.32,th=mix(.76,.2,uWolken)+smoothstep(.42,.72,h)*.2*(1.-uWolken),w=smoothstep(th,th+.09,n)*smoothstep(.07,.22,h),li=clamp(.7+(n-n2)*3.4,0.,1.)*(1.-.55*smoothstep(th+.06,th+.36,n));
  vec3 wf=mix(dkl,hell,li);wf+=uSF*pow(s,6.)*(1.1-.8*w)*.5*tag*(1.-uWolken);c=mix(c,wf,w*.95);
  // Wolkentürme am Horizont
  float az=atan(d.z,d.x)*.1591549,saz=atan(so.z,so.x)*.1591549,da=saz-az;da-=floor(da+.5);vec2 k=vec2(az*4.+uWZ.x*.22,h*2.3+.1);vec2 ko=vec2(clamp(da*9.,-1.,1.)*.75,.9)*.02;float m=textureLod(uWK,k,0.).r*.64+textureLod(uWK,k*3.+.17,0.).g*.36,m2=textureLod(uWK,k+ko,0.).r*.64+textureLod(uWK,(k+ko)*3.+.17,0.).g*.36;

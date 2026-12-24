@@ -110,16 +110,16 @@ function feldPlan(alt: THREE.Texture | null, px: number): THREE.Texture {
 
 // ---------------------------------------------------------------- Der Stoff
 
-interface BodenWerte { tal: Bodenplan; hof: Bodenplan; feld: THREE.Texture | null; kies?: string; erde?: string; laub?: string[] }
+interface BodenWerte { tal: Bodenplan; hof: Bodenplan; feld: THREE.Texture | null; kies?: string; erde?: string; laub?: string[]; karg?: boolean }
 /** Gras, Erde, Kies, Pflaster und Schnee in einem Stoff. fein schaltet Relief, Laub, Blüten und Pfützen zu. */
 function bodenStoff(w: BodenWerte, fein: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: .95, vertexColors: true }), lin = (h: string) => new THREE.Color(h);
-  const u = { uDetail: { value: textur('gras', 'farbe') }, uKies: { value: textur('kies', 'farbe') }, uPfl: { value: textur('pflaster', 'farbe') }, uHuf: { value: textur('hufe', 'farbe') }, uTal: { value: w.tal.bild }, uTM: { value: w.tal.ort }, uHof: { value: w.hof.bild }, uHM: { value: w.hof.ort }, uFeld: { value: w.feld || LEER_PLAN().bild }, uKF: { value: lin(w.kies || '#cbb488') }, uEF: { value: lin(w.erde || '#7d5c3e') }, uLaub: { value: (w.laub || [['#f6d6e2', '#fdf4f6', '#f0c0d4'], ['#8a7a40', '#a89a50', '#6f7a38'], ['#d9812c', '#c1502a', '#e2b03a'], ['#6a4a30', '#5a4634', '#7a5a3a']][JZ3]).map(lin) }, uStreu: { value: [.3, .12, 1, .16][JZ3] } };
+  const u = { uDetail: { value: textur('gras', 'farbe') }, uKies: { value: textur('kies', 'farbe') }, uPfl: { value: textur('pflaster', 'farbe') }, uHuf: { value: textur('hufe', 'farbe') }, uTal: { value: w.tal.bild }, uTM: { value: w.tal.ort }, uHof: { value: w.hof.bild }, uHM: { value: w.hof.ort }, uFeld: { value: w.feld || LEER_PLAN().bild }, uKF: { value: lin(w.kies || '#cbb488') }, uEF: { value: lin(w.erde || '#7d5c3e') }, uLaub: { value: (w.laub || [['#f6d6e2', '#fdf4f6', '#f0c0d4'], ['#8a7a40', '#a89a50', '#6f7a38'], ['#d9812c', '#c1502a', '#e2b03a'], ['#6a4a30', '#5a4634', '#7a5a3a']][JZ3]).map(lin) }, uStreu: { value: [.3, .12, 1, .16][JZ3] }, uBlum: { value: w.karg ? 0 : 1 } };
   m.userData.werte = u; m.onBeforeCompile = s => {
     Object.assign(s.uniforms, WETTERWERT, { uOb: SPIEGEL.uOb, uUn: SPIEGEL.uUn, uHell: SPIEGEL.uHell, uPf: SPIEGEL.uPf }, u); weltStoff(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;vWN=normalize(mat3(modelMatrix)*normal);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP;varying vec3 vWN;uniform sampler2D uDetail,uKies,uPfl,uHuf,uTal,uHof,uFeld;uniform vec4 uTM,uHM;uniform vec3 uKF,uEF,uLaub[3],uOb,uUn;uniform float uSchnee,uNass,uZeit,uHell,uPf,uStreu;${FLACH_GLSL}
+      varying vec3 vWP;varying vec3 vWN;uniform sampler2D uDetail,uKies,uPfl,uHuf,uTal,uHof,uFeld;uniform vec4 uTM,uHM;uniform vec3 uKF,uEF,uLaub[3],uOb,uUn;uniform float uSchnee,uNass,uZeit,uHell,uPf,uStreu,uBlum;${FLACH_GLSL}
       float rauh(float v,float n){return smoothstep(.4,.62,v+n*4.4*v*(1.-v));}
       vec4 streu(vec2 p,float dichte,float gr){vec2 c=floor(p),f=fract(p)-.5;float a=hs2(c),b=hs2(c+17.3),w=hs2(c+5.1)*6.283;if(a>dichte)return vec4(0.);f-=(vec2(hs2(c+3.7),hs2(c+9.2))-.5)*.5;f=vec2(f.x*cos(w)+f.y*sin(w),-f.x*sin(w)+f.y*cos(w));float d=length(f*vec2(1.,2.1-gr))/(.16+.1*b);vec3 k=b<.34?uLaub[0]:b<.67?uLaub[1]:uLaub[2];return vec4(k*(.7+.5*hs2(c+1.9))*(1.-.35*smoothstep(.09,.0,abs(f.y)*3.)),1.-smoothstep(.8,1.05,d));}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -130,10 +130,10 @@ function bodenStoff(w: BodenWerte, fein: boolean): THREE.MeshStandardMaterial {
       ${fein ? 'hf=texture2D(uHuf,w*.5).r*smoothstep(.25,.6,max(H.g,T.a*.8))*(1.-pl)*smoothstep(30.,12.,di);' : ''}
       vec3 ec=uEF*(.42+.42*d1+.42*kg)*(.78+.45*no.a);ec=mix(ec,ec*vec3(.72,.8,.62),smoothstep(.35,.7,no.g)*.4);ec=mix(ec,vec3(.075,.085,.03)*(.6+.8*d1),smoothstep(.3,.6,T.b)*(1.-H.g)*.6);vec3 kc=uKF*(.3+.95*kd)*(.84+.32*no.a);
       float gm=k*(1.-rr)*smoothstep(.36,.72,no.r)*step(.01,T.r)*(1.-smoothstep(.0,.4,H.g))*.75;c=mix(c,ec,e);c=mix(c,kc,k*(1.-gm));ho=mix(ho,kg*.012,e);ho=mix(ho,kd*.017,k);
-      if(pl>0.){float pd=texture2D(uPfl,w*.667).r;vec3 pc=vec3(.44,.38,.31)*(.36+.86*pd)*(.86+.3*no.a);pc=mix(pc,vec3(.13,.17,.06),smoothstep(.6,.42,pd)*smoothstep(.3,.6,no.r)*.8);c=mix(c,pc,pl);ho=mix(ho,pd*.026,pl);}
+      if(pl>0.){float pd=texture2D(uPfl,w*.667).r;vec3 pc=vec3(.44,.38,.31)*(.36+.86*pd)*(.86+.3*no.a);pc=mix(pc,vec3(.13,.17,.06),smoothstep(.58,.4,pd)*smoothstep(.34,.72,no.r)*.5);c=mix(c,pc,pl);ho=mix(ho,pd*.026,pl);}
       c*=1.-.36*rr*(1.-pl);c*=1.-.5*hf;ho-=rr*.03+hf*.014;
       ${fein ? `if(di<46.&&steil<.5){float na=smoothstep(46.,24.,di),ld=T.b*uStreu+max(H.g*.05,0.)*uStreu;vec4 l=streu(w*7.5,ld*.95,0.);vec4 l2=streu(w*11.+4.3,ld*.7,.3);c=mix(c,l2.rgb,l2.a*na);c=mix(c,l.rgb,l.a*na);ho+=(l.a+l2.a)*.008;
-       float gr=(1.-e)*(1.-k)*(1.-pl)*(1.-F.a)*(1.-uSchnee);float bl=smoothstep(.5,.72,ng.r+no.a*.2)*gr*${JZ3 < 2 ? '.22' : '.03'};vec2 bz=floor(w*8.),bf=fract(w*8.)-.5-(vec2(hs2(bz+2.),hs2(bz+6.))-.5)*.5;float bh=hs2(bz);if(bh<bl){float bd=length(bf);c=mix(c,bh<bl*.22?vec3(.9,.66,.05):vec3(.88,.88,.82),smoothstep(.17,.12,bd)*na);c=mix(c,vec3(.85,.55,.04),smoothstep(.07,.04,bd)*na);}}
+       float gr=(1.-e)*(1.-k)*(1.-pl)*(1.-F.a)*(1.-uSchnee);float bl=smoothstep(.5,.72,ng.r+no.a*.2)*gr*${JZ3 < 2 ? '.22' : '.03'}*uBlum;vec2 bz=floor(w*8.),bf=fract(w*8.)-.5-(vec2(hs2(bz+2.),hs2(bz+6.))-.5)*.5;float bh=hs2(bz);if(bh<bl){float bd=length(bf);c=mix(c,bh<bl*.22?vec3(.9,.66,.05):vec3(.88,.88,.82),smoothstep(.17,.12,bd)*na);c=mix(c,vec3(.85,.55,.04),smoothstep(.07,.04,bd)*na);}}
        pfu=smoothstep(.62,.7,sp*.6+(no.r-.5)*.5+(ng.g-.35)*.35+uPf*.12)*step(.4,sp)*max(e,k)*(1.-pl)*min(1.,uPf*1.4);` : ''}
       float ufer=smoothstep(-.02,-.22,vWP.y);c*=1.-.42*ufer;c=mix(c,vec3(.035,.07,.05),smoothstep(-.3,-.75,vWP.y)*.85);c=mix(c,vec3(.23,.2,.15)*(.5+.7*d1)*(.7+.5*kd),steil*.8);c*=1.-uNass*.3;
       c=mix(c,mix(vec3(.05,.045,.036),vec3(.42,.52,.6),uSchnee),pfu);
