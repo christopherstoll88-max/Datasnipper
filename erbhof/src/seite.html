@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Erbhof</title>
+<meta name="claude:search" content="Erbhof ist ein Browserspiel auf Deutsch: eine Aufbausimulation mit Pferden im Stil von Zoo Tycoon und Die Sims. Man erbt einen verfallenen Bauernhof unter einem Schloss, füttert, putzt und reitet zwei Pferde, baut auf einem isometrischen Raster und spart auf eine Reithalle. Gezeichneter Hof mit grünen Wiesen, weinrote Leisten. Pferdespiel, Reiterhof, Horse Tycoon, Simulation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Nunito:wght@500;700;800&display=swap">
+<style>
+/*STIL*/
+</style>
+</head>
+<body>
+<main id="spiel">
+  <canvas id="welt" aria-label="Hofansicht: Pferde und Gebäude antippen, ziehen zum Verschieben"></canvas>
+  <section id="start">
+    <h1>Erbhof</h1>
+    <form id="startform">
+      <button type="button" id="weiter" class="gelbk" hidden></button>
+      <div class="wer"><canvas id="ichbild" width="240" height="288"></canvas><div>
+        <label for="name">Wer erbt den Hof?</label><input id="name" maxlength="16" placeholder="Marie" autocomplete="off">
+        <span>Haare</span><div id="haare" class="ton"></div><span>Haut</span><div id="haut" class="ton"></div></div></div>
+      <button class="gelbk"><b>Neuen Hof beginnen</b></button>
+    </form>
+  </section>
+  <div id="oben"><div id="kasse"></div><button id="ruf" data-a="ziele"></button><div id="uhr"></div><div id="tempo"></div></div>
+  <aside id="tipp" hidden></aside>
+  <ul id="warte"></ul>
+  <p id="meld" role="status"></p>
+  <aside id="blatt" hidden></aside>
+  <div id="setzen" hidden></div>
+  <div id="unten"><div id="herde"></div><nav id="leiste"></nav></div>
+  <section id="mini" hidden><header><h2 id="minititel"></h2><p id="minihilfe"></p></header><canvas id="minicv"></canvas><button id="miniweg"></button></section>
+  <div id="dialog" hidden></div>
+</main>
+<script>
+/*SPIEL*/
+</script>
+</body>
+</html>
