@@ -100,8 +100,8 @@ export const GRAFIK = [
   ['Wasser und Wiese', 'Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen', '9'],
   ['Pferde', 'Körper und Farben stimmen; Fell glänzt wie Kunststoff, das Gesicht bleibt starr', '3, 8'],
   ['Menschen', 'Freundlich, aber eine Miene für alles', '5, 15'],
-  ['Landschaft', 'Hof und Schloss sind ausgearbeitet, die Hügel dahinter leer', '2, 9, 11'],
-  ['Winter', 'Laubbäume haben Astwerk, der Schnee ist noch eine glatte Fläche ohne Spuren', '7'],
+  ['Landschaft', 'Felder, Wald, Nachbarhöfe und Berge umgeben den Hof; hineinreiten kann man noch nicht', '2, 9, 11'],
+  ['Winter', 'Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht', '7'],
   ['Gebäude', 'Das Beste am heutigen Bild; innen nur im Schloss zu sehen', '5, 13'],
   ['Klang', 'Das Spiel ist stumm', '2, dann in jedem Schritt'],
 ];
