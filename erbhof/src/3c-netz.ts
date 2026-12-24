@@ -1,10 +1,9 @@
-interface Reitlage { x: number; z: number; blick: number; gang: Gangart; reitet: boolean; pferd: string; satz: number }
 // Verbindung zur gemeinsamen Welt. Drei Wege, eine Schnittstelle:
 //   server    eigener Spielserver (server/server.mjs), hat bei jeder Regel das letzte Wort
 //   artifact  gehostete Seite mit gemeinsamer Datenbank und Raum, Spielstand liegt beim Konto des Betrachters
 //   lokal     Datei ohne Netz, Spielstand nur auf diesem Gerät
 
-interface PlatzGast { id: string; name: string; bild: Karte['bild']; pferd: Karte['pferde'][number] | null; x: number; z: number; satz: number; seit: number; blick?: number; gang?: number; reitet?: boolean }
+interface PlatzGast { id: string; name: string; bild: Karte['bild']; pferd: Karte['pferde'][number] | null; x: number; z: number; satz: number; seit: number }
 interface Konto { id: string; name: string; notfall?: string }
 type Neu = { name: string; haar: string; haut: string; pw?: string };
 interface Netz {
@@ -18,7 +17,7 @@ interface Netz {
   abmelden(): void;
   nimm(b: Befehl, s: Spielstand): void; raus(s: Spielstand, sofort?: boolean): Promise<void>;
   holeTal(): void; hof(id: string): Promise<Karte | null>;
-  platz(x: number, z: number, satz: number, bild: Karte): void; platzWeg(): void; lageStumm?(l: Reitlage, k: Karte): void; lageWeg?(): void;
+  platz(x: number, z: number, satz: number, bild: Karte): void; platzWeg(): void;
   melden(hof: string, grund: string): Promise<boolean>;
   /** Sichert ein Angebot im Talmarkt, bevor bezahlt wird. */
   reserviere(h: Handel, name: string): Promise<boolean>;
