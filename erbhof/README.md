@@ -10,9 +10,9 @@ Aufbausimulation mit Pferden, online gespielt: Konten, Spielstand auf dem Server
 
 ## Aufbau
 
-- `src/1-model.ts` bis `1g-wochen.ts`: alle Regeln und Inhalte, ohne Grafik. Jede Änderung am Spielstand ist ein Befehl aus `1e-befehle.ts`. Browser und Server rechnen denselben Befehl mit demselben Ergebnis
-- `src/2a-form.ts` bis `2h-leben.ts`: 3D-Grafik (Formen, Pferde, Menschen, Gebäude, Landschaft, Räume, Dorfplatz). `2e-himmel.ts` Wolken und Berge, `2e-boden.ts` Felder, Wege und Bodenstoff, `2e-ferne.ts` Wald, Hecken und Nachbarhöfe, `2e-wasser.ts` Fluss und Spiegelung, `2e-wiese.ts` Gras, `2g-natur.ts` Rauch, Blätter und Tiere
-- `src/3-mini.ts`: Minispiele, `src/3c-netz.ts`: Verbindung zum Server
+- `src/1-model.ts` bis `1m-vorreiter.ts`: alle Regeln und Inhalte, ohne Grafik. Jede Änderung am Spielstand ist ein Befehl aus `1e-befehle.ts`. Browser und Server rechnen denselben Befehl mit demselben Ergebnis
+- `src/2a-form.ts` bis `2l-sprung.ts`: 3D-Grafik (Formen, Pferde, Menschen, Gebäude, Landschaft, Räume, Dorf). `2e-himmel.ts` Wolken und Berge, `2e-boden.ts` Felder, Wege und Bodenstoff, `2e-ferne.ts` Wald, Hecken und Nachbarhöfe, `2e-wasser.ts` Fluss und Spiegelung, `2e-wiese.ts` Gras, `2g-natur.ts` Rauch, Blätter und Tiere, `2i-hindernis.ts` Brücken, Baumstämme, Gräben und feste Körper fürs Reiten, `2i-dorf.ts` das Dorf im Tal
+- `src/3-mini.ts`: Minispiele, `3c-netz.ts` Verbindung zum Server, `3d-klang.ts` gerechneter Klang ohne Tondateien, `3e-ritt.ts` freies Reiten, `3f-freiarbeit.ts` Arbeit am Boden, `3g-parcours.ts` Parcoursritt, Mitreiterin und Bauansicht
 - `src/4-ui.ts`, `4b-ui.ts`, `4c-ui.ts`: Blätter und Listen, `src/5a-leben.ts`, `5b-main.ts`: Leben auf dem Hof, Ablauf, Eingabe
 - `src/stil.css`: Aussehen der Oberfläche. `url(bild:NAME)` und `url(schrift:NAME)` holen Dateien aus `src/bilder/` und `src/schriften/`, `bauen.mjs` bettet sie ein
 - `werkzeug/`: 3D-Modelle der Symbole, Rahmen, Schilder und des Logos. `node werkzeug/symbole.mjs [symbole|flaechen]` rechnet daraus die Bilder in `src/bilder/` neu (braucht Playwright)
@@ -21,6 +21,14 @@ Aufbausimulation mit Pferden, online gespielt: Konten, Spielstand auf dem Server
 - `server/server.mjs`: Konten, Prüfung aller Befehle, Tal, Handel, Post, Dorfplatz
 
 Der Server entscheidet: Er rechnet jedes Befehlspaket nach und weist ab, was nicht zu den Regeln oder zur vergangenen Zeit passt. Der Browser zeigt das Ergebnis sofort und übernimmt bei Abweichung den Stand des Servers.
+
+## Freies Reiten
+
+`src/1i-ritt.ts` enthält Fundorte, Hindernisse und die Befehle `aufsitzen`, `absitzen`, `fund` und `hufeisen`, `src/3e-ritt.ts` die Bewegung: vier Gänge, ein Lenkwert von −1 bis 1, feste Körper in einem Raster (`Klotzraster`). Hof, Landschaft und Dorf liefern ihre Körper selbst (`hofKloetze`, `landKloetze`, `dorfKloetze`), gezeichnet wird alles in einer Szene ohne Ladepause. Die Grenze von 400.000 Dreiecken (Mittel) und 150.000 (Niedrig) hält ein Mengenregler in `2f-szene.ts` ein, der vor dem Zeichnen zählt.
+
+## Parcours
+
+Ein Parcours ist eine Liste aus Hindernissen mit Ort, Drehung (Schritte zu 15 Grad), Stufe und Farbe (`src/1l-parcours.ts`). Gewertet wird allein nach der Spur des Ritts, zehn Punkte je Sekunde und die Absprünge. Browser und Server rechnen mit `laufWerten` dasselbe, der Server prüft dazu die vergangene Zeit. `node werkzeug/parcours.mjs [nr] --schreib` erzeugt die zwölf Vorbilder neu.
 
 ## Talwochen
 
@@ -33,6 +41,13 @@ Jede echte Woche öffnet sich im ganzen Tal ein neues Thema mit drei Szenen und 
 - `node test/balance.mjs`: spielt fünf Läufe über acht Wochen zu 20 Minuten am Tag und verlangt an jedem Tag neuen Inhalt; `viel` prüft 67 Minuten am Tag (jede Woche eine neue Geschichte), `neuling` sehr ungeübte Finger (die Geschichte bleibt schaffbar)
 - `node test/stand.mjs`, danach `test/blaetter.mjs <2|4|6|9> [handy]`, `test/raum.mjs [handy]`, `test/minis.mjs <name> <pc|handy> <aktion …>`: Oberfläche im Browser (braucht Playwright)
 - `node test/konto.mjs`, `node test/paar.mjs`: Anmeldung, Notfallcode, zwei Spieler am selben Server
-- `node test/artefakt.mjs`: gehostete Fassung mit nachgebauter Datenbank, Talwoche und zweitem Gerät
+- `node test/karte.mjs`, `node test/dorf.mjs`: jeder Fundort und jeder Weg ist zu Pferd erreichbar
+- `node test/reiten.mjs <handy|pc|kameras>`, `node test/gemeinsam.mjs`: Ritt vom Stall bis zum Dorfplatz mit einem Finger oder mit Tasten, zwei Geräte im selben Tal
+- `node test/weite.mjs <mittel|niedrig> <0|1>`, `node test/dreiecke.mjs <mittel|niedrig>`: Obergrenzen je Bild im Tal und am vollsten Hof
+- `node test/klang.mjs <hufe|ereignisse|umgebung|musik|dauer|leben>`: misst den Klang
+- `node test/frei.mjs`, `node test/parcours.mjs`, `node test/parcoursritt.mjs`: Freiarbeit, Bauregeln und Fälschungen, alle Vorbilder mit dem echten Pferd
+- `node test/artefakt.mjs <reiten|woche|geraete>`: gehostete Fassung mit nachgebauter Datenbank, Talwoche und zweitem Gerät
+
+`PORT0` verschiebt die Ports, damit mehrere Tests nebeneinander laufen, `FREI=0` lässt in `balance.mjs` das freie Reiten weg.
 
 Der Shop ist eine Attrappe ohne Zahlung.
