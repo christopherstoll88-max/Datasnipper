@@ -12,6 +12,8 @@ const SOLL = {
 };
 const PFERDE = [['groß', { groesse: 1.12, rasse: 'Friese' }], ['Pony', { groesse: .72, rasse: 'Shetlandpony' }], ['Fohlen', { groesse: .6, rasse: 'Freizeitpferd', fohlen: 6 }]], NAME = ['VR', 'VL', 'HR', 'HL'], KNOCHEN = [9, 12, 16, 20];
 let fehler = 0; const klage = [], v = new THREE.Vector3();
+/** Kennzahl der Körperform: haben zwei Pferde dieselbe, unterscheiden sie sich nur im Maßstab, und die Zeilen unten prüfen zweimal dasselbe. */
+const form = f => f.gelenk.map(q => q.map(w => w.toFixed(3)).join()).join('|'), FORMEN = new Set();
 /** Liest die Sohlen aus dem Netz: Punkte der Hufe, die in Ruhe auf dem Boden liegen. */
 function pferd(bild) {
   const f = new PferdFigur({ fell: '#a9562b', maehne: '#222222', blesse: false, socken: false, halfter: '#aa0000', id: 'p1', name: 'Test', ...bild }, 1), g = f.koerper.geometry, p = g.attributes.position, a = g.attributes.art, si = g.attributes.skinIndex, n = g.userData.schatten?.[0] ? Math.max(...Array.from(g.index.array.slice(0, g.userData.schatten[0]))) + 1 : p.count;
@@ -26,7 +28,7 @@ const mm = w => (w * 1000).toFixed(1).padStart(6), pruefe = (ok, t) => { if (!ok
 console.log(`Grenzen: steht bis ${STEHT * 1000} mm Höhe, nie tiefer als ${-UNTER * 1000} mm unter dem Boden, Rutschen je Stütze höchstens ${RUTSCH * 1000} mm (gerechnet am Pferd der Größe 1)\n`);
 console.log('Pferd    Gang       Fußfolge            Stützen  Schwebe   tiefster  Rutschen   Schritt');
 for (const [name, bild] of PFERDE) {
-  const P = pferd(bild), { f } = P;
+  const P = pferd(bild), { f } = P; FORMEN.add(form(f));
   for (const [g, [folge, [min, max], [s0, s1]]] of Object.entries(SOLL)) {
     const gang = g === 'links' ? 'galopp' : g, hand = g === 'links' ? -1 : 1, weg = schrittWeg(gang, bild.groesse), r = new Rutsche(), steht = []; let tief = 9;
     gangStand(f).neu = true; for (let i = 0; i <= BILDER * 2; i++) { const p = i / BILDER; f.position.set(p * weg, 0, 0); f.pose({ gang, hand, phase: p }, i / BILDER); const l = P.lage(); r.bild(l, 'bei ' + (p % 1).toFixed(2)); tief = Math.min(tief, ...l.map(q => q.y)); if (i > BILDER) steht.push(l.map(q => q.y < STEHT)); }
@@ -52,4 +54,4 @@ for (const [name, bild] of PFERDE) for (const fps of [60, 15]) {
   }
   const w = `${name} Wechsel ${fps}/s: `; console.log(name.padEnd(14), String(fps).padEnd(9), pruefe(tief >= UNTER * 2, w + `Huf ${mm(tief)} mm tief`) + mm(tief) + ' mm', pruefe(r.max <= RUTSCH * 3, w + `${r.wer} rutscht ${mm(r.max)} mm`) + mm(r.max) + ' mm', pruefe(schnell < normal * 1.35, w + `${wer} dreht ${(schnell * 57.3).toFixed(0)}° in einem Bild, sonst ${(normal * 57.3).toFixed(0)}°`) + `${(schnell * 57.3).toFixed(0).padStart(4)}° statt ${(normal * 57.3).toFixed(0)}° (${wer})`);
 }
-if (klage.length) console.log('\n' + klage.join('\n')); console.log(fehler ? `\n${fehler} Fehler` : '\nAlles in Ordnung'); process.exit(fehler ? 1 : 0);
+if (klage.length) console.log('\n' + klage.join('\n')); console.log(`\nVerschiedene Körperformen geprüft: ${FORMEN.size} von ${PFERDE.length}${FORMEN.size < PFERDE.length ? ' (der Rest ist nur anders groß)' : ''}`); console.log(fehler ? `\n${fehler} Fehler` : '\nAlles in Ordnung'); process.exit(fehler ? 1 : 0);
