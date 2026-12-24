@@ -89,5 +89,7 @@ class Teppich {
     (this.u.uMitte.value as THREE.Vector2).set(x, z); (this.u.uKM.value as THREE.Vector4).set(karte.mx, karte.mz, karte.gx, karte.gz); (this.u.uTip.value as THREE.Color).set(['#cfe07a', '#dcd876', '#d9b45a', '#e8ecef'][jz]); (this.u.uDurch.value as THREE.Color).copy(durch); this.u.uBl.value = [1, 1, .0, 0][jz];
     const f = [['#ffffff', '#ffd93b', '#c9a0e8', '#ffffff'], ['#e23a4a', '#ffffff', '#6f86ec', '#ffd23b'], ['#d9a0c0', '#fff', '#fff', '#e0a030'], ['#fff', '#fff', '#fff', '#fff']][jz]; (this.u.uFa.value as THREE.Color[]).forEach((c, i) => c.set(f[i]));
   }
+  /** Dreiecke bei voller Dichte. */
+  get voll(): number { return this.n * this.netz.geometry.getAttribute('position').count / 3; }
   weg(): void { this.netz.parent?.remove(this.netz); this.netz.geometry.dispose(); (this.netz.material as THREE.Material).dispose(); }
 }

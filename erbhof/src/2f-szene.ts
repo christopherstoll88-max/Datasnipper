@@ -75,7 +75,7 @@ class Buehne {
   /** Stellt Auflösung und Nachbild auf Stufe und Fläche ein. Die Zahl der Bildpunkte ist je Stufe begrenzt. */
   groesse(b: number, h: number) {
     this.b = Math.max(1, b); this.h = Math.max(1, h); const q = this.q; this.r.setPixelRatio(Math.min(q.dpr, devicePixelRatio || 1, Math.sqrt(q.punkte / (this.b * this.h))) * this.skala); this.r.setSize(this.b, this.h, false); this.verschmutzt = true; FEIN = q.fein;
-    if (this.nachFuer !== this.guete) { this.nachFuer = this.guete; this.dicht = 1; this.nach?.weg(); this.nach = q.nachbild && this.kann ? new Nachbild(this.r, q.nachbild) : null; if (!this.nach || !q.spiegel) { this.sp?.dispose(); this.sp = null; SPIEGEL.uSpAn.value = 0; } }
+    if (this.nachFuer !== this.guete) { this.nachFuer = this.guete; this.dicht = this.menge = 1; this.nach?.weg(); this.nach = q.nachbild && this.kann ? new Nachbild(this.r, q.nachbild) : null; if (!this.nach || !q.spiegel) { this.sp?.dispose(); this.sp = null; SPIEGEL.uSpAn.value = 0; } }
   }
   /** Zeichnet ein Bild. spiegel sagt, ob gerade Wasser zu sehen ist. */
   zeige(sz: THREE.Scene, cam: THREE.PerspectiveCamera, o: Blick & { spiegel?: number | null } = { stimmung: INNEN_S }) {
@@ -83,14 +83,21 @@ class Buehne {
     if (o.spiegel == null || !this.nach || !this.q.spiegel) SPIEGEL.uSpAn.value = 0; else this.spiegle(sz, cam, so, o.spiegel);
     lampenStellen(cam, so); r.shadowMap.needsUpdate = i % takt === 0 || neu; if (this.nach) { r.toneMappingExposure = 1.12; this.nach.zeige(sz, cam, this.canvas.width, this.canvas.height, o); } else { r.toneMappingExposure = 1.12 * o.stimmung.bel; r.setRenderTarget(null); r.render(sz, cam); }
     this.zahl.dreiecke = r.info.render.triangles; this.zahl.rufe = r.info.render.calls; this.zahl.spitze = Math.max(this.zahl.spitze * .97, this.zahl.dreiecke); this.verschmutzt = false;
-    // Volle Höfe: die Wiese gibt so viel ab, dass die Grenze der Stufe hält.
-    const g = this.q.grenze; if (this.zahl.dreiecke > g) this.dicht = Math.max(.04, this.dicht * Math.max(.6, 1 - (this.zahl.dreiecke - g) / g * 2.5)); else if (this.zahl.spitze < g * .93) this.dicht = Math.min(1, this.dicht + .01);
   }
   private spiegle(sz: THREE.Scene, cam: THREE.PerspectiveCamera, sonne: THREE.Vector3, y: number) {
     const r = this.r, b = Math.max(1, Math.round(this.canvas.width / this.q.spiegel)), h = Math.max(1, Math.round(this.canvas.height / this.q.spiegel)); if (!this.sp) this.sp = new THREE.WebGLRenderTarget(b, h, { type: THREE.HalfFloatType }); else if (this.sp.width !== b || this.sp.height !== h) this.sp.setSize(b, h);
     SPIEGEL.uSpY.value = y; spiegelKamera(cam, this.sk, y); this.sk.layers.set(1); lampenStellen(this.sk, sonne); r.shadowMap.needsUpdate = false; r.setRenderTarget(this.sp); r.clear(); r.render(sz, this.sk); r.setRenderTarget(null); SPIEGEL.uSp.value = this.sp.texture; SPIEGEL.uSpAn.value = 1;
   }
   private takt = 0; private letzte: THREE.Scene | null = null;
+  /** Nach einer schnellen Drehung liegt der Schattenbereich woanders und muss sofort neu gezeichnet werden. */
+  schattenNeu() { this.takt = 0; }
+  /** Anteil des Laubs, den volle Bilder übrig lassen. */
+  menge = 1;
+  /** Halme und Bäume geben so viel ab, dass ziel hält. fest ist alles andere in diesem Bild. Zuerst wird die Wiese dünner, dann das Laub, zuletzt beides. Weniger geht sofort, mehr kommt langsam zurück. */
+  regle(ziel: number, fest: number, halme: number, laub: number) {
+    const frei = ziel - fest, m = klemm((frei - .42 * halme) / Math.max(1, laub / this.menge), .45, 1), d = klemm((frei - laub) / Math.max(1, halme), .04, 1);
+    if (m < this.menge - .02) this.menge = m; else if (m > this.menge + .04) this.menge = Math.min(1, this.menge + .01); if (d < this.dicht - .008) this.dicht = d; else if (d > this.dicht + .03) this.dicht = Math.min(1, this.dicht + .012);
+  }
   /** Rendert ein einzelnes Motiv in ein 2D-Bild. Gleiche Motive werden nur einmal berechnet. */
   motiv(key: string, w: number, h: number, ding: () => THREE.Object3D, o: { von: V3; auf: V3; fov: number; grund?: string }): HTMLCanvasElement {
     const k = key + w + 'x' + h; let c = this.klein.get(k); if (c) return c; if (this.klein.size > 260) this.klein.clear();
@@ -153,16 +160,20 @@ class HofWelt {
   setzeAus() { if (this.geist) { this.sz.remove(this.geist); leere(this.geist); this.geist = null; this.geistKey = ''; } this.plaetze.visible = false; }
   /** Rang je Figur nach Abstand zur Kamera. Die vordersten bekommen das feine Netz, der Rest ein gröberes. */
   private rang = new Map<string, number>();
-  private detail(id: string, art: 0 | 1): Detail { const r = this.rang.get(id) ?? 99, [a, b] = buehne.q.figuren[art], nah = this.kam.d < 15; return r < a ? buehne.guete === 'hoch' && nah ? 2 : nah ? 1 : 0 : r < b ? buehne.guete === 'hoch' ? 1 : 0 : buehne.guete === 'hoch' ? 0 : 3; }
+  private detail(id: string, art: 0 | 1, x = 0, z = 0, alt?: Detail): Detail {
+    // Beim Reiten zählt der Abstand: Was nur noch ein paar Bildpunkte hoch ist, braucht kein feines Netz
+    if (this.nah) { const c = this.cam.position, w = (buehne.guete === 'hoch' ? 30 : buehne.guete === 'mittel' ? 15 : 9) * (art ? .85 : 1); if (Math.hypot(x - c.x, z - c.z) > w - (alt === 3 ? 1.5 : 0)) return 3; }
+    const r = (this.rang.get(id) ?? 99) + (this.nah && Math.hypot(x - this.cam.position.x, z - this.cam.position.z) > 5 ? 2 : 0), [a, b] = buehne.q.figuren[art], nah = this.kam.d < 15; return r < a ? buehne.guete === 'hoch' && nah ? 2 : nah ? 1 : 0 : r < b ? buehne.guete === 'hoch' ? 1 : 0 : buehne.guete === 'hoch' ? 0 : 3;
+  }
   private blick = new THREE.Frustum(); private bm = new THREE.Matrix4(); private ball = new THREE.Sphere();
   /** Figuren außerhalb des Bildes werden nicht gezeichnet. Der Rand lässt Platz für lange Schatten. */
   private imBild(x: number, z: number): boolean { this.ball.center.set(x, .5, z); this.ball.radius = 2.4; return this.blick.intersectsSphere(this.ball); }
   private ordne() { const c = this.cam; c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.blick.setFromProjectionMatrix(this.bm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); for (const [art, m] of [[0, this.pferde], [1, this.leute]] as [number, Map<string, PferdFigur | MenschFigur>][]) { const c = this.cam.position, a = buehne.q.figuren[art][0], l = [...m].map(([k, f]) => [k, f.position.distanceTo(c) - ((this.rang.get(k) ?? 99) < a ? .6 : 0) - (k.startsWith('ich') ? 3 : 0)] as [string, number]).sort((x, y) => x[1] - y[1]); l.forEach(([k], i) => this.rang.set(k, i)); } if (this.rang.size > 400) this.rang.clear(); }
   pferdStelle(id: string, bild: PferdBild, x: number, z: number, blick: number, pose: Pose, zeit: number, dreck = 0, reiter = false, decke?: string, fern = false): PferdFigur {
-    let p = this.pferde.get(id); const kenn = [bild.rasse, bild.groesse].join(); if (p && p.name !== kenn) { this.sz.remove(p); this.pferde.delete(id); p = undefined; } const d = this.detail(id, 0); if (!p) { p = new PferdFigur({ ...bild, id }, d); p.name = kenn; if (fern) p.traverse(o => { o.castShadow = false; }); this.sz.add(p); this.pferde.set(id, p); } p.dichte(d); if (!fern) p.schatten(buehne.q.fern || (this.rang.get(id) ?? 0) < 3); p.visible = this.imBild(x, z);
+    let p = this.pferde.get(id); const kenn = [bild.rasse, bild.groesse].join(); if (p && p.name !== kenn) { this.sz.remove(p); this.pferde.delete(id); p = undefined; } const d = this.detail(id, 0, x, z, p?.fein); if (!p) { p = new PferdFigur({ ...bild, id }, d); p.name = kenn; if (fern) p.traverse(o => { o.castShadow = false; }); this.sz.add(p); this.pferde.set(id, p); } p.dichte(d); if (!fern) p.schatten(buehne.q.fern || (this.rang.get(id) ?? 0) < 3); p.visible = this.imBild(x, z);
     p.faerbe({ ...bild, id }, dreck, decke); p.sattel.visible = reiter; p.halfter.visible = !reiter && d !== 3; p.position.set(x, reitHoehe(x, z), z); p.rotation.y = blick; p.pose(pose, zeit); p.userData.da = true; return p;
   }
-  menschStelle(l: Leute, zeit: number): MenschFigur { const k = l.id + JSON.stringify(l.bild), d = this.detail(k, 1); let m = this.leute.get(k); if (!m) { m = new MenschFigur(l.bild, d); this.leute.set(k, m); this.sz.add(m); } m.dichte(d); m.schatten(d !== 3 || buehne.q.fern); m.visible = this.imBild(l.x, l.z); m.position.set(l.x, reitHoehe(l.x, l.z), l.z); m.rotation.y = l.blick; m.pose(l.haltung, l.phase, zeit); m.userData.da = true; return m; }
+  menschStelle(l: Leute, zeit: number): MenschFigur { const k = l.id + JSON.stringify(l.bild), d = this.detail(k, 1, l.x, l.z, this.leute.get(k)?.fein); let m = this.leute.get(k); if (!m) { m = new MenschFigur(l.bild, d); this.leute.set(k, m); this.sz.add(m); } m.dichte(d); m.schatten(d !== 3 || buehne.q.fern); m.visible = this.imBild(l.x, l.z); m.position.set(l.x, reitHoehe(l.x, l.z), l.z); m.rotation.y = l.blick; m.pose(l.haltung, l.phase, zeit); m.userData.da = true; return m; }
   /** Entfernt Figuren, die in diesem Bild nicht gestellt wurden. */
   raeumeAuf() { this.ordne(); for (const m of [this.pferde, this.leute] as Map<string, THREE.Object3D>[]) for (const [k, f] of m) { if (!f.userData.da) { f.parent?.remove(f); m.delete(k); } f.userData.da = false; } }
   kamera(zeit: number, wackel = 0) { const k = this.kam; this.ziel.set(k.x, .5, k.z); this.stelleKam(this.cam, k, wackel); void zeit; }
@@ -184,23 +195,38 @@ class HofWelt {
     const ende = t + ms; while (this.arbeit.length && performance.now() < ende) if (this.arbeit[0].lauf.next().done) this.arbeit.shift();
   }
   /** Sucht die Pflanzen für dieses Bild heraus. Der Schattenkreis kommt vom Licht. */
-  private pflanzen(c: THREE.PerspectiveCamera, x: number, z: number) { c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); const s = this.licht.sonne; this.wald?.stelle(c, x, z, this.nah, this.umDt, s.target.position.x, s.target.position.z, s.shadow.camera.right + 1); this.marken?.stelle(c.position, WETTERWERT.uZeit.value, this.nah); if (this.marken?.fertig && !this.lampenMit) this.alleLampen(); this.hofGrob(this.nah && Math.hypot(x - klemm(x, 0, HOFBREITE), z - klemm(z, 0, 14)) > 34); }
+  private pflanzen(c: THREE.PerspectiveCamera, x: number, z: number) { c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); const s = this.licht.sonne; this.wald?.stelle(c, x, z, this.nah, this.umDt, s.target.position.x, s.target.position.z, s.shadow.camera.right + 1); this.marken?.stelle(c.position, WETTERWERT.uZeit.value, this.nah); if (this.marken?.fertig && !this.lampenMit) this.alleLampen(); this.hofGrob(this.nah && Math.hypot(x - klemm(x, 0, HOFBREITE), z - klemm(z, 0, 14)) > (buehne.guete === 'hoch' ? 38 : buehne.guete === 'mittel' ? 26 : 16) - (this.hofFern ? 2 : 0)); }
   private umDt = .016; private umZeit = 0; private umDa = false; private nah = false; private rv = new THREE.Vector3();
+  private bildF = new THREE.Frustum();
+  /** Zählt vor dem Zeichnen, was außer Halmen und Bäumen in Bild, Schatten und Spiegel liegt. Der Schatten zählt immer mit, auch wenn er in diesem Bild nicht neu gezeichnet wird. */
+  private zaehle(c: THREE.PerspectiveCamera, spiegel: boolean): number {
+    const f = this.bildF.setFromProjectionMatrix(this.bm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), l = this.licht.sonne; l.updateMatrixWorld(); l.target.updateMatrixWorld(); l.shadow.updateMatrices(l); const sf = l.shadow.getFrustum(), aus = new Set<THREE.Object3D>(this.teppiche.map(t => t.netz)); if (this.wald) aus.add(this.wald.gruppe); let n = 0;
+    const geh = (o: THREE.Object3D) => {
+      if (!o.visible || aus.has(o)) return; if (o instanceof THREE.Mesh) {
+        const g = o.geometry as THREE.BufferGeometry, q = g.userData.schatten as number[] | undefined, mal = o instanceof THREE.InstancedMesh ? o.count : (g as THREE.InstancedBufferGeometry).instanceCount ?? 1, a = Math.min((g.index || g.getAttribute('position')).count, g.drawRange.count) / 3 * mal, m = o.layers.mask;
+        if (m & 1 || m & 2 && spiegel) if (!o.frustumCulled || f.intersectsObject(o)) n += (m & 1 ? this.hofFern && q && o.parent === this.teile.bau ? q[2] / 3 : a : 0) + (m & 2 && spiegel ? m & 1 ? a : a / 4 : 0);
+        if (o.castShadow && m & 1 && (!o.frustumCulled || sf.intersectsObject(o))) n += q ? q[2] / 3 * mal : a;
+      } for (const k of o.children) geh(k); }; geh(this.sz); return n;
+  }
+  /** Stellt Halme und Laub auf das ein, was in diesem Bild noch frei ist. */
+  private regle(ziel: number, spiegel: boolean) { const w = this.wald; buehne.regle(ziel, this.vorher = this.zaehle(this.cam, spiegel), this.teppiche.reduce((a, t) => a + t.voll, 0), w ? w.dreiecke + (spiegel ? w.imSpiegel : 0) : 0); if (w) w.menge = buehne.menge; }
+  vorher = 0;
+  private blickAlt = new THREE.Vector3();
   /** Zeichnet das Bild der Reitkamera. welt.cam steht schon am Pferd; x, z und blick sind die Lage des Pferds, fern der Abstand der Kamera zu ihm. */
   zeichneRitt(min: number, jz: number, wetter: Wetter3, o: { x: number; z: number; blick: number; fern: number }) {
     if (!this.umDa) this.umgebung(o.x, o.z, true, 3); this.umDa = false; const fl = this.fluegel; if (fl) fl.rotation.z = -WETTERWERT.uZeit.value * .45;
     const c = this.cam, g = buehne.guete, v = this.rv; c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); c.getWorldDirection(v); v.y = 0; v.normalize(); const px = c.position.x, pz = c.position.z, L = g === 'niedrig' ? 13 : g === 'mittel' ? 17 : 22, y = reitHoehe(o.x, o.z);
-    this.ziel.set(px + v.x * L * .72, y + .5, pz + v.z * L * .72); this.licht.stelle(min, jz, wetter, this.ziel, L, buehne.q.schatten); this.licht.nieder.position.set(px, y, pz); this.licht.flocken.position.set(px, y, pz); this.licht.mit(c); lampenNah(this.mitDorf(), o.x + v.x * 3, o.z + v.z * 3); SICHTFREI.uRitt.value.set(o.x, y + .85, o.z, 1); this.pflanzen(c, o.x, o.z);
+    this.ziel.set(px + v.x * L * .72, y + .5, pz + v.z * L * .72); this.licht.stelle(min, jz, wetter, this.ziel, L, buehne.q.schatten); this.licht.nieder.position.set(px, y, pz); this.licht.flocken.position.set(px, y, pz); this.licht.mit(c); lampenNah(this.mitDorf(), o.x + v.x * 3, o.z + v.z * 3); SICHTFREI.uRitt.value.set(o.x, y + .85, o.z, 1); this.pflanzen(c, o.x, o.z); const sp = this.wasserDa(c); this.regle(buehne.q.grenze * .965, sp !== null); if (this.blickAlt.dot(v) < .94) buehne.schattenNeu(); this.blickAlt.copy(v);
     this.teppiche.forEach((t, i) => { const a = i === 1 ? 30 : i ? 13 : 9.4; t.stelle(px + v.x * a, pz + v.z * a, this.karte2, jz, this.licht.durch, buehne.dicht, 8); });
     this.natur.stelle(this.licht, jz, wetter, px + v.x * 7, pz + v.z * 7, 9, this.rauch(), min);
-    buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, fok: o.fern, spiegel: this.wasserDa(c) });
+    buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, fok: o.fern, spiegel: sp });
   }
   zeichne(min: number, jz: number, wetter: Wetter3) {
     if (!this.umDa) this.umgebung(this.kam.x, this.kam.z, false, 3); this.umDa = false;
     const fl = this.fluegel; if (fl) fl.rotation.z = -WETTERWERT.uZeit.value * .45;
-    const k = this.kam, c = this.cam; this.licht.stelle(min, jz, wetter, this.ziel, klemm(k.d * .78, 11, 30), buehne.q.schatten); this.licht.mit(c); lampenNah(this.mitDorf(), k.x, k.z); SICHTFREI.uRitt.value.w = 0; this.pflanzen(c, HOFBREITE / 2, 5); this.teppiche.forEach((t, i) => { const hk = buehne.h > buehne.b, f = i ? (hk ? .12 : .3) : hk ? -.1 : .16; t.stelle(k.x - Math.sin(k.yaw) * k.d * f, k.z - Math.cos(k.yaw) * k.d * f, this.karte2, jz, this.licht.durch, buehne.dicht, hk ? Math.max(5.5, k.d * .46) : 5.5); });
+    const k = this.kam, c = this.cam; this.licht.stelle(min, jz, wetter, this.ziel, klemm(k.d * .78, 11, 30), buehne.q.schatten); this.licht.mit(c); lampenNah(this.mitDorf(), k.x, k.z); SICHTFREI.uRitt.value.w = 0; this.pflanzen(c, HOFBREITE / 2, 5); const sp = this.wasserDa(c); this.regle(buehne.q.grenze, sp !== null); this.teppiche.forEach((t, i) => { const hk = buehne.h > buehne.b, f = i ? (hk ? .12 : .3) : hk ? -.1 : .16; t.stelle(k.x - Math.sin(k.yaw) * k.d * f, k.z - Math.cos(k.yaw) * k.d * f, this.karte2, jz, this.licht.durch, buehne.dicht, hk ? Math.max(5.5, k.d * .46) : 5.5); });
     this.natur.stelle(this.licht, jz, wetter, k.x, k.z, k.d, this.rauch(), min);
-    buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, tiefe: .28 * glatt(11.5, 6.5, k.d), fok: k.d, spiegel: this.wasserDa(c) });
+    buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, tiefe: .28 * glatt(11.5, 6.5, k.d), fok: k.d, spiegel: sp });
   }
   private wv = new THREE.Vector3();
   /** Höhe der Wasserfläche, die gerade im Bild ist. Ohne Wasser spart sich die Bühne den Spiegel. */
