@@ -63,6 +63,7 @@ function dienst(s: Spielstand, morgens: boolean): void {
   const team = kraft(s, 'pflege'); if (!team.length) return;
   let platz = team.reduce((a, k) => a + schafft(k), 0); const reihe = [...s.pferde].sort((a, b) => a.bed.futter + a.bed.wasser - b.bed.futter - b.bed.wasser);
   reihe.forEach((p, i) => { if (platz-- > 0) { versorge(s, p, team[i % team.length]); if (morgens) { if (p.ort === 'stall' && !nass(s) && s.pferde.filter(q => q.ort === 'koppel').length < weide(s)) p.ort = 'koppel'; } else p.ort = 'stall'; } });
+  if (!morgens) absatteln(s);
   if (morgens) { for (const k of ['futter', 'runde', 'misten']) aufgabeZaehlen(s, k); s.bauten.forEach(b => { b.mist = 0; }); for (const e of s.einsteller) if (platz-- > -1) e.versorgt = true; }
 }
 function unterricht(s: Spielstand) {
@@ -72,6 +73,7 @@ function unterricht(s: Spielstand) {
   if (summe) { geld(s, summe); if (!s.meldung) s.meldung = `Unterricht für ${zahl} ${zahl === 1 ? 'Kind' : 'Kinder'}: ${summe} Taler.`; }
 }
 function uhrwerk(s: Spielstand, vor: number) {
+  if (vor < 720 && s.min >= 720 || vor < 1020 && s.min >= 1020) herdeZeit(s);
   if (vor < 1020 && s.min >= 1020) unterricht(s);
   if (vor < 1080 && s.min >= 1080) dienst(s, false);
 }
@@ -101,8 +103,8 @@ function neuesPferd(s: Spielstand, o: { rasse?: string; stute?: boolean; gene?: 
   const r = [...RASSEN, ...FERNRASSEN].find(x => x[1] === o.rasse) || waehle(RASSEN.filter(x => x[0] <= s.stufe)), z = (a: number, b: number) => Math.round(a + zufall() * (b - a)), w = o.stute ?? zufall() < 0.6, b = o.bonus || 0;
   const g = o.gene || (r[1] === 'Friese' ? gen(2, 0, 0, 0) : gen(z(0, 2), z(0, 2), zufall() < 0.3 ? 1 : 0, 0)), f = farbName(g), an = werte(0, 0, 0, 0, 0), we = werte(0, 0, 0, 0, 0);
   for (const k of WERTE) { an[k] = Math.min(99, z(66, 88) + (r[3][k] || 0) + b); we[k] = z(30, 52) + b; }
-  return { id: 'p' + s.nr++, name: freierName(s, w), rasse: r[1], alter: z(5, 12), art: w ? 'Stute' : 'Wallach', fell: FARBEN[f][0], maehne: FARBEN[f][1], blesse: zufall() > 0.5, socken: zufall() > 0.5, groesse: r[2], charakter: waehle(['mutig', 'schreckhaft', 'verspielt', 'stur', 'verschmust']),
-    bed: bed(75, 75, 65, 60, 65, 92), bindung: 5, hufe: z(60, 95), wert: we, anlage: an, ort: 'stall', halfter: '#c0392b', gene: g, zeichen: neueZeichen(r[1]) };
+  return mitWesen({ id: 'p' + s.nr++, name: freierName(s, w), rasse: r[1], alter: z(5, 12), art: w ? 'Stute' : 'Wallach', fell: FARBEN[f][0], maehne: FARBEN[f][1], blesse: zufall() > 0.5, socken: zufall() > 0.5, groesse: r[2], charakter: waehle(['mutig', 'schreckhaft', 'verspielt', 'stur', 'verschmust']),
+    bed: bed(75, 75, 65, 60, 65, 92), bindung: 5, hufe: z(60, 95), wert: we, anlage: an, ort: 'stall', halfter: '#c0392b', gene: g, zeichen: neueZeichen(r[1]) });
 }
 function marktAusbau(s: Spielstand) {
   s.markt = [0, 1, 2].map(() => neuesPferd(s)); if (s.laender.length) s.markt.push(neuesPferd(s, { rasse: STRECKEN[waehle(s.laender)].reise!.rasse, bonus: 4 }));
@@ -112,7 +114,7 @@ function deckhengste(s: Spielstand): Vater[] {
   const v = (name: string, rasse: string, gene: Gene, q: number, preis: number, groesse: number): Vater => ({ name, rasse, gene, anlage: werte(q, q + 2, q + 1, q, q + 4), preis, groesse, ahne: { name, farbe: farbName(gene) } });
   const l = [v('Kornett', 'Holsteiner', gen(1, 1, 0, 0), 84, 180, 1.1), v('Goldstaub', 'Deutsches Reitpony', gen(0, 1, 1, 0), 78, 150, 0.86)];
   if (s.gesehen.includes('tagebuch')) l.push(v('Mondsänger', 'Trakehner', gen(1, 0, 0, 1), 86, 320, 1.06));
-  for (const p of s.pferde) if (p.art === 'Hengst' && !istFohlen(p)) l.push({ name: p.name, rasse: p.rasse, gene: pferdGene(p), anlage: p.anlage, preis: 0, groesse: p.groesse, ahne: ahne(p), ...(p.zeichen ? { zeichen: p.zeichen } : {}) });
+  for (const p of s.pferde) if (p.art === 'Hengst' && !istFohlen(p)) l.push({ name: p.name, rasse: p.rasse, gene: pferdGene(p), anlage: p.anlage, preis: 0, groesse: p.groesse, ahne: ahne(p), wesen: p.wesen, ...(p.zeichen ? { zeichen: p.zeichen } : {}) });
   return l;
 }
 const ahne = (p: Pferd): Ahne => ({ name: p.name, farbe: pferdFarbe(p), ...(p.mutter ? { mu: { name: p.mutter.name, farbe: p.mutter.farbe } } : {}), ...(p.vater ? { va: { name: p.vater.name, farbe: p.vater.farbe } } : {}) });
@@ -130,8 +132,8 @@ function fohlen(s: Spielstand, t: { stute: string; vater: Vater }): Pferd | null
   const beide = mg.m > 0 && vg.m > 0, pech = beide ? (s.stat.linieVersuch || 0) * 0.2 : 0, g = gen(erbe(mg.e) + erbe(vg.e), erbe(mg.a) + erbe(vg.a), erbe(mg.c) + erbe(vg.c), erbe(mg.m, pech) + erbe(vg.m, pech)), f = farbName(g), w = zufall() < 0.5, an = werte(0, 0, 0, 0, 0);
   if (beide) s.stat.linieVersuch = g.m === 2 ? 0 : (s.stat.linieVersuch || 0) + 1;
   const hilfe = kraft(s, 'arzt').length ? 3 : 0; for (const k of WERTE) an[k] = Math.round(klemm((m.anlage[k] + t.vater.anlage[k]) / 2 + zufall() * 16 - 5 + hilfe, 40, 99));
-  const p: Pferd = { id: 'p' + s.nr++, name: freierName(s, w), rasse: m.rasse === t.vater.rasse ? m.rasse : 'Deutsches Reitpferd', alter: 0, art: w ? 'Stute' : 'Hengst', fell: FARBEN[f][0], maehne: FARBEN[f][1], blesse: zufall() < 0.4, socken: zufall() < 0.4, groesse: (m.groesse + t.vater.groesse) / 2,
-    charakter: zufall() < 0.5 ? m.charakter : waehle(['mutig', 'schreckhaft', 'verspielt', 'stur', 'verschmust']), bed: bed(90, 90, 85, 70, 90, 100), bindung: 20, hufe: 100, wert: werte(10, 12, 20, 25, 20), anlage: an, ort: 'stall', halfter: m.halfter, gene: g, mutter: ahne(m), vater: t.vater.ahne, fohlen: 10, zeichen: erbZeichen(m, t.vater) };
+  const p = mitWesen({ id: 'p' + s.nr++, name: freierName(s, w), rasse: m.rasse === t.vater.rasse ? m.rasse : 'Deutsches Reitpferd', alter: 0, art: w ? 'Stute' : 'Hengst', fell: FARBEN[f][0], maehne: FARBEN[f][1], blesse: zufall() < 0.4, socken: zufall() < 0.4, groesse: (m.groesse + t.vater.groesse) / 2,
+    charakter: zufall() < 0.5 ? m.charakter : waehle(['mutig', 'schreckhaft', 'verspielt', 'stur', 'verschmust']), bed: bed(90, 90, 85, 70, 90, 100), bindung: 20, hufe: 100, wert: werte(10, 12, 20, 25, 20), anlage: an, ort: 'stall', halfter: m.halfter, gene: g, mutter: ahne(m), vater: t.vater.ahne, fohlen: 10, zeichen: erbZeichen(m, t.vater) }); p.wesen = erbWesen(p, m, t.vater); einzug(s, p);
   s.pferde.push(p); if (!s.zuchtbuch.includes(f)) s.zuchtbuch.push(f); zaehl(s, 'fohlen'); merkeZeichen(s, p); merkeRasse(s, p); if (g.m === 2) { zaehl(s, 'linie'); ruf(s, 15); } else ruf(s, 4); return p;
 }
 const verkaufsPreis = (p: Pferd) => Math.round(marktPreis(p) * (istFohlen(p) ? 0.55 : 0.8 + (p.siege || 0) * 0.08) * (linie(p) ? 2 : 1) / 10) * 10;
@@ -164,6 +166,7 @@ function turnier(s: Spielstand, p: Pferd, wo: string, guete: number): string {
   if (preis) { geld(s, preis); ruf(s, Math.ceil(E.ruf * anteil)); s.schleifen.push({ tag: s.tag, ebene: e, disz: d, platz, pferd: p.name }); if (platz === 1) { p.siege = (p.siege || 0) + 1; if (e !== 'dorf' && !s.schleifen.slice(0, -1).some(x => x.platz === 1 && x.ebene === e && x.disz === d)) s.gold += 2; if (e === 'land') zaehl(s, 'landesmeister'); } zaehl(s, 'schleife'); }
   wertePunkte(s, e, liste.map(x => x[0]));
   p.bed.bewegung = klemm(p.bed.bewegung + 35); p.bed.futter = klemm(p.bed.futter - 10); p.bindung = klemm(p.bindung + 3); if (!istFohlen(p)) for (const w of DISZ[d].werte) p.wert[w] = Math.min(p.anlage[w], p.wert[w] + 1.5);
+  if (d !== 'schau') satteln(p);
   s.ergebnis = { titel: `${E.name}, ${DISZ[d].name}`, platz, note, liste: liste.map(x => x[0] === ICH ? [`${s.name} mit ${p.name}`, x[1]] : x), preis }; return platz <= 3 ? `Platz ${platz}!` : `Platz ${platz}.`;
 }
 
@@ -298,7 +301,7 @@ function ziele2(s: Spielstand): { k: string; text: string; ok: boolean; stand?: 
   if (s.stufe === 6) return [sz(6), fertigR('adelheid'), { k: 'blaetter', text: 'Acht Tagebuchblätter gefunden', ok: s.blaetter.length >= 8, stand: String(s.blaetter.length) }, { k: 'linie4', text: 'Vier Fohlen der Schlosslinie gezogen', ok: (s.stat.linie || 0) >= 4, stand: String(s.stat.linie || 0) }, an(600)];
   if (s.stufe === 7) return [sz(7), { k: 'welt', text: 'Eine Jahreszeit in der Grand-Prix-Serie auf dem Treppchen beendet', ok: (s.stat.podest_welt || 0) > 0 }, { k: 'meister', text: 'Ein Pferd mit sechs Lektionen', ok: meister >= 6, stand: String(meister) }, fertigR('wintergarten'), an(700)];
   if (s.stufe === 8) return [sz(8), { k: 'blaetter2', text: 'Alle zwölf Tagebuchblätter gefunden', ok: s.blaetter.length >= 12, stand: String(s.blaetter.length) }, { k: 'jubel', text: 'Das Jubiläum gefeiert', ok: (s.stat.fest_jubilaeum || 0) > 0 }, an(800)];
-  return [{ k: 'farben', text: 'Alle zehn Farben im Zuchtbuch', ok: s.zuchtbuch.length >= 10, stand: String(s.zuchtbuch.length) }, { k: 'sterne', text: '40 Sterne im Schloss', ok: schlossSterne(s) >= 40, stand: String(schlossSterne(s)) }, { k: 'pokale', text: 'Alle fünf Pokale gewonnen', ok: new Set(s.pokale.map(p => p.ebene)).size >= 5, stand: String(new Set(s.pokale.map(p => p.ebene)).size) }, { k: 'erfolge', text: `Alle ${ERFOLGE.length} Erfolge`, ok: s.erfolge.length >= ERFOLGE.length, stand: String(s.erfolge.length) }];
+  const u = umschlagStand(s).teil; return [{ k: 'umschlag', text: `Kapitel „${KAPITEL[9]}“ erlebt`, ok: u >= UMSCHLAG.length, stand: `${u} von ${UMSCHLAG.length}` }, { k: 'farben', text: 'Alle zehn Farben im Zuchtbuch', ok: s.zuchtbuch.length >= 10, stand: String(s.zuchtbuch.length) }, { k: 'sterne', text: '40 Sterne im Schloss', ok: schlossSterne(s) >= 40, stand: String(schlossSterne(s)) }, { k: 'pokale', text: 'Alle fünf Pokale gewonnen', ok: new Set(s.pokale.map(p => p.ebene)).size >= 5, stand: String(new Set(s.pokale.map(p => p.ebene)).size) }, { k: 'erfolge', text: `Alle ${ERFOLGE.length} Erfolge`, ok: s.erfolge.length >= ERFOLGE.length, stand: String(s.erfolge.length) }];
 }
 function aufstieg(s: Spielstand): boolean { if (s.stufe < 2 || s.stufe >= STUFE_ENDE || ziele2(s).some(z => !z.ok)) return false; s.stufe++; neueBewerber(s); return true; }
 const ALLEE_PREIS = 2000;
@@ -307,5 +310,5 @@ const ALLEE_PREIS = 2000;
 function ergaenze(s: Spielstand): Spielstand {
   const neu = { personal: [], bewerber: [], einsteller: [], schleifen: [], traechtig: [], raeume: [], zuchtbuch: [], projekte: [], aufgaben: [], punkte: 0, starts: 0, feste: {}, ergebnis: null, meldung: '', decke: '#f5f0e4', ...dauerNeu(s) };
   const sauber = (v: unknown): unknown => typeof v === 'string' ? v.replace(/[<>&"]/g, '') : Array.isArray(v) ? v.map(sauber) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, sauber(w)])) : v;
-  return rittLaden(nachruestung({ ...neu, ...(sauber(s) as Spielstand) }));
+  return wesenLaden(rittLaden(nachruestung({ ...neu, ...(sauber(s) as Spielstand) })), !Array.isArray(s.zeug));
 }

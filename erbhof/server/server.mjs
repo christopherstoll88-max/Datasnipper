@@ -39,7 +39,8 @@ const bremse = (k, max) => { const n = (zaehler.get(k) || 0) + 1; zaehler.set(k,
 
 // ---- Spielstände: im Speicher, solange jemand spielt; jede Änderung geht sofort in die Datenbank
 const offen = new Map(), GUTHABEN_START = 60, GUTHABEN_MAX = 600;
-function hole(id) { let o = offen.get(id); if (!o) { const z = Q.stand.get(id); if (!z) return null; o = { id, s: JSON.parse(z.stand), nr: z.nr, lauf: z.lauf, guthaben: z.guthaben, uhr: z.uhr }; offen.set(id, o); } o.benutzt = jetzt(); return o; }
+// Alte Stände bekommen hier dieselben Ergänzungen wie im Browser, sonst wären sich beide nie einig
+function hole(id) { let o = offen.get(id); if (!o) { const z = Q.stand.get(id); if (!z) return null; o = { id, s: ladeStand(z.stand) || JSON.parse(z.stand), nr: z.nr, lauf: z.lauf, guthaben: z.guthaben, uhr: z.uhr }; offen.set(id, o); } o.benutzt = jetzt(); return o; }
 setInterval(() => { for (const [k, o] of offen) if (jetzt() - o.benutzt > 15 * 60000) offen.delete(k); }, 60000).unref();
 function sichere(o) { const t = jetzt(), k = o.s.tut >= TUT_ENDE ? { ...karte(o.s, o.id), zeit: t } : null; Q.standSetz.run(o.id, o.nr, JSON.stringify(o.s), k && JSON.stringify(k), t, o.lauf ?? null, o.guthaben, o.uhr); if (k) karten.set(o.id, karteSauber(JSON.parse(JSON.stringify(k)))); talAlt = true; }
 const karten = new Map(), verkauft = new Set(); for (const z of Q.karten.iterate()) { const k = karteSauber(JSON.parse(z.karte)); if (k) karten.set(k.id, k); } for (const z of Q.kaeufe.iterate()) verkauft.add(z.id);
