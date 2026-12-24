@@ -1,0 +1,3 @@
+// Erzeugt Spielstände verschiedener Spielphasen für die Oberflächentests.
+import { raum } from './bot.mjs'; import { ablage } from './lauf.mjs'; import fs from 'node:fs';
+const z = raum({}); for (const ziel of [2, 4, 6, 9]) { const r = z(`(()=>{const s=neuesSpiel('Flora','#8a4b24','#eebf9b');s.saat=77;const g=spieler(s,.6);let n=0;while(s.stufe<${ziel}&&n++<700)g.tag();if(${ziel}===9)for(let i=0;i<20;i++)g.tag();return JSON.stringify(s)})()`); const s = JSON.parse(r); console.log(ziel, 'Tag', s.tag, 'Stufe', s.stufe, 'Bauten', s.bauten.length, 'Pferde', s.pferde.length, 'Tiere', s.tiere.join(), 'Projekte', s.projekte.join(), 'KB', Math.round(r.length / 1024)); fs.writeFileSync(`${ablage}/stand${ziel}.json`, r); }

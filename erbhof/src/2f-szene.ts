@@ -1,7 +1,7 @@
 // Bühne: ein WebGL-Bild für alles, dazu Licht nach Uhrzeit und Wetter, die Welt des Hofes, Porträts und Kamera.
 
 type Guete = 'hoch' | 'mittel' | 'niedrig';
-const GUETEN: Record<Guete, { dpr: number; schatten: number; gras: number; fern: boolean }> = { hoch: { dpr: 2, schatten: 2048, gras: 15000, fern: true }, mittel: { dpr: 1.4, schatten: 1024, gras: 7000, fern: true }, niedrig: { dpr: 1, schatten: 512, gras: 2200, fern: false } };
+const GUETEN: Record<Guete, { dpr: number; schatten: number; gras: number; fern: boolean; schattenTakt: number }> = { hoch: { dpr: 2, schatten: 2048, gras: 15000, fern: true, schattenTakt: 1 }, mittel: { dpr: 1.4, schatten: 1024, gras: 7000, fern: true, schattenTakt: 2 }, niedrig: { dpr: 1, schatten: 512, gras: 2200, fern: false, schattenTakt: 4 } };
 interface Himmel { oben: string; unten: string; sonne: string; staerke: number; hemi: number; boden: string; nacht: number; nebel: number }
 const mischH = (a: string, b: string, t: number) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), k = (s: number) => Math.round(misch((p >> s) & 255, (q >> s) & 255, t)); return '#' + [16, 8, 0].map(s => k(s).toString(16).padStart(2, '0')).join(''); };
 const TAG_H: Himmel = { oben: '#3f86cc', unten: '#cfe4ef', sonne: '#fff1da', staerke: 3.3, hemi: 1.15, boden: '#7f7a52', nacht: 0, nebel: 1 }, ABEND_H: Himmel = { oben: '#4a63a0', unten: '#f6b886', sonne: '#ffbd86', staerke: 2.9, hemi: 1.45, boden: '#8a7560', nacht: .35, nebel: 1.2 }, NACHT_H: Himmel = { oben: '#101a44', unten: '#3a4c84', sonne: '#a9bcff', staerke: 1.25, hemi: 1.5, boden: '#2c3560', nacht: 1, nebel: 1.3 };
@@ -41,10 +41,11 @@ class Licht {
 
 class Buehne {
   r: THREE.WebGLRenderer; guete: Guete = 'mittel'; b = 1; h = 1; private klein = new Map<string, HTMLCanvasElement>(); private atelier: { sz: THREE.Scene; cam: THREE.PerspectiveCamera; platz: THREE.Group } | null = null; verschmutzt = true;
-  constructor(public canvas: HTMLCanvasElement) { const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; this.r = r; }
+  constructor(public canvas: HTMLCanvasElement) { const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.type = THREE.PCFShadowMap; this.r = r; }
   get q() { return GUETEN[this.guete]; }
   groesse(b: number, h: number) { this.b = Math.max(1, b); this.h = Math.max(1, h); this.r.setPixelRatio(Math.min(this.q.dpr, devicePixelRatio || 1)); this.r.setSize(this.b, this.h, false); this.verschmutzt = true; }
-  zeige(sz: THREE.Scene, cam: THREE.PerspectiveCamera, hoch = 0) { cam.aspect = this.b / this.h; if (hoch) cam.fov = hoch; cam.updateProjectionMatrix(); this.r.render(sz, cam); this.verschmutzt = false; }
+  zeige(sz: THREE.Scene, cam: THREE.PerspectiveCamera, hoch = 0) { cam.aspect = this.b / this.h; if (hoch) cam.fov = hoch; cam.updateProjectionMatrix(); this.r.shadowMap.needsUpdate = this.takt++ % this.q.schattenTakt === 0 || sz !== this.letzte; this.letzte = sz; this.r.render(sz, cam); this.verschmutzt = false; }
+  private takt = 0; private letzte: THREE.Scene | null = null;
   /** Rendert ein einzelnes Motiv in ein 2D-Bild. Gleiche Motive werden nur einmal berechnet. */
   motiv(key: string, w: number, h: number, ding: () => THREE.Object3D, o: { von: V3; auf: V3; fov: number; grund?: string }): HTMLCanvasElement {
     const k = key + w + 'x' + h; let c = this.klein.get(k); if (c) return c; if (this.klein.size > 260) this.klein.clear();
@@ -52,7 +53,7 @@ class Buehne {
     const a = this.atelier, d = ding(), alt = [WETTERWERT.uSchnee.value, WETTERWERT.uNass.value, FENSTERLICHT.value]; WETTERWERT.uSchnee.value = WETTERWERT.uNass.value = 0; FENSTERLICHT.value = .15; a.platz.clear(); a.platz.add(d); a.cam.position.set(...o.von); a.cam.fov = o.fov; a.cam.aspect = w / h; a.cam.lookAt(...o.auf); a.cam.updateProjectionMatrix(); a.sz.background = new THREE.Color(o.grund || '#e9e3cf');
     const pr = this.r.getPixelRatio(), passt = w <= this.canvas.width && h <= this.canvas.height; c = document.createElement('canvas'); c.width = w; c.height = h;
     // Gerendert wird in eine Ecke des großen Bildes, ohne dessen Größe zu ändern; danach zeichnet die Welt darüber.
-    if (passt) { this.r.setViewport(0, 0, w / pr, h / pr); this.r.setScissor(0, 0, w / pr, h / pr); this.r.setScissorTest(true); } else { this.r.setPixelRatio(1); this.r.setSize(w, h, false); } this.r.render(a.sz, a.cam); c.getContext('2d')!.drawImage(this.canvas, 0, passt ? this.canvas.height - h : 0, w, h, 0, 0, w, h);
+    if (passt) { this.r.setViewport(0, 0, w / pr, h / pr); this.r.setScissor(0, 0, w / pr, h / pr); this.r.setScissorTest(true); } else { this.r.setPixelRatio(1); this.r.setSize(w, h, false); } this.r.shadowMap.needsUpdate = true; this.r.render(a.sz, a.cam); this.takt = 0; c.getContext('2d')!.drawImage(this.canvas, 0, passt ? this.canvas.height - h : 0, w, h, 0, 0, w, h);
     if (passt) { this.r.setScissorTest(false); this.r.setViewport(0, 0, this.b, this.h); } else { this.r.setPixelRatio(pr); this.r.setSize(this.b, this.h, false); } this.verschmutzt = true; a.platz.clear(); leere(d); [WETTERWERT.uSchnee.value, WETTERWERT.uNass.value, FENSTERLICHT.value] = alt; this.klein.set(k, c); return c;
   }
 }
@@ -85,11 +86,13 @@ class HofWelt {
     this.geist!.position.set(x, .06, y); this.plaetze.visible = true; this.plaetze.position.set(x + w / 2, .05, y + h / 2); this.plaetze.scale.set(w, 1, h); (this.plaetze.material as THREE.MeshBasicMaterial).color.set(ok ? '#ffc933' : '#e0303a');
   }
   setzeAus() { if (this.geist) { this.sz.remove(this.geist); leere(this.geist); this.geist = null; this.geistKey = ''; } this.plaetze.visible = false; }
-  pferdStelle(id: string, bild: PferdBild, x: number, z: number, blick: number, pose: Pose, zeit: number, dreck = 0, reiter = false, decke?: string): PferdFigur {
-    let p = this.pferde.get(id); const kenn = [bild.rasse, bild.groesse].join(); if (p && p.name !== kenn) { this.sz.remove(p); this.pferde.delete(id); p = undefined; } if (!p) { p = new PferdFigur({ ...bild, id }, buehne.guete === 'hoch'); p.name = kenn; this.sz.add(p); this.pferde.set(id, p); }
+  /** Netzdichte nach Einstellung und Abstand der Kamera. */
+  private detail(fern: boolean): Detail { const nah = this.kam.d < 15, g = buehne.guete; return g === 'hoch' ? fern ? nah ? 1 : 0 : nah ? 2 : 1 : g === 'mittel' && nah && !fern ? 1 : 0; }
+  pferdStelle(id: string, bild: PferdBild, x: number, z: number, blick: number, pose: Pose, zeit: number, dreck = 0, reiter = false, decke?: string, fern = false): PferdFigur {
+    let p = this.pferde.get(id); const d = this.detail(fern), kenn = [bild.rasse, bild.groesse, d].join(); if (p && p.name !== kenn) { this.sz.remove(p); this.pferde.delete(id); p = undefined; } if (!p) { p = new PferdFigur({ ...bild, id }, d); p.name = kenn; if (fern) p.traverse(o => { o.castShadow = false; }); this.sz.add(p); this.pferde.set(id, p); }
     p.faerbe({ ...bild, id }, dreck, decke); p.sattel.visible = reiter; p.halfter.visible = !reiter; p.position.set(x, hoehe(x, z), z); p.rotation.y = blick; p.pose(pose, zeit); p.userData.da = true; return p;
   }
-  menschStelle(l: Leute, zeit: number): MenschFigur { const k = l.id + JSON.stringify(l.bild); let m = this.leute.get(k); if (!m) { m = new MenschFigur(l.bild, buehne.guete === 'hoch'); this.leute.set(k, m); this.sz.add(m); } m.position.set(l.x, hoehe(l.x, l.z), l.z); m.rotation.y = l.blick; m.pose(l.haltung, l.phase, zeit); m.userData.da = true; return m; }
+  menschStelle(l: Leute, zeit: number): MenschFigur { const d = this.detail(l.id !== 'ich'), k = l.id + d + JSON.stringify(l.bild); let m = this.leute.get(k); if (!m) { m = new MenschFigur(l.bild, d); this.leute.set(k, m); this.sz.add(m); } m.position.set(l.x, hoehe(l.x, l.z), l.z); m.rotation.y = l.blick; m.pose(l.haltung, l.phase, zeit); m.userData.da = true; return m; }
   /** Entfernt Figuren, die in diesem Bild nicht gestellt wurden. */
   raeumeAuf() { for (const m of [this.pferde, this.leute] as Map<string, THREE.Object3D>[]) for (const [k, f] of m) { if (!f.userData.da) { f.parent?.remove(f); m.delete(k); } f.userData.da = false; } }
   kamera(zeit: number, wackel = 0) {
@@ -106,7 +109,7 @@ class HofWelt {
 
 const pferdBild = (p: Pferd | { fell: string; maehne: string; rasse?: string; name?: string; id?: string }): PferdBild => { const q = p as Pferd; return { fell: q.fell, maehne: q.maehne, blesse: !!q.blesse, socken: !!q.socken, halfter: q.halfter || '#6b1d3a', groesse: q.groesse ? gr(q) : 1, rasse: q.rasse, id: q.id || q.name, name: q.name, zeichen: (q as { zeichen?: Abzeichen }).zeichen }; };
 function motivPferd(p: PferdBild, w: number, h: number, art: 'kopf' | 'ganz' = 'kopf'): HTMLCanvasElement {
-  const b = { ...p, groesse: 1 }, key = 'pf' + art + [p.fell, p.maehne, p.blesse, p.socken, p.halfter, p.rasse, p.id, JSON.stringify(p.zeichen)].join(); return buehne.motiv(key, w, h, () => { const f = new PferdFigur(b, true); f.pose({ gang: 'steht', phase: 0, seit: art === 'kopf' ? .25 : .1 }, 2); if (art === 'kopf') f.rotation.y = -.55; else f.rotation.y = -.35; return f; }, art === 'kopf' ? { von: [1.0, 1.05, 3.4], auf: [.36, .84, .2], fov: 15.5, grund: '#dfe6d2' } : { von: [.6, 1.0, 5.2], auf: [.05, .5, 0], fov: w > h * 1.25 ? 15 : 20, grund: '#dfe6d2' });
+  const b = { ...p, groesse: 1 }, key = 'pf' + art + [p.fell, p.maehne, p.blesse, p.socken, p.halfter, p.rasse, p.id, JSON.stringify(p.zeichen)].join(); return buehne.motiv(key, w, h, () => { const f = new PferdFigur(b, 2); f.pose({ gang: 'steht', phase: 0, seit: art === 'kopf' ? .25 : .1 }, 2); if (art === 'kopf') f.rotation.y = -.55; else f.rotation.y = -.35; return f; }, art === 'kopf' ? { von: [1.0, 1.05, 3.4], auf: [.36, .84, .2], fov: 15.5, grund: '#dfe6d2' } : { von: [.6, 1.0, 5.2], auf: [.05, .5, 0], fov: w > h * 1.25 ? 15 : 20, grund: '#dfe6d2' });
 }
 const KOPFBILD: Record<string, MenschBild> = {
   tante: { jacke: '#5b4a7a', haar: '#e6e2da', haut: '#f3cfae', frisur: 'dutt', brille: true, alt: true }, nachbarin: { jacke: '#6d4c7d', haar: '#cfcac0', haut: '#eebf9b', frisur: 'dutt', schuerze: '#efe6d2', alt: true }, rabenau: { jacke: '#1f2027', haar: '#3a3a40', haut: '#eebf9b', hut: '#1a1b20', frisur: 'kurz', bart: true, hose: '#26272e' },
@@ -114,7 +117,7 @@ const KOPFBILD: Record<string, MenschBild> = {
 };
 function motivKopf(wer: string, w: number, h: number, ich?: { jacke: string; haar: string; haut: string; hut?: string; frisur?: string }): HTMLCanvasElement {
   const b: MenschBild = wer === 'spielerin' && ich ? { jacke: ich.jacke, haar: ich.haar, haut: ich.haut, hut: ich.hut, frisur: (ich.frisur as MenschBild['frisur']) || 'zopf' } : KOPFBILD[wer] || { jacke: JACKEN_P[wer.length % 4], haar: HAARE_P[wer.charCodeAt(0) % 5], haut: HAUT_P[wer.charCodeAt(wer.length - 1) % 4], frisur: (['kurz', 'zopf', 'lang', 'locken'] as const)[wer.length % 4] };
-  const y = b.kind ? .61 : b.alt ? .785 : .82; return buehne.motiv('ko' + JSON.stringify(b), w, h, () => { const m = new MenschFigur(b, true); m.pose('steht', 0, 1); m.knochen[3].rotation.y = -.1; m.rotation.y = -Math.PI / 2 + .32; return m; }, { von: [0, y + .05, 2.6], auf: [0, y - .035 + (b.hut ? .02 : 0), 0], fov: b.hut ? 10.6 : 9.4, grund: '#e6dcc2' });
+  const y = b.kind ? .61 : b.alt ? .785 : .82; return buehne.motiv('ko' + JSON.stringify(b), w, h, () => { const m = new MenschFigur(b, 2); m.pose('steht', 0, 1); m.knochen[3].rotation.y = -.1; m.rotation.y = -Math.PI / 2 + .32; return m; }, { von: [0, y + .05, 2.6], auf: [0, y - .035 + (b.hut ? .02 : 0), 0], fov: b.hut ? 10.6 : 9.4, grund: '#e6dcc2' });
 }
 function motivBau(art: string, w: number, h: number, s: Spielstand): HTMLCanvasElement {
   const i = BAUTEN[art as Bauart], bw = art === 'koppel' ? 4 : i.w, bh = i.h, g = Math.max(bw, bh * 1.2, (HOCH3[art] || .8) * 1.15); return buehne.motiv('bau' + art, w, h, () => { const f = new Form(); let o: THREE.Object3D; if (art === 'baum') o = baeumeNetz([{ x: .5, z: .5, art: 'apfel', g: 1, y: 0 }]); else { const bl = BELAG[art]; if (bl) f.kasten(bl[0], bl[1], .02, -.03, .02, bw - .04, .032, bh - .04, 0, 'O'); BAUBILD[art]?.(f, bw, bh, { id: 'x', art: art as Bauart, x: 0, y: 0, w: bw, h: bh, ok: true, arbeit: 0, mist: 0, reif: 3 }, s); if (art === 'wiese' || art === 'feld') { const alt = JZ3; JZ3 = 1; o = f.gruppe(); const q = hofGras({ ...s, bauten: [{ id: 'x', art: art as Bauart, x: 0, y: 0, w: bw, h: bh, ok: true, arbeit: 0, mist: 0, reif: 3 }] }, 0); q.children.forEach(c => { c.frustumCulled = false; }); o.add(q); JZ3 = alt; } else o = f.gruppe(); } o.position.set(-bw / 2, 0, -bh / 2); const G = new THREE.Group(); G.add(o); return G; }, { von: [g * 1.9, g * 1.75 + .4, g * 2.7], auf: [0, (HOCH3[art] || .5) * .36, 0], fov: 21, grund: '#d9e2c4' });

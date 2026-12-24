@@ -69,9 +69,11 @@ function baueKleinteile(h: HautNetz) {
 }
 interface PferdNetze { koerper: THREE.BufferGeometry; halfter: THREE.BufferGeometry; sattel: THREE.BufferGeometry }
 const pferdNetze = new Map<string, PferdNetze>();
-function pferdNetz(fein: boolean, stil: number): PferdNetze {
-  const key = `${fein}${stil}`; let r = pferdNetze.get(key); if (r) return r; const b = pferdNetze.get(`${fein}${stil ? 0 : 1}`) || pferdNetze.get(`${fein}2`);
-  const h = hautNetz(), kern = (pferdKern.get(fein) || (() => { const q = hautNetz(), m = pferdForm.netz(fein ? .021 : .036, [-1.0, .04, -.42], [1.56, 2.12, .42]); for (let i = 0; i < m.p.length; i += 3) hautPunkt(q, [m.p[i], m.p[i + 1], m.p[i + 2]], [m.n[i], m.n[i + 1], m.n[i + 2]], 0, 1, gewichtP([m.p[i], m.p[i + 1], m.p[i + 2]])); q.i = m.i; baueKleinteile(q); pferdKern.set(fein, q); return q; })());
+/** Netzdichte: 0 für weit weg oder schwache Geräte, 1 normal, 2 für nahe Bilder. */
+type Detail = 0 | 1 | 2;
+function pferdNetz(d: Detail, stil: number): PferdNetze {
+  const fein = d === 2, key = `${d}${stil}`; let r = pferdNetze.get(key); if (r) return r; const b = pferdNetze.get(`${d}${stil ? 0 : 1}`) || pferdNetze.get(`${d}2`);
+  const h = hautNetz(), kern = (pferdKern.get(d) || (() => { const q = hautNetz(), m = pferdForm.netz([.054, .036, .021][d], [-1.0, .04, -.42], [1.56, 2.12, .42]); for (let i = 0; i < m.p.length; i += 3) hautPunkt(q, [m.p[i], m.p[i + 1], m.p[i + 2]], [m.n[i], m.n[i + 1], m.n[i + 2]], 0, 1, gewichtP([m.p[i], m.p[i + 1], m.p[i + 2]])); q.i = m.i; baueKleinteile(q); pferdKern.set(d, q); return q; })());
   for (const k of ['p', 'n', 'art', 'si', 'sw', 'i'] as const) h[k] = kern[k].slice(); baueHaare(h, fein, stil);
   let halfter = b?.halfter, sattel = b?.sattel;
   if (!halfter || !sattel) {
@@ -79,7 +81,7 @@ function pferdNetz(fein: boolean, stil: number): PferdNetze {
     riemen(a, pferdForm, nur, ring(1.29, 1.66, .13, .12, .82), .014, 4, .008, 3); for (const s of [1, -1]) { riemen(a, pferdForm, nur, [[1.26, 1.69, s * .12], [1.17, 1.79, s * .13], [1.07, 1.9, s * .13], [1.0, 2.03, s * .06]], .012, 4); riemen(a, pferdForm, nur, [[1.13, 1.77, s * .12], [1.08, 1.7, s * .08], [1.09, 1.66, 0]], .012, 4); } riemen(a, pferdForm, nur, [[1.0, 2.05, .07], [.985, 2.09, 0], [1.0, 2.05, -.07]], .013, 4); halfter = hautGeo(a);
     const c = hautNetz(), rumpf = (): [number, number][] => [[0, 1]], RU = new Koerper(PFERD_KEGEL.slice(0, 9)); // Decke folgt nur dem Rumpf
     const decke: { p: V3; n: V3 }[][] = []; for (let i = 0; i <= 10; i++) { const x = .36 - i * .066, zeile: { p: V3; n: V3 }[] = []; for (let j = 0; j <= 16; j++) { const w = (j / 16 - .5) * 2, tief = Math.abs(w) * .56 * (1 - .12 * Math.abs(i / 5 - 1) ** 4), s = Math.sign(w); let p: V3 = [x, 1.62 - tief * .3, w * .3]; const t0 = RU.auf([x, 1.62, 0]); const bogen = tief; p = [x, t0[1] - Math.max(0, bogen - .16) - Math.min(.16, bogen) * .3, s * Math.min(.36, .02 + bogen * 1.1)]; p = RU.auf(p, .016); zeile.push({ p, n: RU.n(...p) }); } decke.push(zeile); } hautBand(c, decke, 6, (i, j) => i === 0 || i === 10 || j === 0 || j === 16 ? .1 : 1, rumpf);
-    const SA = new Koerper([K([.2, 1.6, 0], .06, [.16, 1.585, 0], .08, .08, 0, 0), K([.16, 1.55, 0], .1, [-.12, 1.54, 0], .12, .1, 0, 0, 1.25), K([-.18, 1.6, 0], .07, [-.2, 1.62, 0], .045, .08, 0, 0, 2.2)]), sm = SA.netz(fein ? .024 : .036, [-.34, 1.04, -.44], [.34, 1.74, .44]), v0 = c.p.length / 3;
+    const SA = new Koerper([K([.2, 1.6, 0], .06, [.16, 1.585, 0], .08, .08, 0, 0), K([.16, 1.55, 0], .1, [-.12, 1.54, 0], .12, .1, 0, 0, 1.25), K([-.18, 1.6, 0], .07, [-.2, 1.62, 0], .045, .08, 0, 0, 2.2)]), sm = SA.netz([.05, .036, .024][d], [-.34, 1.04, -.44], [.34, 1.74, .44]), v0 = c.p.length / 3;
     for (let i = 0; i < sm.p.length; i += 3) hautPunkt(c, [sm.p[i], sm.p[i + 1], sm.p[i + 2]], [sm.n[i], sm.n[i + 1], sm.n[i + 2]], 5, 1, [[0, 1]]); c.i.push(...sm.i.map(i => i + v0));
     riemen(c, RU, rumpf, huelle(.22, .5, .42, .36, 1.18), .03, 5, .02, 2); for (const s of [1, -1]) { riemen(c, SA, rumpf, [[.13, 1.45, s * .3], [.12, 1.3, s * .36], [.12, 1.1, s * .4]], .013, 5, .012); const b1: { p: V3; n: V3 }[][] = []; for (let i = 0; i <= 14; i++) { const w = i / 14 * Math.PI * 2, m: V3 = [.12 + Math.sin(w) * .055, .99 + Math.cos(w) * .075 * (Math.cos(w) < 0 ? .8 : 1), s * .385]; b1.push(Array.from({ length: 5 }, (_, j) => { const q = j / 5 * Math.PI * 2, n: V3 = [Math.sin(w) * Math.cos(q), Math.cos(w) * Math.cos(q), Math.sin(q)]; return { p: plusV(m, n, .009), n }; })); } hautBand(c, b1, 7, () => 1, rumpf, true); }
     for (const s of [1, -1]) { const blatt: { p: V3; n: V3 }[][] = []; for (let i = 0; i <= 8; i++) { const t = i / 8, y = 1.52 - t * .45, br = (.1 + .055 * Math.sin(t * Math.PI * .8)) * (i === 8 ? .62 : 1), mx = .03 + t * .07; blatt.push(Array.from({ length: 7 }, (_, j) => { const w = j / 6 * 2 - 1, p = RU.auf([mx + w * br, y, s * (.16 + t * .2)], .036 - Math.abs(w) ** 6 * .012 - (i === 8 ? .01 : 0)); return { p, n: RU.n(...p) }; })); } hautBand(c, blatt, 5, (_, j) => j === 0 || j === 6 ? .8 : 1, rumpf); }
@@ -88,7 +90,7 @@ function pferdNetz(fein: boolean, stil: number): PferdNetze {
   }
   r = { koerper: hautGeo(h), halfter, sattel }; pferdNetze.set(key, r); return r;
 }
-const pferdKern = new Map<boolean, HautNetz>();
+const pferdKern = new Map<Detail, HautNetz>();
 
 // ---------------------------------------------------------------- Fell im Shader
 
@@ -151,8 +153,8 @@ const TAKT: Partial<Record<Gang, { ab: [number, number, number, number]; stand: 
 };
 class PferdFigur extends THREE.Group {
   knochen: THREE.Bone[] = []; stoffe = fellStoff(); halfter: THREE.SkinnedMesh; sattel: THREE.SkinnedMesh; sitz = new THREE.Group(); private hoehe = 0; key = '';
-  constructor(public bild: PferdBild, fein = false) {
-    super(); const r = (bild.rasse && RASSE_BILD[bild.rasse]) || {}, n = pferdNetz(fein, r.stil || 0), innen = new THREE.Group(); this.add(innen);
+  constructor(public bild: PferdBild, d: Detail = 1) {
+    super(); const r = (bild.rasse && RASSE_BILD[bild.rasse]) || {}, n = pferdNetz(d, r.stil || 0), innen = new THREE.Group(); this.add(innen);
     PK.forEach(([e, p], i) => { const b = new THREE.Bone(); const q = e < 0 ? [0, 0, 0] : PK[e][1]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.knochen.push(b); if (e >= 0) this.knochen[e].add(b); else innen.add(b); void i; }); this.updateMatrixWorld(true);
     const sk = new THREE.Skeleton(this.knochen), mach = (g: THREE.BufferGeometry) => { const m = new THREE.SkinnedMesh(g, this.stoffe); (m as unknown as { teilt: boolean }).teilt = true; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; innen.add(m); m.bind(sk, new THREE.Matrix4()); return m; };
     mach(n.koerper); this.halfter = mach(n.halfter); this.sattel = mach(n.sattel); this.sattel.visible = false; this.sitz.position.set(-.02, .42, 0); this.knochen[0].add(this.sitz); const s = PFERD_MASS * (bild.groesse || 1); innen.scale.set(s, s, s * (r.breit || 1)); if (r.kopf) this.knochen[3].scale.setScalar(r.kopf); this.faerbe(bild);

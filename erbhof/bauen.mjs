@@ -12,5 +12,6 @@ const namen = [...new Set([...js.matchAll(/\bTHREE\.(\w+)/g)].map(m => m[1]))].f
 const drei = buildSync({ stdin: { contents: `export {${namen}} from 'three'`, resolveDir: hier }, bundle: true, minify: true, format: 'iife', globalName: 'THREE', write: false, legalComments: 'inline' }).outputFiles[0].text;
 fs.mkdirSync(hier + 'dist', { recursive: true }); fs.writeFileSync(hier + 'build/three.js', drei);
 const klein = buildSync({ stdin: { contents: js, loader: 'js' }, minifyWhitespace: true, minifySyntax: true, write: false, target: 'es2021' }).outputFiles[0].text;
+fs.copyFileSync(hier + 'src/vorschau.jpg', hier + 'dist/vorschau.jpg');
 fs.writeFileSync(hier + 'dist/index.html', lies('src/seite.html').replace('/*STIL*/', () => lies('src/stil.css').trim()).replace('/*DREI*/', () => drei.replace(/<\/script/gi, '<\\/script')).replace('/*SPIEL*/', () => '"use strict";\n' + klein));
 console.log('dist/index.html', Math.round(fs.statSync(hier + 'dist/index.html').size / 1024), 'KB, three.js', Math.round(drei.length / 1024), 'KB');
