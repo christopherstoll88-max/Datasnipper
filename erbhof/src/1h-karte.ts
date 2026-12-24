@@ -38,7 +38,7 @@ const HUERDEN: Huerde[] = [
   { id: 'stamm5', name: 'Schwemmholz', art: 'stamm', x: 92, z: 7.6, dreh: 0, b: 2.2, t: .4, h: .28, wert: 'springen', ab: 0 },
   { id: 'graben1', name: 'Feldgraben', art: 'graben', x: 23.2, z: 26, dreh: -1.85, b: 16, t: 1.1, h: .1, wert: 'springen', ab: 0 },
   { id: 'graben2', name: 'Moosgraben', art: 'graben', x: -22.6, z: -16.7, dreh: 2.66, b: 9, t: 1.1, h: .1, wert: 'springen', ab: 25 },
-  { id: 'garten', name: 'Pfarrgartenhecke', art: 'hecke', x: 82.8, z: -33.4, dreh: -.25, b: 2.2, t: .5, h: .42, wert: 'springen', ab: 38 },
+  { id: 'garten', name: 'Pfarrgartenhecke', art: 'hecke', x: 82.8, z: -35.4, dreh: -.25, b: 2.2, t: .5, h: .42, wert: 'springen', ab: 38 },
   { id: 'lichtung', name: 'Gestürzte Eiche', art: 'stamm', x: -55.4, z: -35.8, dreh: 2.79, b: 2.4, t: .55, h: .5, wert: 'springen', ab: 48 },
   { id: 'warte', name: 'Torbalken der Warte', art: 'balken', x: 33.6, z: 50.6, dreh: -.95, b: 2.2, t: .4, h: .56, wert: 'springen', ab: 60 },
   { id: 'insel', name: 'Inselfurt', art: 'furt', x: 94.2, z: 2.3, dreh: 1.35, b: 1.9, t: 3, h: 0, wert: 'gehorsam', ab: 50 },

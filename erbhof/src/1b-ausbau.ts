@@ -117,7 +117,7 @@ function deckhengste(s: Spielstand): Vater[] {
 }
 const ahne = (p: Pferd): Ahne => ({ name: p.name, farbe: pferdFarbe(p), ...(p.mutter ? { mu: { name: p.mutter.name, farbe: p.mutter.farbe } } : {}), ...(p.vater ? { va: { name: p.vater.name, farbe: p.vater.farbe } } : {}) });
 function deckHindernis(s: Spielstand, p: Pferd | undefined, v?: Vater): string | null {
-  if (!p || p.art !== 'Stute') return 'Keine Stute'; if (istFohlen(p)) return 'Noch zu jung'; if (p.alter > 18) return 'Zu alt';
+  if (!p || p.art !== 'Stute') return 'Keine Stute'; if (istFohlen(p)) return 'Noch zu jung'; if (p.alter > 18) return 'Zu alt'; if (s.ritt?.p === p.id) return 'Ist unterwegs';
   if (s.traechtig.some(t => t.stute === p.id)) return 'Schon tragend'; if (!zahlBau(s, 'hengst') || !zahlBau(s, 'zucht')) return 'Zuchtstall und Hengststation nötig';
   if (s.pferde.length + s.traechtig.length >= boxen(s)) return 'Keine Box für das Fohlen'; if (p.bed.gesund < 50) return 'Erst gesund pflegen'; return v && s.taler < v.preis ? 'Zu wenig Taler' : null;
 }
@@ -135,7 +135,7 @@ function fohlen(s: Spielstand, t: { stute: string; vater: Vater }): Pferd | null
   s.pferde.push(p); if (!s.zuchtbuch.includes(f)) s.zuchtbuch.push(f); zaehl(s, 'fohlen'); merkeZeichen(s, p); merkeRasse(s, p); if (g.m === 2) { zaehl(s, 'linie'); ruf(s, 15); } else ruf(s, 4); return p;
 }
 const verkaufsPreis = (p: Pferd) => Math.round(marktPreis(p) * (istFohlen(p) ? 0.55 : 0.8 + (p.siege || 0) * 0.08) * (linie(p) ? 2 : 1) / 10) * 10;
-function verkaufHindernis(s: Spielstand, p: Pferd) { return s.stufe < 2 ? 'Ab dem Reiterhof' : p.id === 'p1' || p.id === 'p2' ? 'Gehört zur Familie' : s.traechtig.some(t => t.stute === p.id) ? 'Tragend' : s.pferde.length < 3 ? 'Wird gebraucht' : null; }
+function verkaufHindernis(s: Spielstand, p: Pferd) { return s.ritt?.p === p.id ? 'Ist unterwegs' : s.stufe < 2 ? 'Ab dem Reiterhof' : p.id === 'p1' || p.id === 'p2' ? 'Gehört zur Familie' : s.traechtig.some(t => t.stute === p.id) ? 'Tragend' : s.pferde.length < 3 ? 'Wird gebraucht' : null; }
 
 // ---------------------------------------------------------------- Turniere
 
@@ -307,5 +307,5 @@ const ALLEE_PREIS = 2000;
 function ergaenze(s: Spielstand): Spielstand {
   const neu = { personal: [], bewerber: [], einsteller: [], schleifen: [], traechtig: [], raeume: [], zuchtbuch: [], projekte: [], aufgaben: [], punkte: 0, starts: 0, feste: {}, ergebnis: null, meldung: '', decke: '#f5f0e4', ...dauerNeu(s) };
   const sauber = (v: unknown): unknown => typeof v === 'string' ? v.replace(/[<>&"]/g, '') : Array.isArray(v) ? v.map(sauber) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, sauber(w)])) : v;
-  return nachruestung({ ...neu, ...(sauber(s) as Spielstand) });
+  return rittLaden(nachruestung({ ...neu, ...(sauber(s) as Spielstand) }));
 }

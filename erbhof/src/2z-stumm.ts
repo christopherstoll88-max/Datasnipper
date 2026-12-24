@@ -1,0 +1,2 @@
+// Platzhalter, bis Landschaft und Regeln eingebaut sind.
+const klang = { wecke() { }, stelle(_o: { toene: boolean; musik: boolean; laut: number }) { }, ritt(_o: { gang: Gangart; phase: number; boden: Bodenart; tempo: number }) { }, ereignis(_a: 'schnauben' | 'wiehern' | 'absprung' | 'landung' | 'wasser' | 'fund' | 'hufeisen' | 'knopf' | 'verweigert' | 'glocke') { }, umgebung(_o: { wetter: string; jz: number; min: number; wald: number; wasser: number; dorf: number; drinnen: boolean; reitet: boolean }) { } };

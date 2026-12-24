@@ -30,20 +30,20 @@ class Hofleben {
   /** Wo ein Pferd gerade steht. */
   pferdOrt(s: Spielstand, id: string): [number, number] | null { const q = this.herde.get(id); if (q) return [q.x, q.z]; const i = s.pferde.filter(p => p.ort === 'stall').findIndex(p => p.id === id), t = boxTueren(s)[i]; return t ? [t[0], t[1] - .34] : null; }
   private ziel(s: Spielstand, l: Bauart[]): [number, number] | null { const b = s.bauten.filter(q => l.includes(q.art) && !q.arbeit), q = b[Math.floor(Math.random() * b.length)]; if (!q) return null; return FLACH.has(q.art) && q.art !== 'koppel' ? [q.x + .4 + Math.random() * (q.w - .8), q.y + .4 + Math.random() * (q.h - .8)] : [q.x + .3 + Math.random() * (q.w - .6), q.y + q.h + .45]; }
-  schritt(s: Spielstand, dt: number, zeit: number, o: { bild: MenschBild; haltung: Haltung; halt?: string; ruhe: boolean; gastgeber?: MenschBild }) {
+  schritt(s: Spielstand, dt: number, zeit: number, o: { bild: MenschBild; haltung: Haltung; halt?: string; ruhe: boolean; gastgeber?: MenschBild; ohne?: string }) {
     const w = this.w, nachtruhe = s.min > 1140 || s.min < 375;
     // Herde
     for (const p of s.pferde) {
-      const bild = pferdBild(p), dreck = klemm(1 - p.bed.sauber / 55, 0, 1); if (p.ort !== 'koppel') { this.herde.delete(p.id); continue; } const b = this.koppelVon(s, p); if (!b) continue; let q = this.herde.get(p.id);
+      if (p.id === o.ohne) { this.herde.delete(p.id); continue; } const bild = pferdBild(p), dreck = klemm(1 - p.bed.sauber / 55, 0, 1); if (p.ort !== 'koppel') { this.herde.delete(p.id); continue; } const b = this.koppelVon(s, p); if (!b) continue; let q = this.herde.get(p.id);
       const drin = (v: number, a: number, l: number) => klemm(v, a + .75, a + l - .75); if (!q || q.b !== b.id + b.x + ':' + b.y) { q = { ...laeufer(b.x + 1 + Math.random() * (b.w - 2), b.y + 1 + Math.random() * (b.h - 2), Math.random() * 6), b: b.id + b.x + ':' + b.y }; this.herde.set(p.id, q); }
       const jung = !!p.fohlen, gross = gr(p); let gang: Gang = 'grast'; if (o.halt === p.id) { q.ziel = []; q.warte = 1.5; gang = 'steht'; dreheZu(q, richtung(this.ich.x - q.x, this.ich.z - q.z), dt, 3); }
       else if (q.ziel.length) { const v = jung ? 1.5 : .62; gang = jung ? 'trab' : 'schritt'; if (geh(q, dt, v * gross, .92 / gross)) q.warte = 3 + Math.random() * 9; }
       else { gang = p.bed.futter > 92 || nachtruhe ? 'steht' : (q.warte % 5 < 3.6 ? 'grast' : 'steht'); if ((q.warte -= dt) < 0 && !o.ruhe) { const zx = drin(b.x + Math.random() * b.w, b.x, b.w), zz = drin(b.y + Math.random() * b.h, b.y, b.h); if (![...this.herde.values()].some(r => r !== q && Math.hypot(r.x - zx, r.z - zz) < .9)) q.ziel = [[zx, zz]]; else q.warte = 1; } }
       w.pferdStelle(p.id, bild, q.x, q.z, q.blick, { gang, phase: q.phase, seit: gang === 'steht' ? Math.sin(zeit * .3 + p.name.length) * .4 : 0 }, zeit + p.name.length * 3.1, dreck);
     }
-    const t = boxTueren(s); s.pferde.filter(p => p.ort === 'stall').forEach((p, i) => { if (t[i]) w.pferdStelle(p.id, pferdBild(p), t[i][0], t[i][1] - .27 * gr(p), -Math.PI / 2, { gang: 'steht', phase: 0, seit: Math.sin(zeit * .24 + i * 2) * .55, kopf: Math.sin(zeit * .4 + i) * .1 }, zeit + i * 2.7, klemm(1 - p.bed.sauber / 55, 0, 1), false, undefined, true); });
+    const t = boxTueren(s); s.pferde.filter(p => p.ort === 'stall').forEach((p, i) => { if (t[i] && p.id !== o.ohne) w.pferdStelle(p.id, pferdBild(p), t[i][0], t[i][1] - .27 * gr(p), -Math.PI / 2, { gang: 'steht', phase: 0, seit: Math.sin(zeit * .24 + i * 2) * .55, kopf: Math.sin(zeit * .4 + i) * .1 }, zeit + i * 2.7, klemm(1 - p.bed.sauber / 55, 0, 1), false, undefined, true); });
     // Menschen
-    w.menschStelle({ id: 'ich', bild: o.bild, x: this.ich.x, z: this.ich.z, blick: this.ich.blick, haltung: this.ich.ziel.length ? 'geht' : o.haltung, phase: this.ich.ziel.length ? this.ich.phase : zeit }, zeit);
+    if (!o.ohne) w.menschStelle({ id: 'ich', bild: o.bild, x: this.ich.x, z: this.ich.z, blick: this.ich.blick, haltung: this.ich.ziel.length ? 'geht' : o.haltung, phase: this.ich.ziel.length ? this.ich.phase : zeit }, zeit);
     const lauf = (id: string, bild: MenschBild, start: () => [number, number], hin: () => [number, number] | null, v: number, tut: Haltung) => {
       let l = this.team.get(id); if (!l) { const p = start(); l = laeufer(p[0], p[1]); this.team.set(id, l); } let h: Haltung = 'geht'; if (geh(l, dt, v, 1.05)) { h = tut; if ((l.warte -= dt) < 0) { l.warte = 5 + Math.random() * 9; const z = o.ruhe ? null : hin(); if (z) l.ziel = wegVon(s, l.x, l.z, z[0], z[1]); } else if (tut === 'arbeitet') dreheZu(l, Math.PI / 2, dt, 3); }
       w.menschStelle({ id, bild, x: l.x, z: l.z, blick: l.blick, haltung: h, phase: h === 'geht' ? l.phase : zeit + l.phase }, zeit);

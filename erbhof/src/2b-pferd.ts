@@ -2,12 +2,14 @@
 // Maße in Metern, Nase zeigt nach +x, Hufe bei y = 0, Widerrist bei etwa 1,6. In der Welt wird mit PFERD_MASS verkleinert.
 
 const PFERD_MASS = .5;
-interface PferdBild { fell: string; maehne: string; blesse: boolean; socken: boolean; halfter: string; groesse?: number; rasse?: string; id?: string; name?: string; zeichen?: Abzeichen }
+type Frisur = 'offen' | 'geflochten' | 'gedreht' | 'steh';
+interface PferdBild { fell: string; maehne: string; blesse: boolean; socken: boolean; halfter: string; groesse?: number; rasse?: string; id?: string; name?: string; zeichen?: Abzeichen; frisur?: Frisur; alter?: number; fohlen?: number }
 
 // Knochen: [Elternteil, Drehpunkt]
 const PK: [number, V3][] = [[-1, [0, 1.2, 0]], [0, [.46, 1.34, 0]], [1, [.75, 1.6, 0]], [2, [1.0, 1.93, 0]], [0, [-.84, 1.4, 0]], [4, [-1.0, 1.12, 0]], [5, [-1.02, .8, 0]],
   [0, [.5, 1.12, .16]], [7, [.47, .54, .155]], [8, [.465, .18, .155]], [0, [.5, 1.12, -.16]], [10, [.47, .54, -.155]], [11, [.465, .18, -.155]],
-  [0, [-.56, 1.14, .16]], [13, [-.5, .88, .165]], [14, [-.74, .54, .155]], [15, [-.7, .18, .155]], [0, [-.56, 1.14, -.16]], [17, [-.5, .88, -.165]], [18, [-.74, .54, -.155]], [19, [-.7, .18, -.155]]];
+  [0, [-.56, 1.14, .16]], [13, [-.5, .88, .165]], [14, [-.74, .54, .155]], [15, [-.7, .18, .155]], [0, [-.56, 1.14, -.16]], [17, [-.5, .88, -.165]], [18, [-.74, .54, -.155]], [19, [-.7, .18, -.155]],
+  [3, [1.0, 2.035, .052]], [3, [1.0, 2.035, -.052]], [3, [1.1, 1.74, 0]]];   // 21 und 22 Ohren (z über 0 zuerst), 23 Unterkiefer
 const K = kegelTeil;
 const BEINE_V = [K([.5, 1.12, .16], .145, [.475, .86, .165], .088, .09, 7, 0, .85), K([.475, .87, .165], .084, [.47, .56, .155], .055, .05, 7, 0), K([.474, .565, .155], .058, [.47, .5, .155], .05, .03, 8, 0), K([.468, .5, .155], .042, [.464, .2, .155], .037, .03, 8, 0), K([.462, .19, .155], .048, [.462, .185, .155], .046, .03, 8, 0), K([.47, .17, .155], .04, [.505, .075, .155], .05, .03, 9, 0)];
 const BEINE_H = [K([-.6, 1.19, .14], .235, [-.56, .93, .165], .155, .12, 13, 0, .78), K([-.52, .92, .165], .145, [-.7, .6, .157], .066, .07, 14, 0, .85), K([-.735, .575, .155], .06, [-.735, .5, .155], .053, .03, 15, 0), K([-.735, .5, .155], .048, [-.702, .2, .155], .04, .03, 15, 0), K([-.7, .19, .155], .05, [-.7, .185, .155], .048, .03, 15, 0), K([-.695, .17, .155], .042, [-.655, .075, .155], .052, .03, 16, 0)];
@@ -60,7 +62,7 @@ function baueHaare(h: HautNetz, d: Detail, stil: number) {
 function baueKleinteile(h: HautNetz) {
   for (const s of [1, -1]) {
     // Ohren
-    const o: { p: V3; n: V3 }[][] = [], fuss: V3 = [1.0, 2.035, s * .052], spitze: V3 = [1.045, 2.2, s * .085]; for (let i = 0; i <= 6; i++) { const t = i / 6, b = .036 * Math.sin(Math.min(1, t * 1.25 + .28) * Math.PI) ** .7 * (t > .98 ? 0 : 1) + .001, c = [0, 1, 2].map(k => misch(fuss[k], spitze[k], t)) as V3; o.push(Array.from({ length: 8 }, (_, j) => { const a = j / 8 * Math.PI * 2, tief = Math.cos(a) > .3 ? -.55 : 1; return { p: [c[0] + Math.cos(a) * b * .8 * tief, c[1], c[2] + Math.sin(a) * b] as V3, n: normV([Math.cos(a) * tief, .15, Math.sin(a)]) }; })); } hautBand(h, o, 0, (_, j) => j < 2 || j > 6 ? .55 : 1, () => [[3, 1]], true);
+    const o: { p: V3; n: V3 }[][] = [], fuss: V3 = [1.0, 2.035, s * .052], spitze: V3 = [1.045, 2.2, s * .085]; for (let i = 0; i <= 6; i++) { const t = i / 6, b = .036 * Math.sin(Math.min(1, t * 1.25 + .28) * Math.PI) ** .7 * (t > .98 ? 0 : 1) + .001, c = [0, 1, 2].map(k => misch(fuss[k], spitze[k], t)) as V3; o.push(Array.from({ length: 8 }, (_, j) => { const a = j / 8 * Math.PI * 2, tief = Math.cos(a) > .3 ? -.55 : 1; return { p: [c[0] + Math.cos(a) * b * .8 * tief, c[1], c[2] + Math.sin(a) * b] as V3, n: normV([Math.cos(a) * tief, .15, Math.sin(a)]) }; })); } hautBand(h, o, 0, (_, j) => j < 2 || j > 6 ? .55 : 1, () => [[s > 0 ? 21 : 22, 1]], true);
     // Augen
     const kug = (m: V3, r: number, zone: number, fl: V3, hell = 1) => { const q: { p: V3; n: V3 }[][] = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; q.push(Array.from({ length: 12 }, (_, j) => { const b = j / 12 * Math.PI * 2, n: V3 = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]; return { p: [m[0] + n[0] * r * fl[0], m[1] + n[1] * r * fl[1], m[2] + n[2] * r * fl[2]] as V3, n: normV([n[0] / fl[0], n[1] / fl[1], n[2] / fl[2]]) }; })); } hautBand(h, q, zone, () => hell, () => [[3, 1]], true); };
     const au = pferdForm.auf([1.145, 1.862, s * .1], -.012); kug(au, .034, 3, [1.05, .9, .62]); const li = pferdForm.auf([1.143, 1.888, s * .1], -.004); kug(li, .037, 0, [1.1, .34, .6], .8); const nu = pferdForm.auf([1.452, 1.566, s * .06], -.006); kug(nu, .019, 9, [.8, 1.15, .5]);
@@ -83,7 +85,7 @@ const PFERD_RUMPF = new Koerper(PFERD_KEGEL.filter(t => t.ra > .1));
 function pferdGrob(): HautNetz {
   const q = hautNetz(), m = PFERD_RUMPF.netz(.1, [-1.05, .7, -.46], [1.62, 2.2, .46]); for (let i = 0; i < m.p.length; i += 3) hautPunkt(q, [m.p[i], m.p[i + 1], m.p[i + 2]], [m.n[i], m.n[i + 1], m.n[i + 2]], 0, 1, gewichtP([m.p[i], m.p[i + 1], m.p[i + 2]])); q.i = m.i;
   for (const s of [1, -1]) { schlauch(q, [[[.508, .06, s * .155], .05], [[.468, .16, s * .155], .038], [[.463, .22, s * .155], .046], [[.468, .4, s * .155], .04], [[.472, .55, s * .155], .058], [[.478, .85, s * .163], .1]], 5, 0, gewichtP); schlauch(q, [[[-.652, .06, s * .155], .052], [[-.692, .16, s * .155], .04], [[-.7, .22, s * .155], .05], [[-.72, .4, s * .155], .046], [[-.738, .56, s * .155], .064], [[-.68, .68, s * .158], .09], [[-.58, .9, s * .163], .17, .12]], 5, 0, gewichtP); }
-  for (const s of [1, -1]) kegelRohr(q, kegelTeil([1.0, 2.03, s * .052], .034, [1.045, 2.17, s * .085], .012, 0, 3, 0), 4, 0, () => [[3, 1]]); for (const [x, z2, b] of [[.51, .155, 9], [.51, -.155, 12], [-.65, .155, 16], [-.65, -.155, 20]]) kegelRohr(q, kegelTeil([x, .08, z2], .06, [x + .012, .03, z2], .074, 0, b, 2), 6, 2, () => [[b, 1]]); return q;
+  for (const s of [1, -1]) kegelRohr(q, kegelTeil([1.0, 2.03, s * .052], .034, [1.045, 2.17, s * .085], .012, 0, 3, 0), 4, 0, () => [[s > 0 ? 21 : 22, 1]]); for (const [x, z2, b] of [[.51, .155, 9], [.51, -.155, 12], [-.65, .155, 16], [-.65, -.155, 20]]) kegelRohr(q, kegelTeil([x, .08, z2], .06, [x + .012, .03, z2], .074, 0, b, 2), 6, 2, () => [[b, 1]]); return q;
 }
 function pferdNetz(d: Detail, stil: number): PferdNetze {
   const key = `${d}${stil}`; let r = pferdNetze.get(key); if (r) return r; const b = pferdNetze.get(`${d}${stil ? 0 : 1}`) || pferdNetze.get(`${d}2`);
@@ -158,15 +160,16 @@ function abzeichenVon(p: PferdBild): Abzeichen {
   return { kopf: p.blesse ? 3 : n % 3 === 0 ? 1 : 0, beine: p.socken ? [n % 2 ? .35 : 0, .3, .55, n % 3 ? .5 : .1] : [0, 0, 0, 0], muster: (p.rasse && RASSE_BILD[p.rasse]?.muster) || hell };
 }
 
-// ---------------------------------------------------------------- Bewegung
+// ---------------------------------------------------------------- Figur
 
-type Gang = 'steht' | 'grast' | 'schritt' | 'trab' | 'galopp' | 'sprung' | 'piaffe' | 'verbeugen' | 'steigt' | 'spanisch' | 'rueck' | 'liegt';
-interface Pose { gang: Gang; phase: number; steig?: number; seit?: number; kopf?: number; sprungT?: number }
-const TAKT: Partial<Record<Gang, { ab: [number, number, number, number]; stand: number; weit: number; hub: number; wipp: number }>> = {   // Reihenfolge der Beine: vorn rechts, vorn links, hinten rechts, hinten links
-  schritt: { ab: [.25, .75, 0, .5], stand: .62, weit: .36, hub: .62, wipp: .012 }, rueck: { ab: [.5, 0, 0, .5], stand: .6, weit: .2, hub: .5, wipp: .01 }, trab: { ab: [0, .5, .5, 0], stand: .42, weit: .44, hub: 1.05, wipp: .045 }, galopp: { ab: [.62, .36, .3, .02], stand: .34, weit: .72, hub: 1.25, wipp: .06 }, piaffe: { ab: [0, .5, .5, 0], stand: .5, weit: .07, hub: 1.15, wipp: .03 }, spanisch: { ab: [0, .5, .5, 0], stand: .55, weit: .3, hub: .5, wipp: .015 },
-};
 class PferdFigur extends THREE.Group {
   knochen: THREE.Bone[] = []; stoffe = fellStoff(); koerper: THREE.SkinnedMesh; fein: Detail; halfter: THREE.SkinnedMesh; sattel: THREE.SkinnedMesh; sitz = new THREE.Group(); private hoehe = 0; key = '';
+  /** Lage der Gelenke in Ruhe, in Pferdemaßen vor PFERD_MASS. Reihenfolge wie PK. */
+  gelenk: V3[] = PK.map(k => [...k[1]] as V3);
+  /** Gesicht: lid 0 offen bis 1 zu, nuester 0 ruhig bis 1 weit. Das Maul öffnet Knochen 23, die Ohren sind Knochen 21 und 22. */
+  miene = { lid: 0, nuester: 0 };
+  /** Auslenkung des Langhaars gegen die Bewegung, in Pferdemaßen: x nach vorn, y nach oben, z zur linken Seite. */
+  schwung = { x: 0, y: 0, z: 0 };
   constructor(public bild: PferdBild, d: Detail = 1) {
     super(); const r = (bild.rasse && RASSE_BILD[bild.rasse]) || {}, n = pferdNetz(d, r.stil || 0), innen = new THREE.Group(); this.add(innen);
     PK.forEach(([e, p], i) => { const b = new THREE.Bone(); const q = e < 0 ? [0, 0, 0] : PK[e][1]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.knochen.push(b); if (e >= 0) this.knochen[e].add(b); else innen.add(b); void i; }); this.updateMatrixWorld(true);
@@ -183,24 +186,5 @@ class PferdFigur extends THREE.Group {
     (u.uFell.value as THREE.Color).set(b.fell); (u.uMaehne.value as THREE.Color).set(b.maehne); (u.uHalfter.value as THREE.Color).set(b.halfter); (u.uDecke.value as THREE.Color).set(decke); (u.uBeine.value as THREE.Vector4).set(...(z.beine as [number, number, number, number])); u.uKopf.value = z.kopf; u.uMuster.value = z.muster; u.uPunkt.value = hell(b.maehne) < hell(b.fell) * .55 && z.muster !== 1 ? 1 : 0; u.uDreck.value = klemm(dreck, 0, 1); u.uSaat.value = [...(b.id || b.name || 'x')].reduce((a, c) => a + c.charCodeAt(0) * 1.7, 0) % 37;
   }
   /** Stellt alle Knochen. phase zählt Schritte, zeit läuft immer weiter. */
-  pose(o: Pose, zeit: number) {
-    const k = this.knochen, dreh = (i: number, z: number, y = 0, x = 0) => { k[i].rotation.set(x, y, z); }, T = TAKT[o.gang], ph = o.phase - Math.floor(o.phase); (this.stoffe.userData.u as FellWerte).uWind.value = zeit * 2.2 + o.phase * 4;
-    let neig = 0, hoch = 0, hals = 0, kopf = 0; const atem = Math.sin(zeit * 1.6) * .012, B = [7, 10, 13, 17];
-    for (let i = 0; i < 4; i++) {
-      const vorn = i < 2; let a = 0, f = 0;
-      if (T) { const q = (ph + T.ab[i]) % 1, d = T.stand; if (q < d) a = T.weit * (1 - 2 * q / d); else { const t = (q - d) / (1 - d); a = -T.weit + 2 * T.weit * t * t * (3 - 2 * t); f = Math.sin(t * Math.PI) * T.hub; } if (o.gang === 'rueck') a = -a; if (o.gang === 'spanisch' && vorn && q >= d) { const t = Math.sin((q - d) / (1 - d) * Math.PI); a = 1.15 * t + a * (1 - t); f = (1 - t) * .5; } a -= vorn ? .02 : -.03; }
-      else if (o.gang === 'sprung') { const t = o.sprungT ?? .5, tuck = Math.sin(klemm(t, 0, 1) * Math.PI); if (vorn) { a = .35 + .55 * tuck - t * .2; f = 1.9 * tuck; } else { a = t < .5 ? -.75 * (1 - t) : -.5 * (1 - t) + .4 * t; f = .3 + 1.1 * glatt(.3, .75, t) * (1 - glatt(.85, 1, t)); } }
-      else if (o.gang === 'verbeugen' && vorn) { const t = o.sprungT ?? 1; a = i ? .95 * t : -.35 * t; f = i ? 0 : 1.7 * t; }
-      else if (o.gang === 'steigt') { const t = o.sprungT ?? 1; if (vorn) { a = (.7 + .15 * Math.sin(zeit * 6 + i)) * t; f = 1.5 * t; } else a = .5 * t; }
-      else if (o.gang === 'grast' && vorn) a = i ? .2 : -.12; else if (o.gang === 'steht') { a = [0, .02, -.03, .05][i]; if (i === 3) f = .12 * (Math.sin(zeit * .13 + (this.bild.name?.length || 1)) > .3 ? 1 : 0); }
-      const b = B[i]; if (vorn) { dreh(b, a + f * .22); dreh(b + 1, -f); dreh(b + 2, -f * .55 - Math.min(0, a) * .3); } else { dreh(b, a * .85 + f * .5); dreh(b + 1, -f * .75 + a * .1); dreh(b + 2, f * .78); dreh(b + 3, -f * .7 - Math.min(0, a) * .25); }
-    }
-    const w = ph * Math.PI * 2;
-    if (T) { hoch = Math.abs(Math.sin(w + .6)) * T.wipp; if (o.gang === 'schritt') { hals = Math.sin(w * 2) * .05; kopf = -hals * .4; } if (o.gang === 'galopp') { neig = Math.sin(w + 1.1) * .085; hoch = (Math.sin(w - .7) * .5 + .5) * T.wipp * 1.6; hals = -neig * .9 - .16; kopf = .1; } if (o.gang === 'trab') { hals = .02; } if (o.gang === 'piaffe' || o.gang === 'spanisch') { hals = .14; kopf = -.42; } }
-    if (o.gang === 'steht') { hals = Math.sin(zeit * .5 + 1) * .03 - .04; kopf = Math.sin(zeit * .37) * .05; } if (o.gang === 'grast') { hals = -1.18 + Math.sin(zeit * .7) * .04; kopf = .32 + Math.sin(zeit * 5) * .025; hoch = -.02; }
-    if (o.gang === 'sprung') { const t = o.sprungT ?? .5; neig = misch(.42, -.36, glatt(.15, .85, t)); hals = -.25 + .1 * t - neig * .4; kopf = .15; } if (o.gang === 'verbeugen') { const t = o.sprungT ?? 1; neig = -.36 * t; hoch = -.2 * t; hals = -.85 * t; kopf = -.25 * t; } if (o.gang === 'steigt') { const t = o.sprungT ?? 1; neig = .75 * t; hoch = .28 * t; hals = -.25 * t; kopf = -.2 * t; }
-    hals += o.kopf || 0; dreh(0, neig + (o.steig || 0), 0, 0); k[0].position.y = PK[0][1][1] + hoch + atem; const s = o.seit || 0; dreh(1, hals * .55 + atem, s * .5); dreh(2, hals * .45, s * .5); dreh(3, kopf, s * .4);
-    const sw = Math.sin(zeit * 1.3 + (this.bild.name?.length || 0)) * .12 + (Math.sin(zeit * .41) > .8 ? Math.sin(zeit * 9) * .35 : 0), tr = o.gang === 'galopp' ? -.75 : o.gang === 'trab' ? -.35 : o.gang === 'sprung' || o.gang === 'steigt' ? -.6 : o.gang === 'schritt' ? -.08 : 0; dreh(4, tr, 0, sw * .5); dreh(5, tr * .55 + Math.sin(w) * .06, 0, sw); dreh(6, tr * .3, 0, sw * 1.2);
-    if (o.gang === 'verbeugen') for (const i of [13, 17]) k[i].rotation.z -= neig * .9; if (o.gang === 'steigt') for (const i of [13, 17]) { k[i].rotation.z = -.25 * (o.sprungT ?? 1); k[i + 1].rotation.z = -.45 * (o.sprungT ?? 1); k[i + 2].rotation.z = .1; }
-  }
+  pose(o: Pose, zeit: number) { stellePferd(this, o, zeit); }
 }

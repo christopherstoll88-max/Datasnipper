@@ -1,7 +1,7 @@
 // Ein einfacher Spieler, der ausschließlich Befehle benutzt. Dient für Balance-, Inhalts- und Servertests.
 import fs from 'node:fs'; import vm from 'node:vm';
 const lies = f => fs.readFileSync(new URL('../build/' + f, import.meta.url), 'utf8');
-export const regeln = ['1-model', '1b-ausbau', '1c-inhalt', '1d-dauer', '1e-befehle', '1f-tal', '1g-wochen'].map(f => lies(f + '.js')).join('\n').replace(/"use strict";\n/g, '');
+export const regeln = ['1-model', '1b-ausbau', '1c-inhalt', '1d-dauer', '1e-befehle', '1f-tal', '1g-wochen', '1h-karte', '1i-ritt'].map(f => lies(f + '.js')).join('\n').replace(/"use strict";\n/g, '');
 /** Zeitbedarf in echten Sekunden. Minispiele nach ihrer Streckenlänge, Lesen mit 15 Zeichen je Sekunde, ein Tipp mit Weg und Balken 5 s. */
 const bot = `
 const SEK={ausritt:23,putzen:10,boden:9,turnier:24,fest:14,kunst:12,reise:26},LESEN=15;
@@ -14,6 +14,12 @@ function spieler(s,guete,o={}){
   const bau=(a,rest=80)=>{if(bauHindernis(s,a)||s.taler<BAUTEN[a].preis+rest)return;const i=BAUTEN[a];for(let y=0;y<WEG_Y;y++)for(let x=0;x<breite(s);x++)if(passt(s,x,y,i.w,i.h)){b('setz',a,x,y);merk('bau',a);return}};
   const warte=m=>{const n=Math.ceil((m-s.min)/TICK);if(n>0){for(let i=n;i>0;i-=300)b('zeit',Math.min(i,300));nat.sek+=n/4}};
   const will=()=>{const z=new Set();for(const f of s.folgen)if(!f.neu){const q=folge(f.id).teile[f.teil].ziel;if(q)z.add(q)}for(const a of s.aufgaben)z.add(a.k+':1');return [...z].map(x=>x.split(':'))};
+  // Freier Ritt: erst zu den Fundstücken, die das Pferd erreicht, dann von Hufeisen zu Hufeisen, bis es Zeit für den Heimweg ist
+  const TOR=[6.65,13.85],frei=()=>{const p=s.pferde.filter(p=>!rittHindernis(s,p.id)).sort((a,c)=>c.wert.springen-a.wert.springen)[0];if(!p||b('aufsitzen',p.id).f)return false;merk('handlung','frei');
+    let ort=TOR,weg=0;const geh=o=>{const d=Math.hypot(o[0]-ort[0],o[1]-ort[1])*1.25,t=d/(3+2*guete);weg+=d;ort=o;nat.sek+=t;nat.ritt=(nat.ritt||0)+t;b('zeit',Math.max(1,Math.round(t/4)))};
+    for(const f of fundeHeute(s)){const h=huerdeVor(f.revier,f.nr),o=FUNDORTE[f.revier][f.nr];if(h&&!kann(p,h)||(s.heute.stueck||0)>=2)continue;geh([o.x,o.z]);const r=b('fund',f.revier,f.nr);if(r.f)throw Error('Fund: '+r.f);nat.freiFund=(nat.freiFund||0)+1}
+    const soll=s.tag%3===0?9999:300+300*guete;for(let l;weg<soll&&(l=hufeisenHeute(s)).length;){const n=l.sort((i,k)=>Math.hypot(HUFEISEN_ORTE[i][0]-ort[0],HUFEISEN_ORTE[i][1]-ort[1])-Math.hypot(HUFEISEN_ORTE[k][0]-ort[0],HUFEISEN_ORTE[k][1]-ort[1]))[0];geh(HUFEISEN_ORTE[n]);const r=b('hufeisen',n);if(r.f)throw Error('Hufeisen: '+r.f);}
+    geh(TOR);const r=b('absitzen',weg,Math.floor(weg/90*guete));if(r.f)throw Error('Absitzen: '+r.f);nat.frei=(nat.frei||0)+1;nat.weg=(nat.weg||0)+weg;lesen();return true};
   for(const k of TUTORIAL)if(!tu(k.k,k.wo))throw Error('Tutorial hängt bei '+k.k);
   const tag=()=>{
     const start=nat.sek;lesen();if(o.minAmTag){const w=1+Math.floor(nat.sek/60/o.minAmTag/7);if(w>s.woche.n)b('woche',w);const z=talwocheOffen(s)[0];if(z&&!talwocheLaeuft(s)){b('talwoche',z);lesen()}}const heu=()=>{while(s.heu<Math.min(8,heuMax(s)-5)&&s.taler>=60)if(b('heukauf').f)break};heu();
@@ -45,7 +51,7 @@ function spieler(s,guete,o={}){
     }
     if(!kraft(s,'pflege').length||will().some(z=>z[0]==='putzen'))for(const p of s.pferde)if(p.bed.sauber<(will().some(z=>z[0]==='putzen')?90:60)){tu('putzen',p.id);if(s.stufe>1)break}
     if(s.stufe===1){for(const p of s.pferde)if(p.ort==='stall')tu('fuehren',p.id)}else if(!s.pferde.some(p=>p.ort==='koppel'))tu('raus','');
-    let ritte=0;for(const p of [...s.pferde].sort((a,c)=>c.bindung-a.bindung)){if(p.wert.gehorsam<45||will().some(z=>z[0]==='boden')&&s.min<1000)tu('boden',p.id);if(ritte<3&&p.bed.bewegung<85&&s.min<1000){const w=will().find(z=>z[0].startsWith('strecke_')),off=Object.keys(STRECKEN).filter(x=>!streckeZu(s,x)&&fundeVon(s,x).length<5),x=w&&!streckeZu(s,w[0].slice(8))?w[0].slice(8):off[s.tag%Math.max(1,off.length)]||'dorf';if(tu('ausritt',p.id,x)){ritte++;merk('strecke',x)}}}
+    let ritte=0;if(o.frei!==false&&s.tag%5<2&&s.min<1000&&frei())ritte++;for(const p of [...s.pferde].sort((a,c)=>c.bindung-a.bindung)){if(p.wert.gehorsam<45||will().some(z=>z[0]==='boden')&&s.min<1000)tu('boden',p.id);if(ritte<3&&p.bed.bewegung<85&&s.min<1000){const w=will().find(z=>z[0].startsWith('strecke_')),off=Object.keys(STRECKEN).filter(x=>!streckeZu(s,x)&&fundeVon(s,x).length<5),x=w&&!streckeZu(s,w[0].slice(8))?w[0].slice(8):off[s.tag%Math.max(1,off.length)]||'dorf';if(tu('ausritt',p.id,x)){ritte++;merk('strecke',x)}}}
     for(const q of s.bauten)if(q.art==='wiese')tu('maehen',q.id);for(const a of [...s.auftraege])if(a.art!=='heu'||s.heu>8)tu('auftrag',a.id);for(const f of s.funde)merk('fund',f);for(const f of s.blaetter)merk('blatt',f);for(const f of s.laender)merk('land',f);
     if(s.min<842)warte(842);const eigen=!kraft(s,'lehrer').length||will().some(z=>z[0]==='stunde');if(eigen)for(const g of [...s.gaeste].slice(0,3))for(const p of [...s.pferde].sort((a,c)=>c.bed.laune-a.bed.laune))if(tu('stunde',g.id,p.id))break;
     if(!kraft(s,'arzt').length&&s.pferde.some(p=>p.hufe<30))b('bestell','schmied');for(const f of s.zuchtbuch)merk('farbe',f);for(const f of s.muster)merk('muster',f);for(const f of s.erfolge)merk('erfolg',f);for(const f of s.pokale)merk('pokal',f.ebene);for(const k in s.kinder)for(let i=0;i<kindAbzeichen(s,k);i++)merk('abzeichen',k+i);
