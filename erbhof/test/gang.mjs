@@ -2,7 +2,7 @@
 // Je Gangart 96 Bilder im Takt: Reihenfolge des Auffußens, Stützen, Schwebe, Hufe über dem Boden, kein Rutschen. Danach Gangwechsel bei 60 und bei 15 Bildern je Sekunde.
 import * as THREE from 'three'; import fs from 'node:fs'; const hier = new URL('..', import.meta.url).pathname, viel = process.argv.length > 2;
 const js = fs.readdirSync(hier + 'build').filter(f => /^(1.*|2a-form|2b.*)\.js$/.test(f)).sort().map(f => fs.readFileSync(hier + 'build/' + f, 'utf8')).join('\n').replace(/"use strict";\n/g, '');
-const { PferdFigur, schrittWeg, gangStand, PFERD_MASS } = new Function('THREE', js + '\nreturn { PferdFigur, schrittWeg, gangStand, PFERD_MASS };')(THREE);
+const { PferdFigur, schrittWeg, taktVor, gangStand, PFERD_MASS } = new Function('THREE', js + '\nreturn { PferdFigur, schrittWeg, taktVor, gangStand, PFERD_MASS };')(THREE);
 /** Grenzen in Pferdemaßen (1 = ein Meter am Pferd der Größe 1): steht ab dieser Höhe, tiefster Punkt unter dem Boden, Rutschen je Stütze. */
 const STEHT = .005, UNTER = -.004, RUTSCH = .004, BILDER = 96;
 // Was die Gangart ausmacht: Reihenfolge ab dem hinteren linken Huf (VR vorn rechts, HL hinten links, + heißt zugleich), stehende Hufe [wenigste, meiste], Anteil Schwebe [von, bis]
@@ -53,5 +53,13 @@ for (const [name, bild] of PFERDE) for (const fps of [60, 15]) {
     t += dt; u += Math.max(-dt * 7, Math.min(dt * 3.6, soll * wu - u)); const gang = nachTempo(u / wu); x += u * dt; if (gang !== 'steht') ph += Math.abs(u * dt / schrittWeg(gang, bild.groesse, u)); f.position.set(x, 0, 0); f.pose({ gang, phase: ph, tempo: u }, t); const l = P.lage(); r.bild(l, `${gang} bei ${t.toFixed(1)} s`); tief = Math.min(tief, ...l.map(q => q.y)); drehung(f, alt, (d, i) => { if (t > .2 && d > schnell) { schnell = d; wer = `Knochen ${i}, ${gang} bei ${t.toFixed(2)} s`; } });
   }
   const w = `${name} Wechsel ${fps}/s: `; console.log(name.padEnd(14), String(fps).padEnd(9), pruefe(tief >= UNTER * 2, w + `Huf ${mm(tief)} mm tief`) + mm(tief) + ' mm', pruefe(r.max <= RUTSCH * 3, w + `${r.wer} rutscht ${mm(r.max)} mm`) + mm(r.max) + ' mm', pruefe(schnell < normal * 1.35, w + `${wer} dreht ${(schnell * 57.3).toFixed(0)}° in einem Bild, sonst ${(normal * 57.3).toFixed(0)}°`) + `${(schnell * 57.3).toFixed(0).padStart(4)}° statt ${(normal * 57.3).toFixed(0)}° (${wer})`);
+}
+// Kurven: Geradeaus sieht man nicht, ob die stehenden Hufe auch die Drehung mitmachen. Lenken wie im Ritt, im Galopp mit Handwechsel, dazu Wenden auf der Stelle. Der Huf dreht sich um die Zehe, ein Punkt daneben wandert dabei etwas mit: hier gilt die doppelte Grenze.
+console.log('\nKurven                           Bilder/s   tiefster   Rutschen');
+const KURVEN = [['Volte im Schritt', 1.05, () => 1.8], ['Schlangen im Trab', 2.45, t => 1.4 * Math.sin(t * 1.3)], ['Schlangen im Galopp', 4.4, t => 1.1 * Math.sin(t * .9)], ['Wenden im Stand', 0, t => t % 3 > 2.5 ? 0 : Math.floor(t / 3) % 2 ? -1.8 : 1.8]];
+for (const [name, bild] of PFERDE) for (const [n, v, dreh] of KURVEN) for (const fps of [60, 15]) {
+  const P = pferd(bild), { f } = P, r = new Rutsche(), u = v * Math.sqrt(bild.groesse), dt = 1 / fps; let x = 0, z = 0, b = 0, ph = 0, hand = 1, tief = 9;
+  for (let i = 0; i < 14 * fps; i++) { const t = i * dt, d = dreh(t), gang = v ? nachTempo(v) : d ? 'schritt' : 'steht'; if (Math.abs(d) > .4) hand = d < 0 ? 1 : -1; b += d * dt; x += Math.cos(b) * u * dt; z -= Math.sin(b) * u * dt; ph += taktVor(gang, bild.groesse, u, dt, d); f.position.set(x, 0, z); f.rotation.y = b; f.pose({ gang, phase: ph, tempo: u, hand }, t); const l = P.lage(); r.bild(l, `${gang} bei ${t.toFixed(1)} s`); tief = Math.min(tief, ...l.map(q => q.y)); }
+  const w = `${name} ${n} ${fps}/s: `; console.log(name.padEnd(8), n.padEnd(23), String(fps).padEnd(9), pruefe(tief >= UNTER, w + `Huf ${mm(tief)} mm tief`) + mm(tief) + ' mm', pruefe(r.max <= RUTSCH * 2, w + `${r.wer} rutscht ${mm(r.max)} mm`) + mm(r.max) + ' mm');
 }
 if (klage.length) console.log('\n' + klage.join('\n')); console.log(`\nVerschiedene Körperformen geprüft: ${FORMEN.size} von ${PFERDE.length}${FORMEN.size < PFERDE.length ? ' (der Rest ist nur anders groß)' : ''}`); console.log(fehler ? `\n${fehler} Fehler` : '\nAlles in Ordnung'); process.exit(fehler ? 1 : 0);

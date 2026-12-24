@@ -34,6 +34,8 @@ const GANG_NORM: Partial<Record<Gang, number>> = { schritt: .85, toelt: 2.4, tra
 const GANG_TAKT: Partial<Record<Gang, (v: number) => number>> = { schritt: v => .4 + v * .78, toelt: v => 1.3 + v * .3, trab: v => .98 + v * .24, galopp: v => 1.15 + v * .2, renn: v => 1.4 + v * .155, rueck: v => .45 + v * .7, piaffe: () => .95, passage: () => .95, spanisch: v => .35 + v * .6, bockt: () => 1.5 };
 /** Weg in Welteinheiten je vollem Takt (alle vier Beine einmal). Wer phase um Weg / schrittWeg weiterzählt, dessen Hufe rutschen nicht. Kleine Pferde machen kürzere, schnellere Tritte. */
 function schrittWeg(gang: Gang, groesse = 1, tempo?: number): number { const f = GANG_TAKT[gang]; if (!f) return .8 * groesse; const w = Math.sqrt(groesse), v = tempo === undefined ? GANG_NORM[gang]! : tempo / w; return groesse * v / f(Math.abs(v)); }
+/** So viele Takte vergehen in dt Sekunden bei Tempo v (Welteinheiten je Sekunde): phase += taktVor(…). dreh ist die Drehung in rad je Sekunde, damit die Beine auch beim Wenden auf der Stelle mittreten. */
+const taktVor = (gang: Gang, groesse: number, v: number, dt: number, dreh = 0): number => { const w = Math.sqrt(groesse), f = GANG_TAKT[gang]; return f ? dt / w * f(Math.max(Math.abs(v), Math.abs(dreh) * .45 * groesse) / w) : 0; };
 /** Wann im Takt welcher Huf aufkommt und wie schwer, für den Hufklang: [Taktpunkt, Gewicht]. */
 const hufschlag = (gang: Gang): [number, number][] => { const t = TAKT[gang]; return t ? t.auf.map((a, i) => [a, i < 2 ? 1 : .8] as [number, number]).sort((a, b) => a[0] - b[0]) : []; };
 /** Wie hoch es die Reiterin im Takt hebt, 0 bis 1: Leichttraben, Wiegen im Galopp, leichter Sitz. */
@@ -219,7 +221,7 @@ function stellePferd(f: PferdFigur, o: Pose, zeit: number, dtVon?: number) {
   let inLuft = 0; for (const b of S.beine) if (b.luft) inLuft++; S.fehlt = 0;
   for (let i = 0; i < 4; i++) {
     const b = S.beine[i], h = i >> 1, vorn = h === 0, zeh = M.zeh[i]; let sink = 0;
-    if (!b.luft && !neu) { const ax = zeh[0] + b.x - (laeuft ? gx : geht ? dp * S.weg : 0), az = zeh[2] + b.z - (laeuft ? gz : 0); b.x = klemm(ax * cd - az * sd - zeh[0], -1.2, 1.2); b.z = klemm(ax * sd + az * cd - zeh[2], -.7, .7); }
+    if (!b.luft && !neu) { const ax = zeh[0] + b.x, az = zeh[2] + b.z; b.x = klemm(ax * cd - az * sd * sq / s - (laeuft ? gx : geht ? dp * S.weg : 0) - zeh[0], -1.2, 1.2); b.z = klemm(ax * sd * s / sq + az * cd - (laeuft ? gz : 0) - zeh[2], -.7, .7); } // erst drehen, dann schieben: gx und gz sind schon im neuen Blick gemessen
     if (T) {
       const d = strecke(h), L = S.weg * d, q = bruch(p - T.auf[hand < 0 ? i ^ 1 : i]), xc = T.vor[h] + (vorn ? 0 : .16 * S.brems), xl = xc + L / 2, quer = laeuft && dt > 0 && dp > 1e-4 ? klemm(S.vz * dt / dp * d / 2, -.3, .3) : 0, zl = zeh[2] * (T.schmal - 1) + quer, roll0 = (x: number, ph: number) => stufe(.7, 1, Math.abs(L) > .2 ? klemm((xl - x) / L, 0, 1) : ph / d);
       const ab = (ueber: number) => { b.luft = true; b.spaet = false; b.u = ueber / (1 - d); b.xs = b.x + S.weg * ueber; b.zs = b.z; b.ks = b.kipp; }, km = 1 - Math.exp(-dt * 12); b.hub += (T.hub[h] - b.hub) * (neu ? 1 : km); b.knick += (T.knick[h] - b.knick) * (neu ? 1 : km);
@@ -232,7 +234,7 @@ function stellePferd(f: PferdFigur, o: Pose, zeit: number, dtVon?: number) {
       if (gang === 'spanisch' && vorn && b.luft) { const v = stufe(.04, .42, b.u) * (1 - stufe(.6, .97, b.u)), l = M.vL[0] + M.vL[1]; b.x = misch(b.x, g[7][0] + RX + .33 + l * .95 - zeh[0], v); b.y = misch(b.y, g[7][1] + RY - l * .3, v); b.kipp = misch(b.kipp, 1, v); }
     } else {
       const tx = S.stell[i] + (vorn ? 0 : .2 * S.brems), tz = 0; if (neu) { b.x = tx; b.z = tz; b.y = b.kipp = 0; b.luft = false; b.u = 1; }
-      if (!b.luft) { const weit = Math.hypot(b.x - tx, b.z - tz); b.kipp *= Math.exp(-dt * 22); b.y = 0; if (weit > .05 && (inLuft === 0 || weit > .42 && inLuft < 2) && I[KN.B0 + i * 5] < .5) { inLuft++; b.luft = true; b.u = 0; b.xs = b.x; b.zs = b.z; b.ks = b.kipp; b.tritt = .26 + .25 * Math.min(1, weit); b.hub = .05 + .1 * Math.min(1, weit); b.knick = .5; } }
+      if (!b.luft) { const weit = Math.hypot(b.x - tx, b.z - tz); b.kipp *= Math.exp(-dt * 22); b.y = Math.max(0, Math.sin(b.kipp)) * M.huf[i]; if (weit > .05 && (inLuft === 0 || weit > .42 && inLuft < 2) && I[KN.B0 + i * 5] < .5) { inLuft++; b.luft = true; b.u = 0; b.xs = b.x; b.zs = b.z; b.ks = b.kipp; b.tritt = .26 + .25 * Math.min(1, weit); b.hub = .05 + .1 * Math.min(1, weit); b.knick = .5; } }
       if (b.luft) { if (wechsel) b.tritt = .26; b.u += dt / (b.tritt || .3); if (b.u >= 1) { b.luft = false; b.x = tx; b.z = tz; b.y = b.kipp = 0; } else schwinge(b, b.u, tx, tz, 0, 0, vorn, M.huf[i]); }
       if (I[KN.B0 + i * 5] > .97) { b.luft = gang === 'sprung' || gang === 'steigt' || gang === 'verbeugen' && vorn; b.x = tx; b.z = tz; b.u = b.luft ? vorn ? .85 : .5 : 1; b.xs = tx; b.zs = tz; b.ks = -.5; b.tritt = .3; if (!b.luft) b.y = b.kipp = 0; }
     }
