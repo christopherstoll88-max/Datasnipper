@@ -170,7 +170,7 @@ function freiarbeit(s: Spielstand, p: Pferd, guete: number): string {
 /** Ein Teil für die Sattelkammer. frei: Weg dorthin, wenn man es nicht kaufen kann („sieg:land“). Nichts davon macht ein Pferd besser, nur schöner. */
 interface ZeugInfo { art: Zeugart; name: string; form: string; farbe: string; farbe2?: string; muster?: string; preis?: number; gold?: number; frei?: string; ab?: number; info?: string }
 const HOFZEUG: Zeug = { sattel: 's_hof', trense: 't_hof', schabracke: 'd_hof', gamaschen: 'g_ohne', halfter: 'h_hof' };
-const ZEUGARTEN: [Zeugart, string][] = [['sattel', 'Sattel'], ['trense', 'Trense'], ['schabracke', 'Schabracke'], ['gamaschen', 'Beine'], ['halfter', 'Halfter']];
+const ZEUGARTEN: [Zeugart, string][] = [['sattel', 'Sattel'], ['trense', 'Trense'], ['schabracke', 'Decke'], ['gamaschen', 'Beine'], ['halfter', 'Halfter']];
 const FRISUREN: Record<Frisur, string> = { offen: 'Offen', geflochten: 'Geflochten', gedreht: 'Gedreht', steh: 'Stehmähne' };
 const ZEUG: Record<string, ZeugInfo> = {
   s_hof: { art: 'sattel', name: 'Hofsattel', form: 'vielseitig', farbe: '#7a4526', info: 'Hat schon Adelheid getragen. Also umgekehrt.' },
@@ -258,6 +258,8 @@ function zeugBild(p: { zeug?: Partial<Zeug>; halfter?: string; decke?: string })
   const teil = (a: Zeugart): ZeugTeil => { const id = p.zeug?.[a] || HOFZEUG[a], z = ZEUG[id] || ZEUG[HOFZEUG[a]], farbe = id === 'h_hof' ? p.halfter || z.farbe : id === 'd_hof' ? p.decke || z.farbe : z.farbe; return { form: z.form, farbe, ...(z.farbe2 ? { farbe2: z.farbe2 } : {}), ...(z.muster ? { muster: z.muster } : {}) }; };
   return { sattel: teil('sattel'), trense: teil('trense'), schabracke: teil('schabracke'), gamaschen: teil('gamaschen'), halfter: teil('halfter') };
 }
+/** Was das Pferd gerade am Leib hat: gesattelt oder nur im Halfter. Was fehlt, wird nicht gezeichnet. */
+function zeugAm(p: { zeug?: Partial<Zeug>; halfter?: string; decke?: string }, gesattelt: boolean): Partial<Record<Zeugart, ZeugTeil>> { const { halfter, gamaschen, ...rest } = zeugBild(p); return gesattelt ? { ...rest, ...(gamaschen.form === 'keine' ? {} : { gamaschen }) } : { halfter }; }
 /** Sattelzeug aus fremder Hand: nur bekannte Teile an der richtigen Stelle. voll ergänzt das einfache Zeug. */
 function zeugSauber(q: Partial<Zeug> | undefined, voll: boolean): Partial<Zeug> { const l = ZEUGARTEN.map(([a]) => { const id = q?.[a]; return [a, typeof id === 'string' && ZEUG[id]?.art === a ? id : HOFZEUG[a]] as const; }); return Object.fromEntries(voll ? l : l.filter(([a, id]) => id !== HOFZEUG[a])); }
 const frisurOk = (f: unknown): f is Frisur => typeof f === 'string' && f in FRISUREN;
@@ -283,7 +285,7 @@ function wesenLaden(s: Spielstand, alt: boolean): Spielstand {
 // ---------------------------------------------------------------- Kapitel 9: Der siebte Umschlag
 
 /** Stellen im Tal, an denen das Kapitel spielt. r: so nah muss das Pferd heran. */
-const UMSCHLAG_ORTE: Record<string, { name: string; x: number; z: number; r: number }> = { schule: { name: 'Dorfplatz', x: DORF_ORT[0], z: DORF_ORT[1], r: 7 }, furt: { name: 'Furt', x: -10.2, z: -2.4, r: 3.2 }, warte: { name: 'Alte Warte', x: 31.8, z: 48.8, r: 3.6 }, buche: { name: 'Hohle Buche', x: -47.6, z: -36.8, r: 4 }, bruecke: { name: 'Schlossbrücke', x: -3.3, z: -4.2, r: 3.4 } };
+const UMSCHLAG_ORTE: Record<string, { name: string; x: number; z: number; r: number }> = { schule: { name: 'Dorfplatz', x: DORF_ORT[0], z: DORF_ORT[1], r: 7 }, furt: { name: 'Furt', x: -10.2, z: -2.4, r: 3.2 }, warte: { name: 'Alte Warte', x: 31.8, z: 48.8, r: 3.6 }, buche: { name: 'Hohle Buche', x: -47.6, z: -36.8, r: 4 }, bruecke: { name: 'Schlossbrücke', x: -3.3, z: -2.6, r: 3.4 } };
 Object.setPrototypeOf(UMSCHLAG_ORTE, null);
 /** Nach so vielen Tagen rückt jemand mit der Lösung heraus. */
 const TIPP_NACH = 2;
