@@ -52,7 +52,7 @@ class GangStand {
   beine: Bein[] = [0, 1, 2, 3].map(() => ({ phi: 0, luft: false, x: 0, y: 0, z: 0, kipp: 0, xs: 0, zs: 0, ks: 0, u: 0, hub: .1, knick: 1, sink: 0, tritt: 0, q: 0, spaet: false, trag: 1 }));
   ist = new Float64Array(KN.ZAHL); ziel = new Float64Array(KN.ZAHL); rest = new Float64Array(KN.ZAHL); restV = new Float64Array(KN.ZAHL); weich = 8;
   mass: PferdMass | null = null; keim: number; ohr = [0, 1].map(() => ({ z: .15, d: .1, nz: .15, nd: .1, t: 0 })); blinz = 0; wedelT = 0; wedelW = 0; wedelZ = 0; warteT = 0; mal = 0;
-  sx = 0; sy = 0; sz = 0; svx = 0; svy = 0; svz = 0; q = [0, 0, 0, 0, 0, 0]; qv = [0, 0]; altY = 0; altVY = 0; altVX = 0; altKR = 0; stell: number[] = [0, .02, -.03, .05]; stellT = 0; fehlt = 0;
+  sx = 0; sy = 0; sz = 0; svx = 0; svy = 0; svz = 0; q = [0, 0, 0, 0, 0, 0]; qv = [0, 0]; altY = 0; altVY = 0; altVX = 0; altKR = 0; stell: number[] = [0, .02, -.03, .05]; stellT = 0; teil = 0; teilAlt = 0; fehlt = 0;
   keim0: number;
   constructor(keim: number) { this.keim = keim; this.keim0 = keim % 997 / 71; this.blinz = 1.2 + this.zufall() * 4; this.wedelT = 2 + this.zufall() * 6; }
   zufall() { this.keim = (this.keim * 16807 + 11) % 2147483647; return this.keim / 2147483647; }
@@ -126,7 +126,7 @@ function haltungGang(Z: Float64Array, M: PferdMass, S: GangStand, gang: Gang, p:
 
 /** Haltung in Ruhe. t zählt die Sekunden seit Beginn, r die bis zum Ende. Setzt auch die Standplätze der Hufe. */
 function haltungRuhe(Z: Float64Array, M: PferdMass, g: V3[], S: GangStand, ruhe: Ruhe | undefined, t: number, r: number, o: Pose, zeit: number, st: PferdStimmung) {
-  const n = S.keim0, st4 = S.stell, a = zeit * .5 + n; for (let i = 0; i < 4; i++) st4[i] = [0, .03, -.03, .06][(i + (S.stellT & 1)) % 4 | 0]; void st;
+  const n = S.keim0, st4 = S.stell, a = zeit * .5 + n; S.teil = 0; for (let i = 0; i < 4; i++) st4[i] = [0, .03, -.03, .06][(i + (S.stellT & 1)) % 4 | 0]; void st;
   // Stehen: Hals etwas unter der Waagerechten, kleines Wiegen von Bein zu Bein
   Z[KN.H1] = -.13 + Math.sin(a) * .02; Z[KN.H2] = -.07; Z[KN.K] = .02 + Math.sin(zeit * .37 + n) * .03; Z[KN.ROLL] = Math.sin(zeit * .23 + n) * .008; Z[KN.X] = Math.sin(zeit * .19 + n * 2) * .008;
   switch (ruhe) {
@@ -134,7 +134,7 @@ function haltungRuhe(Z: Float64Array, M: PferdMass, g: V3[], S: GangStand, ruhe:
       const z = t * .9 + n, b = bruch(z), ruck = stufe(.55, .7, b) * (1 - stufe(.72, 1, b)), weg = Math.sin(t * .31 + n) * .6 + Math.sin(t * .13 + n * 3) * .4, m = Math.floor(t / 6.5 + n) & 1; st4[0] = m ? .2 : -.16; st4[1] = m ? -.16 : .2; Z[KN.NICK] = -.045; Z[KN.Y] = -.03; Z[KN.H1] = -1.05; Z[KN.H2] = -.3; Z[KN.HY] = weg * .26; Z[KN.KY] = weg * .12;
       maulZu(Z, M, g, M.zeh[0][0] + .3 + ruck * -.03, .03 + ruck * .035, -.74 + ruck * .09); Z[KN.KR] = Math.sin(t * 1.1 + n) * .05; Z[KN.MAUL] = .05 + .1 * Math.max(0, Math.sin(b * Math.PI * 2)); Z[KN.NUE] = .15; Z[KN.LID] = .12; break; }
     case 'doesen': { // Hinterbein entlastet: Zehe auf dem Boden, Hüfte fällt ab, Hals sinkt, Unterlippe hängt
-      const i = (Math.floor(t / 38 + n) & 1) + 2, s = i === 2 ? 1 : -1, nick = Math.max(0, Math.sin(t * .21 + n)) ** 6; Z[KN.ROLL] = .055 * s; Z[KN.Y] = -.022; Z[KN.NICK] = .02; Z[KN.X] = -.015; Z[KN.H1] = -.5 - nick * .1 + Math.sin(t * .8) * .012; Z[KN.H2] = -.12 - nick * .06; Z[KN.K] = .2 - nick * .1; Z[KN.MAUL] = .13; Z[KN.LID] = .8 + .2 * stufe(-.2, .4, Math.sin(t * .17 + n)); Z[KN.HY] = Math.sin(t * .1 + n) * .08; st4[i] = 0; st4[5 - i] = -.02; frei(Z, i, .17, .004, -.62, -.02 * s); Z[KN.OW] = .85; Z[KN.OZ] = .45; Z[KN.OD] = .95; break; }
+      const i = (Math.floor(t / 38 + n) & 1) + 2, s = i === 2 ? 1 : -1, nick = Math.max(0, Math.sin(t * .21 + n)) ** 6; S.teil = i; Z[KN.ROLL] = .055 * s; Z[KN.Y] = -.022; Z[KN.NICK] = .02; Z[KN.X] = -.015; Z[KN.H1] = -.5 - nick * .1 + Math.sin(t * .8) * .012; Z[KN.H2] = -.12 - nick * .06; Z[KN.K] = .2 - nick * .1; Z[KN.MAUL] = .13; Z[KN.LID] = .8 + .2 * stufe(-.2, .4, Math.sin(t * .17 + n)); Z[KN.HY] = Math.sin(t * .1 + n) * .08; st4[i] = 0; st4[5 - i] = -.02; frei(Z, i, .17, .004, -.62, -.02 * s); Z[KN.OW] = .85; Z[KN.OZ] = .45; Z[KN.OD] = .95; break; }
     case 'fellpflege': { // Kopf am Widerrist des Nachbarn, knabbern
       const s = Math.sign(o.seit || 1), k = Math.sin(t * 13), v = Math.sin(t * .9 + n) * .5 + Math.sin(t * .37) * .5; Z[KN.H1] = -.1 + v * .05; Z[KN.H2] = -.1; Z[KN.K] = -.05 + k * .03; Z[KN.HY] = s * (.95 + v * .07); Z[KN.KY] = s * .5; Z[KN.KR] = s * .12; Z[KN.MAUL] = .08 + .06 * k; Z[KN.X] = .02 * v; Z[KN.LID] = .5; Z[KN.OW] = .7; Z[KN.OZ] = .35; Z[KN.OD] = .8; Z[KN.NUE] = .3; break; }
     case 'schuetteln': { // läuft vom Kopf zum Schweif durch
@@ -145,7 +145,7 @@ function haltungRuhe(Z: Float64Array, M: PferdMass, g: V3[], S: GangStand, ruhe:
       const i = n % 1 > .5 ? 1 : 0, s = i ? -1 : 1, v = Math.sin(t * 9); st4[i] = .3; st4[1 - i] = -.06; Z[KN.NICK] = -.05; Z[KN.Y] = -.03; Z[KN.X] = -.03; Z[KN.HY] = s * .2; Z[KN.KY] = s * .12; Z[KN.H1] = -1; Z[KN.H2] = -.3; maulZu(Z, M, g, M.zeh[0][0] + .12 + v * .02, .5 + v * .085, -.95 + v * .1); Z[KN.KR] = s * .35; Z[KN.LID] = .7; Z[KN.OW] = .7; Z[KN.OZ] = .6; Z[KN.OD] = .6; break; }
     case 'fliegen': { // Schweif schlägt, die Haut zuckt, ein Huf stampft auf, der Kopf wirft
       const u = bruch(t / 2.6), i = Math.floor(t / 2.6) % 2 ? 2 : 1, w = stufe(.08, .16, u) * (1 - stufe(.3, .42, u)), h2 = stufe(.5, .56, u) * (1 - stufe(.66, .8, u)); Z[KN.SX] = Math.sin(t * 6.2) * (1.05 + .3 * Math.sin(t * 1.7)); Z[KN.S1] = -.25; Z[KN.S2] = -.2; Z[KN.ROLL] = Math.sin(t * 55) * .012 * stufe(.2, .5, Math.sin(t * 2.9)); Z[KN.HY] = h2 * .7 * (i === 2 ? 1 : -1); Z[KN.H1] = -.12 - h2 * .12; Z[KN.K] = Math.sin(t * 21) * .14 * h2; Z[KN.KR] = Math.sin(t * 19) * .2 * h2; if (w > 0) frei(Z, i, .06, .3 * w, -.8 * w, 0, 1); else frei(Z, i, 0, 0, 0, 0, 0); Z[KN.OW] = .6; Z[KN.OZ] = .7 + .2 * Math.sin(t * 17); Z[KN.OD] = .5; break; }
-    case 'gaehnen': { const e = stufe(.2, 1.1, t) * (1 - stufe(2.7, 3.6, t)), v = Math.sin(t * 3.4) * e; Z[KN.H1] = -.24 + e * .02; Z[KN.H2] = -.1 + .08 * e; Z[KN.K] = .06 + .42 * e; Z[KN.KR] = v * .16; Z[KN.HY] = v * .08; Z[KN.MAUL] = .04 + .62 * e; Z[KN.LID] = .3 + .65 * e; Z[KN.NUE] = .5 * e; Z[KN.OW] = .9; Z[KN.OZ] = .3 + .55 * e; Z[KN.OD] = .8; break; }
+    case 'gaehnen': { const e = stufe(.2, 1.1, t) * (1 - stufe(2.7, 3.6, t)), v = Math.sin(t * 3.4) * e; Z[KN.H1] = -.24 + e * .02; Z[KN.H2] = -.1 + .08 * e; Z[KN.K] = .06 + .42 * e; Z[KN.KR] = v * .16; Z[KN.HY] = v * .08; Z[KN.MAUL] = .04 + .42 * e; Z[KN.LID] = .3 + .65 * e; Z[KN.NUE] = .5 * e; Z[KN.OW] = .9; Z[KN.OZ] = .3 + .55 * e; Z[KN.OD] = .8; break; }
     case 'flehmen': { const e = stufe(.3, 1.2, t) * (1 - stufe(Math.max(1.3, t + r - 1.1), Math.max(1.4, t + r - .1), t)); Z[KN.H1] = -.1 + .3 * e; Z[KN.H2] = -.06 + .16 * e; Z[KN.K] = .05 + .5 * e + Math.sin(t * 1.9) * .03 * e; Z[KN.HY] = Math.sin(t * 1.1) * .1 * e; Z[KN.MAUL] = .13 * e; Z[KN.NUE] = e; Z[KN.LID] = .45 * e; Z[KN.OW] = .8; Z[KN.OZ] = .35; Z[KN.OD] = .75; break; }
     case 'schauen': { // Kopf hoch, Ohren gespitzt, wendet den Blick ruckweise
       const u = t / 2.4 + n, k0 = Math.floor(u), w = (i: number) => (i & 1 ? 1 : -1) * (.15 + .75 * rausch(i * 3.7 + Math.floor(n * 50))), q = w(k0) + (w(k0 + 1) - w(k0)) * stufe(.72, .92, u - k0); Z[KN.H1] = .2; Z[KN.H2] = .14; Z[KN.K] = -.1; Z[KN.HY] = q * .75; Z[KN.KY] = q * .35; Z[KN.NICK] = .015; Z[KN.NUE] = .7; Z[KN.S1] = -.3; Z[KN.OW] = .9; Z[KN.OZ] = -.08; Z[KN.OD] = .02; st4[0] = .08; st4[1] = -.05; break; }
@@ -155,7 +155,7 @@ function haltungRuhe(Z: Float64Array, M: PferdMass, g: V3[], S: GangStand, ruhe:
 }
 /** Hinlegen in drei Sekunden: erst die Vorderbeine, dann die Hinterhand. Aufstehen umgekehrt: Vorderbeine strecken, dann drückt die Hinterhand hoch. l von 0 (steht) bis 1 (liegt), auf: Weg zurück. */
 function liegeStufe(Z: Float64Array, M: PferdMass, l: number, auf: boolean, s: number) {
-  const T = M.tief - .37, vorn = auf ? spur(l, [[0, 0], [.3, .02], [.62, .42], [1, 1]]) : spur(l, [[0, 0], [.4, .62], [.7, .86], [1, 1]]), hint = auf ? spur(l, [[0, 0], [.35, .55], [.55, .95], [1, 1]]) : spur(l, [[0, 0], [.4, .16], [.8, .9], [1, 1]]);
+  const T = M.tief - .35, vorn = auf ? spur(l, [[0, 0], [.3, .02], [.62, .42], [1, 1]]) : spur(l, [[0, 0], [.4, .62], [.7, .86], [1, 1]]), hint = auf ? spur(l, [[0, 0], [.35, .55], [.55, .95], [1, 1]]) : spur(l, [[0, 0], [.4, .16], [.8, .9], [1, 1]]);
   const dv = -T * vorn, dh = -T * hint; Z[KN.Y] = (dv + dh) / 2; Z[KN.NICK] = Math.asin(klemm((dv - dh) / 1.08, -.8, .8)); Z[KN.X] = -.2 * stufe(0, 1, l); Z[KN.TF] = 0; Z[KN.ROLL] = .1 * s * stufe(.75, 1, l);
   const fv = auf ? stufe(.55, .85, l) : stufe(.05, .3, l), fh = auf ? stufe(.35, .7, l) : stufe(.35, .75, l);
   // Vorderbeine: Karpus am Boden, Röhre darunter eingeschlagen. Beim Aufstehen stemmen sie sich schräg nach vorn.
@@ -168,7 +168,7 @@ function liegeHaltung(Z: Float64Array, M: PferdMass, g: V3[], S: GangStand, t: n
 const WAELZ_DAUER = 15.5;
 /** Wälzen: hinlegen, auf die Seite, auf dem Rücken scheuern, zurück, aufstehen, schütteln. */
 function waelzHaltung(Z: Float64Array, M: PferdMass, g: V3[], S: GangStand, t: number, zeit: number) {
-  const s = S.keim0 % 1 > .5 ? 1 : -1; if (t > 13.4) { haltungRuhe(Z, M, g, S, 'schuetteln', t - 13.4, 9, { gang: 'steht', phase: 0 }, zeit, RUHIG); return; }
+  const s = S.keim0 % 1 > .5 ? 1 : -1; if (t > 13.4) { haltungRuhe(Z, M, g, S, 'schuetteln', t - 13.4, 9, { gang: 'steht', phase: 0 }, zeit, RUHIG); S.teil = 3; return; } S.teil = t < .9 ? 1 : 2;
   const auf = t > 10.4, l = auf ? 1 - klemm((t - 10.4) / 2.6, 0, 1) : klemm((t - .7) / 2.6, 0, 1); liegeStufe(Z, M, l, auf, s); if (t < .9) { Z[KN.H1] = -.85; Z[KN.H2] = -.3; maulZu(Z, M, g, M.zeh[0][0] + .32, .06, -.7, 1); return; }
   const seite = stufe(3.2, 4.2, t) * (1 - stufe(9, 10.1, t)), rueck = spur(t, [[4.2, 0], [5, 1], [5.6, .45], [6.3, 1.05], [7, .6], [7.8, 1.1], [8.4, .3], [9, 0]]), wind = Math.sin(t * 7.5) * rueck; Z[KN.ROLL] += s * (1.36 * seite + 1.5 * rueck); Z[KN.Y] += -.05 * seite + .1 * rueck + .07 * seite * (1 - seite) * 4 * (1 - rueck); Z[KN.GIER] = wind * .09; Z[KN.TF] = seite;
   Z[KN.H1] = misch(-.35, -.32, seite) - .42 * rueck + .1 * wind; Z[KN.H2] = misch(-.15, .06, seite); Z[KN.K] = misch(.1, .15, seite) - .3 * rueck; Z[KN.HY] = wind * .28; Z[KN.KR] = 0; Z[KN.LID] = .3 + .5 * rueck; Z[KN.OW] = .7; Z[KN.OZ] = .5; Z[KN.OD] = .5; Z[KN.MAUL] = .12 * rueck; Z[KN.SX] = wind * .4;
@@ -205,13 +205,13 @@ function stellePferd(f: PferdFigur, o: Pose, zeit: number, dtVon?: number) {
   }
   const p = bruch(o.phase + S.versatz), t = o.tut ?? (ruhe && zeit > 0 ? zeit : 0), r = o.rest ?? 1e9;
 
-  // Körperkanäle: Ziel dieser Haltung plus abklingender Rest der vorigen
-  const Z = S.ziel; Z.fill(0); Z[KN.OW] = 0; if (T || gang === 'sprung' || gang === 'verbeugen' || gang === 'steigt') haltungGang(Z, M, S, gang, p, hand, o, zeit); else haltungRuhe(Z, M, g, S, ruhe, t, r, o, zeit, st);
+  // Körperkanäle: Ziel dieser Haltung plus abklingender Rest der vorigen. teil zählt die Abschnitte innerhalb einer Ruhebewegung
+  const Z = S.ziel; Z.fill(0); S.teil = 0; Z[KN.OW] = 0; if (T || gang === 'sprung' || gang === 'verbeugen' || gang === 'steigt') haltungGang(Z, M, S, gang, p, hand, o, zeit); else haltungRuhe(Z, M, g, S, ruhe, t, r, o, zeit, st);
   if (!T && gang !== 'steht') for (let i = 0; i < 4; i++) S.stell[i] = gang === 'steigt' && i > 1 ? .26 : 0;
   laune(Z, S, st, gang, ruhe, o, zeit, dt, neu, wx, wz, wb); Z[KN.HY] += o.seit || 0; Z[KN.H1] += (o.kopf || 0) * .55; Z[KN.H2] += (o.kopf || 0) * .45; Z[KN.NICK] += (o.steig || 0) + S.brems * .07; if (S.brems > .01) { Z[KN.Y] -= .035 * S.brems; Z[KN.H1] += .1 * S.brems; Z[KN.K] -= .16 * S.brems; }
-  const I = S.ist, R = S.rest, RV = S.restV; if (neu) { R.fill(0); RV.fill(0); } else if (artNeu) { S.weich = ruhe === 'liegen' || S.art.includes('liegen') || S.art.includes('waelzen') ? 2.6 : gang === 'sprung' ? 16 : T && S.gang !== 'steht' ? 11 : ruhe || !T ? 5 : 8; for (let c = 0; c < KN.ZAHL; c++) { R[c] = I[c] - Z[c]; RV[c] = 0; } }
+  const I = S.ist, R = S.rest, RV = S.restV; if (neu) { R.fill(0); RV.fill(0); } else if (artNeu || S.teil !== S.teilAlt) { S.weich = !artNeu ? 4.5 : ruhe === 'liegen' || S.art.includes('liegen') || S.art.includes('waelzen') ? 2.6 : gang === 'sprung' ? 16 : T && S.gang !== 'steht' ? 11 : ruhe || !T ? 5 : 8; for (let c = 0; c < KN.ZAHL; c++) { R[c] = I[c] - Z[c]; RV[c] = 0; } }
   if (dt > 0) { const w = S.weich, x = Math.exp(-w * dt); for (let c = 0; c < KN.ZAHL; c++) { const a = R[c]; if (a === 0 && RV[c] === 0) continue; const v = RV[c] + w * a; R[c] = (a + v * dt) * x; RV[c] = (RV[c] - w * v * dt) * x; if (Math.abs(R[c]) + Math.abs(RV[c]) < 1e-5) R[c] = RV[c] = 0; } } for (let c = 0; c < KN.ZAHL; c++) I[c] = Z[c] + R[c];
-  S.art = art; S.gang = gang; S.mal = hand;
+  S.art = art; S.teilAlt = S.teil; S.gang = gang; S.mal = hand;
 
   // Rumpf
   const atem = Math.sin(zeit * (st.aengstlich > .5 ? 3 : 1.5) + S.keim0) * .004, nick = I[KN.NICK], roll = I[KN.ROLL], gier = I[KN.GIER], RY = I[KN.Y] + atem, RX = I[KN.X]; k[0].rotation.set(roll, gier, nick); k[0].position.set(g[0][0] + RX, g[0][1] + RY, g[0][2]);
@@ -273,7 +273,7 @@ function laune(Z: Float64Array, S: GangStand, st: PferdStimmung, gang: Gang, ruh
   const auf = klemm(st.neugierig * nah + st.aengstlich, 0, 1); if (steht && !ruhe && o.zu) { const q = klemm(beta, -1.35, 1.35) * auf * (Math.abs(beta) < 2.6 ? 1 : 0); Z[KN.HY] += q * .62; Z[KN.KY] += q * .3; }
   const hoch = (.2 * st.aengstlich + .1 * st.verspielt + .1 * auf - .3 * st.muede - .36 * st.krank - .05 * st.zufrieden) * frei; Z[KN.H1] += hoch * (steht ? 1 : .45); Z[KN.H2] += hoch * (steht ? .5 : .2); Z[KN.K] -= hoch * .35; if (st.genervt > .3 && frei) { Z[KN.H1] -= .16 * st.genervt; Z[KN.K] += .16 * st.genervt; }
   Z[KN.NUE] = Math.max(Z[KN.NUE], .85 * st.aengstlich, .3 * auf, gang === 'renn' ? 1 : gang === 'galopp' ? .7 : gang === 'trab' ? .3 : 0) * (.85 + .15 * Math.sin(zeit * 5));
-  Z[KN.LID] = klemm(Math.max(Z[KN.LID], .5 * st.muede * frei, .38 * st.krank, .3 * st.genervt, .1 * st.zufrieden) - .15 * st.aengstlich, 0, 1); if (frei) Z[KN.MAUL] += .07 * st.muede + (steht && st.zufrieden > .5 && Math.sin(zeit * .23 + S.keim0) > .55 ? .05 + .05 * Math.sin(zeit * 6.5) : 0);
+  Z[KN.LID] = klemm(Math.max(Z[KN.LID], .5 * st.muede * frei, .38 * st.krank, .3 * st.genervt, .1 * st.zufrieden) - .15 * st.aengstlich, 0, 1); if (steht && frei && st.hungrig > .3) { Z[KN.H1] -= .1 * st.hungrig; Z[KN.K] += .14 * st.hungrig; Z[KN.MAUL] += .07 * st.hungrig * Math.max(0, Math.sin(zeit * 7) * Math.sin(zeit * .8 + S.keim0)); } if (frei) Z[KN.MAUL] += .07 * st.muede + (steht && st.zufrieden > .5 && Math.sin(zeit * .23 + S.keim0) > .55 ? .05 + .05 * Math.sin(zeit * 6.5) : 0);
   Z[KN.S1] += .13 * st.aengstlich * (steht ? 1 : 0) - .42 * st.verspielt * (steht ? .6 : 1); Z[KN.S2] -= .2 * st.verspielt;
   // Schweif: ab und zu ein Schlag, bei Ärger und Fliegen öfter
   if ((S.wedelT -= dt) < 0) { S.wedelT = (3 + S.zufall() * 11) * (1 - .75 * st.genervt) * (ruhe === 'grasen' ? .6 : 1) * (1 + st.krank); S.wedelZ = 1; S.wedelW = S.zufall() < .5 ? -1 : 1; } if (S.wedelZ > 0) { S.wedelZ -= dt / 1.15; const u = 1 - Math.max(0, S.wedelZ); Z[KN.SX] += S.wedelW * Math.sin(u * Math.PI * 2) * (1 - u) * (steht ? 1.1 : .45) * (1 + .4 * st.genervt); } Z[KN.SX] += Math.sin(zeit * .9 + S.keim0) * .05;
