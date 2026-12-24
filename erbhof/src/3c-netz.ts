@@ -19,6 +19,12 @@ interface Netz {
   holeTal(): void; hof(id: string): Promise<Karte | null>;
   platz(x: number, z: number, satz: number, bild: Karte): void; platzWeg(): void;
   melden(hof: string, grund: string): Promise<boolean>;
+  /** Sichert ein Angebot im Talmarkt, bevor bezahlt wird. */
+  reserviere(h: Handel, name: string): Promise<boolean>;
+  /** Alles, was über den Spieler gespeichert ist, als Text. */
+  daten(): Promise<string | null>;
+  /** Löscht alles. Liefert den Grund, falls es nicht ging. */
+  loesche(pw: string): Promise<string | null>;
 }
 const KEY = 'erbhof_v1';
 const speicher = { hol(k: string) { try { return localStorage.getItem(k); } catch { return null; } }, setz(k: string, v: string | null) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* ohne Speicher läuft das Spiel weiter */ } } };
@@ -38,7 +44,8 @@ class LokalNetz implements Netz {
   async raus(s: Spielstand) { if (this.neues) { this.neues = 0; speicher.setz(KEY, JSON.stringify(s)); } }
   holeTal() { } async hof(id: string): Promise<Karte | null> { return this.tal.hoefe.find(k => k.id === id) || null; }
   platz(_x: number, _z: number, _satz: number, _b: Karte) { } platzWeg() { }
-  async melden(_h: string, _g: string) { return false; }
+  async melden(_h: string, _g: string) { return false; } async reserviere(_h: Handel, _n: string) { return true; } async daten(): Promise<string | null> { return null; }
+  async loesche(_pw: string): Promise<string | null> { speicher.setz(KEY, null); return null; }
 }
 
 // ---------------------------------------------------------------- Eigener Server
@@ -81,6 +88,8 @@ class ServerNetz extends LokalNetz {
   }
   platz(x: number, z: number, satz: number) { void this.ruf('platz', { x, z, satz }).catch(() => { }); } platzWeg() { void this.ruf('platz', { weg: true }, true).catch(() => { }); }
   async melden(hof: string, grund: string) { return !!(await this.ruf('melden', { hof, grund }).catch(() => null))?.ok; }
+  async daten() { const r = await this.ruf<unknown>('auskunft').catch(() => null); return r?.ok ? JSON.stringify(r.d, null, 1) : null; }
+  async loesche(pw: string) { const r = await this.ruf<{ fehler?: string }>('loeschen', { pw }).catch(() => null); if (!r?.ok) return r?.d.fehler || 'Der Server antwortet nicht.'; this.merke(''); this.strom?.abort(); return null; }
 }
 
 // ---------------------------------------------------------------- Gehostete Seite: gemeinsame Datenbank und Raum
@@ -125,7 +134,8 @@ class ArtifactNetz extends LokalNetz {
   private rechne() { this.tal = talBild([...this.karten.values()], this.ich, id => this.verkauft.has(id)); this.beiTal(); }
   holeTal() { this.beiTal(); } async hof(id: string) { return this.karten.get(id) || null; }
   /** Wer zuerst zugreift, bekommt das Pferd: kurze Sperre, nachsehen, eintragen. */
-  async kaufen(h: Handel, name: string): Promise<boolean> { const d = this.db.doc('kaeufe/' + h.id.replace(':', '~')); try { if (!(await d.acquire({ holder: this.ich + GERAET, ttlMs: 8000 })).acquired) return false; const s = await d.get(); if (s.data()?.kaeufer) return false; await d.set({ kaeufer: this.ich, von: name, hof: h.hof, angebot: h.id.split(':')[1], preis: h.preis, zeit: Date.now() }); return true; } catch { return false; } }
+  async reserviere(h: Handel, name: string): Promise<boolean> { const d = this.db.doc('kaeufe/' + h.id.replace(':', '~')); try { if (!(await d.acquire({ holder: this.ich + GERAET, ttlMs: 8000 })).acquired) return false; const s = await d.get(); if (s.data()?.kaeufer) return false; await d.set({ kaeufer: this.ich, von: name, hof: h.hof, angebot: h.id.split(':')[1], preis: h.preis, zeit: Date.now() }); return true; } catch { return false; } }
+  async loesche() { try { this.abos.forEach(a => a()); this.abos = []; this.platzWeg(); await this.db.doc('hoefe/' + this.ich).delete(); await this.db.doc('gruesse/' + this.ich).delete(); await this.eigen.delete(); speicher.setz(KEY + '_netz', null); speicher.setz(KEY, null); this.neues = 0; this.nr = 0; this.spiel = ''; this.letzterStand = null; return null; } catch { return 'Das hat nicht geklappt. Bitte später noch einmal versuchen.'; } }
   private async treff() { if (this.raumTreff) return this.raumTreff; const r = await seite()?.use('room'); if (!r) return null; const k = this.raumTreff = await r.join('dorfplatz'); k.onPeers(c => this.beiPlatz(c.peers.filter(p => p.kind === 'viewer' && !p.sameTab && p.presence.da).map(p => platzGast(p.presence, p.peer)).filter((g): g is PlatzGast => !!g))); return k; }
   platz(x: number, z: number, satz: number, k: Karte) { this.raumWill = true; void this.treff().then(t => { if (this.raumWill) return t?.presence({ da: 1, x, z, satz, seit: Date.now(), name: k.name, bild: k.bild, pferd: k.pferde[0] || null }); }).catch(() => { this.raumTreff = null; }); }
   platzWeg() { this.raumWill = false; void this.raumTreff?.presence({ da: null }).catch(() => { }); }

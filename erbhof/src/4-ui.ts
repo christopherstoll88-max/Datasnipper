@@ -1,99 +1,136 @@
-// Oberfläche: Leisten, Karten, Dialoge. Alles wird aus dem Spielstand erzeugt, Knöpfe tragen data-a="aktion:wert".
+// Oberfläche, Grundlagen: Symbole, Knöpfe, Bilder, Abgleich des Seitenbaums. Dazu die Blätter für Pferd, Gebäude und Bauen.
+// Alles entsteht aus dem Spielstand. Knöpfe tragen data-a="aktion:wert", Bilder data-b="art:kennung".
 
+let netz: Netz = new LokalNetz();
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (t: string) => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const LINIE = 'stroke="currentColor" stroke-width="2.2"';
 const SYM: Record<string, string> = {
-  taler: '<circle cx="12" cy="12" r="9.5" fill="#ffc933" stroke="#a87512"/><path d="M8 8h8M12 8v9" stroke="#a87512" stroke-width="2.4"/>',
-  gold: '<path d="M6 20c-7-9-1-17 6-17s13 8 6 17l-3-1c5-8 1-12-3-12s-8 4-3 12z" fill="#ffc933" stroke="#a87512"/>',
-  heu: '<rect x="2.5" y="7" width="19" height="12" rx="3" fill="#e2b64a" stroke="#94701d"/><path d="M8 7v12M16 7v12" stroke="#94701d" stroke-width="2"/>',
-  bauen: '<path d="M3 21 13 11M11 5l8 8 2-3-7-7z" stroke="currentColor" stroke-width="2.6" fill="none"/>',
-  brett: '<rect x="3" y="4" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M7 9h7M7 13h10M8 18v3M16 18v3" stroke="currentColor" stroke-width="2.2"/>',
-  markt: '<path d="M4 10v10h16V10M2 10l3-6h14l3 6zM10 20v-6h4v6" stroke="currentColor" stroke-width="2.2" fill="none"/>',
-  shop: '<path d="M4 8h16l-1 12H5zM8 8c0-6 8-6 8 0" stroke="currentColor" stroke-width="2.2" fill="none"/>',
-  menue: '<path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.6"/>',
-  mond: '<path d="M19 15A8.500 8.500 0 0 1 9 5a8 8 0 1 0 10 10z" fill="currentColor"/>',
-  zu: '<path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.8"/>', haken: '<path d="m4 12 6 6L20 6" stroke="currentColor" stroke-width="3.2" fill="none"/>',
-  schnee: '<path d="M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3" stroke="#dfe9ee" stroke-width="2"/>',
-  offen: '<circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2.4" fill="none"/>',
-  sonne: '<circle cx="12" cy="12" r="5" fill="#ffc933"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4 4l3 3M17 17l3 3M20 4l-3 3M7 17l-3 3" stroke="#ffc933" stroke-width="2.2"/>',
-  wolken: '<path d="M6 19a5 5 0 0 1 0-10 6 6 0 0 1 11-1 5.500 5.500 0 0 1 1 11z" fill="#dfe9ee"/>', regen: '<path d="M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11-1 4.500 4.500 0 0 1 1 9z" fill="#dfe9ee"/><path d="m8 17-2 5M13 17l-2 5M18 17l-2 5" stroke="#8fd0f0" stroke-width="2.2"/>',
+  taler: '<circle cx="12" cy="12" r="9.5" fill="#ffc933" stroke="#a87512"/><path d="M8 8h8M12 8v9" stroke="#a87512" stroke-width="2.4"/>', gold: '<path d="M6 20c-7-9-1-17 6-17s13 8 6 17l-3-1c5-8 1-12-3-12s-8 4-3 12z" fill="#ffc933" stroke="#a87512"/>', heu: '<rect x="2.5" y="7" width="19" height="12" rx="3" fill="#e2b64a" stroke="#94701d"/><path d="M8 7v12M16 7v12" stroke="#94701d" stroke-width="2"/>',
+  bauen: `<path d="M3 21 13 11M11 5l8 8 2-3-7-7z" ${LINIE}/>`, brett: `<rect x="3" y="4" width="18" height="14" rx="2" ${LINIE}/><path d="M7 9h7M7 13h10M8 18v3M16 18v3" ${LINIE}/>`, reiten: `<circle cx="12" cy="9" r="6" ${LINIE}/><path d="m8.500 14-2 8 5.500-3 5.500 3-2-8M12 7v4" ${LINIE}/>`,
+  pferde: `<path d="M9 21c0-4-2-5-4-6-2-1-2-3-1-4l5-5V3l3 2c5 1 8 6 8 16M10 9h.01" ${LINIE}/>`, dorf: `<path d="M3 21V11l5-4 5 4v10M13 21v-7l4-3 4 3v7M6 21v-5h4v5M2 21h20M8 7V4" ${LINIE}/>`, tal: `<path d="M2 20 9 8l4 6 3-4 6 10z" ${LINIE}/><circle cx="17" cy="5" r="2.200" ${LINIE}/>`, menue: `<path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.6"/>`,
+  mond: '<path d="M19 15A8.500 8.500 0 0 1 9 5a8 8 0 1 0 10 10z" fill="currentColor"/>', zu: '<path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.8"/>', haken: '<path d="m4 12 6 6L20 6" stroke="currentColor" stroke-width="3.2"/>', offen: '<circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2.4"/>', schloss: `<rect x="5" y="11" width="14" height="9" rx="2" ${LINIE}/><path d="M8 11V8a4 4 0 0 1 8 0v3" ${LINIE}/>`,
+  links: '<path d="M15 5a8 8 0 1 0 5 8M15 5l-1-4M15 5l-4 2" stroke="currentColor" stroke-width="2.4"/>', rechts: '<path d="M9 5a8 8 0 1 1-5 8M9 5l1-4M9 5l4 2" stroke="currentColor" stroke-width="2.4"/>', plus: '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.8"/>', minus: '<path d="M5 12h14" stroke="currentColor" stroke-width="2.8"/>', brief: `<rect x="3" y="5" width="18" height="14" rx="2" ${LINIE}/><path d="m4 7 8 6 8-6" ${LINIE}/>`,
+  sonne: '<circle cx="12" cy="12" r="5" fill="#ffc933"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4 4l3 3M17 17l3 3M20 4l-3 3M7 17l-3 3" stroke="#ffc933" stroke-width="2.2"/>', wolken: '<path d="M6 19a5 5 0 0 1 0-10 6 6 0 0 1 11-1 5.500 5.500 0 0 1 1 11z" fill="#dfe9ee"/>', regen: '<path d="M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11-1 4.500 4.500 0 0 1 1 9z" fill="#dfe9ee"/><path d="m8 17-2 5M13 17l-2 5M18 17l-2 5" stroke="#8fd0f0" stroke-width="2.2"/>',
+  gewitter: '<path d="M6 13a4 4 0 0 1 0-8 6 6 0 0 1 11-1 4.500 4.500 0 0 1 1 9z" fill="#b9c4cc"/><path d="m13 11-4 6h4l-2 6 6-8h-4l2-4z" fill="#ffc933"/>', schnee: '<path d="M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3" stroke="#dfe9ee" stroke-width="2"/>', nebel: '<path d="M3 7h14M7 12h14M3 17h12M19 17h2" stroke="#dfe9ee" stroke-width="2.600"/>',
+  stern: '<path d="m12 3 2.700 6 6.300.600-4.800 4.300 1.500 6.300L12 16.800 6.300 20.200l1.500-6.300L3 9.600 9.300 9z" fill="#ffc933" stroke="#a87512"/>', leer: '<path d="m12 3 2.700 6 6.300.600-4.800 4.300 1.500 6.300L12 16.800 6.300 20.200l1.500-6.300L3 9.600 9.300 9z" stroke="#b9a5ae" stroke-width="1.600"/>',
 };
 const sym = (n: string) => `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SYM[n]}</svg>`;
-const knopf = (a: string, text: string, neben = '', grund: string | null = null, art = '') =>
-  `<button data-a="${a}" class="${art}" ${grund ? 'disabled' : ''}><b>${text}</b>${grund || neben ? `<small>${grund || neben}</small>` : ''}</button>`;
-const preis = (n: number) => `<span class="preis">${sym('taler')}${n.toLocaleString('de-DE')}</span>`;
-const balken = (name: string, v: number, grenze = 0) => `<div class="bal"><span>${name}</span><i><u style="width:${v}%" class="${grenze ? 'w' : v < 30 ? 'rot' : v < 60 ? 'gelb' : ''}"></u>${grenze ? `<s style="left:${grenze}%"></s>` : ''}</i><em>${Math.round(v)}</em></div>`;
+const knopf = (a: string, text: string, neben = '', grund: string | null = null, art = '') => `<button type="button" data-a="${a}" class="${art}" ${grund ? 'disabled' : ''}><b>${text}</b>${grund || neben ? `<small>${grund || neben}</small>` : ''}</button>`;
+const zahlT = (n: number) => Math.floor(n).toLocaleString('de-DE');
+const preis = (n: number) => `<span class="preis">${sym('taler')}${zahlT(n)}</span>`, goldPreis = (n: number) => `<span class="preis">${sym('gold')}${n}</span>`;
+const balken = (name: string, v: number, grenze = 0) => `<div class="bal"><span>${name}</span><i><u style="width:${Math.round(v)}%" class="${grenze ? 'w' : v < 30 ? 'rot' : v < 60 ? 'gelb' : ''}"></u>${grenze ? `<s style="left:${Math.round(grenze)}%"></s>` : ''}</i><em>${Math.round(v)}</em></div>`;
+const zeile = (name: string, info: string, k = '', bild = '') => `<li>${bild}<div><b>${name}</b>${info ? `<p>${info}</p>` : ''}</div>${k}</li>`;
+const sternZeile = (n: number) => `<span class="sterne" role="img" aria-label="${n} von 5 Sternen">${[1, 2, 3, 4, 5].map(i => sym(i <= n ? 'stern' : 'leer')).join('')}</span>`;
+const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+const fort = (ist: number, soll: number) => `<i class="fort"><u style="width:${Math.round(klemm(ist / soll, 0, 1) * 100)}%"></u></i>`;
+/** Reiter im Kopf eines Blatts. Der gewählte steht in wahl[blatt]. */
+const reiter = (blatt: string, l: [string, string, number?][], wahl: Record<string, string>) => { const an = l.some(x => x[0] === wahl[blatt]) ? wahl[blatt] : l[0][0]; wahl[blatt] = an; return `<div class="tabs" role="tablist">${l.map(([k, t, n]) => `<button type="button" role="tab" data-a="wahl:${blatt}:${k}" aria-selected="${k === an}"><b>${t}</b>${n ? `<em>${n}</em>` : ''}</button>`).join('')}</div>`; };
+const waehler = (feld: string, l: [string, string, string?, string?][], an: string) => `<div class="reiter">${l.map(([k, t, n, g]) => `<button type="button" data-a="wahl:${feld}:${k}" aria-pressed="${k === an}" ${g ? 'disabled' : ''}><b>${t}</b>${g || n ? `<small>${g || n}</small>` : ''}</button>`).join('')}</div>`;
 
-type Blatt = { art: 'pferd' | 'bau' | 'bauen' | 'brett' | 'markt' | 'shop' | 'menue' | 'ziele' | 'gast' | 'team' | 'turnier' | 'zucht' | 'schloss'; id?: string } | null;
+// ---------------------------------------------------------------- Bilder: kleine Leinwände, die nach und nach gemalt werden
 
-const GEDANKE = (p: Pferd): string => {
-  const b = p.bed; if (b.gesund < 45) return 'wirkt matt'; if (p.hufe < 20) return 'braucht den Hufschmied';
-  const k = (['futter', 'wasser', 'sauber', 'bewegung'] as const).slice().sort((x, y) => b[x] - b[y])[0];
-  if (b[k] < 45) return { futter: 'hat Hunger', wasser: 'hat Durst', sauber: 'ist schmutzig', bewegung: 'will raus' }[k];
-  return b.laune > 75 ? 'ist glücklich' : 'ist zufrieden';
-};
+const bildchen = (was: string, w: number, h: number, kenn: unknown = '') => `<canvas data-b="${esc(was)}" data-k="${kenn === '' ? '' : summe32(JSON.stringify(kenn))}" width="${w}" height="${h}"></canvas>`;
+const pferdKenn = (p: { fell: string; maehne: string; rasse?: string; halfter?: string; zeichen?: Abzeichen }) => [p.fell, p.maehne, p.rasse, p.halfter, p.zeichen];
+const pferdImg = (p: Pferd, art: 'kopf' | 'ganz' = 'kopf') => bildchen(`${art}:${p.id}`, art === 'kopf' ? 128 : 216, art === 'kopf' ? 128 : 162, pferdKenn(p));
+const kopfImg = (wer: string, w = 144, h = 172, s?: Spielstand) => bildchen('mensch:' + wer, w, h, wer === 'spielerin' && s ? [s.jacke, s.haar, s.haut, s.hut] : '');
+const kraftBild = (k: Kraft): MenschBild => { const n = parseInt(k.id.slice(1)) || 0; return { jacke: JACKEN_P[n % 4], haar: HAARE_P[n % 5], haut: HAUT_P[(n >> 1) % 4], frisur: WNAMEN.includes(k.name) ? (['zopf', 'lang', 'dutt', 'locken'] as const)[n % 4] : 'kurz', bart: !WNAMEN.includes(k.name) && n % 2 === 1, schuerze: k.rolle === 'koch' ? '#f4f0e4' : undefined }; };
+const kindBild = (n: string): MenschBild => ({ jacke: ['#e0559a', '#2f8a5b', '#e58a2e'][n.length % 3], haar: ['#5a3a22', '#d9b05e', '#2b1d18'][n.charCodeAt(0) % 3], haut: ['#eebf9b', '#c98d62', '#f3cfae'][(n.length + 1) % 3], kind: true, helm: true, frisur: n.charCodeAt(1) % 2 ? 'zopf' : 'kurz' });
+const kartenBild = (b: Karte['bild']): MenschBild => ({ jacke: b.jacke, haar: b.haar, haut: b.haut, frisur: 'zopf', ...(b.hut ? { hut: HUT_FARBE[b.hut] } : {}) });
+/** Findet zu einer Bildkennung das passende 3D-Motiv. */
+function motivZu(was: string, w: number, h: number, s: Spielstand): HTMLCanvasElement | null {
+  const [art, ...r] = was.split(':'), id = r.join(':'), alle = () => [...s.pferde, ...s.markt, ...s.angebote.map(a => a.pferd)].find(p => p.id === id);
+  switch (art) {
+    case 'kopf': case 'ganz': { const p = alle(); return p ? motivPferd(pferdBild(p), w, h, art) : null; } case 'bau': return motivBau(id, w, h, s); case 'mensch': return motivKopf(id, w, h, s);
+    case 'kraft': { const k = s.personal.concat(s.bewerber).find(x => x.id === id); return k ? motivMensch(kraftBild(k), w, h) : null; } case 'kind': return motivMensch(kindBild(id), w, h); case 'hof': { const k = netz.tal.hoefe.find(x => x.id === id); return k ? motivMensch(kartenBild(k.bild), w, h) : null; }
+    case 'handel': { const p = netz.tal.markt.find(x => x.id === id)?.pferd; return p ? motivPferd({ ...pferdBild(p), id: 'x' }, w, h, 'ganz') : null; } case 'rang': { const p = netz.tal.rang.pferde[+id]?.pferd; return p ? motivPferd({ ...pferdBild(p as unknown as Pferd), id: 'x' }, w, h) : null; }
+    case 'hengst': { const v = deckhengste(s)[+id], f = v && FARBEN[farbName(v.gene)]; return v ? motivPferd(pferdBild({ fell: f[0], maehne: f[1], rasse: v.rasse, name: v.name, id: v.name, ...(v.zeichen ? { zeichen: v.zeichen } : {}) }), w, h, 'ganz') : null; } case 'farbe': return motivPferd(pferdBild({ fell: FARBEN[id][0], maehne: FARBEN[id][1], id: 'f' }), w, h, 'ganz');
+    case 'muster': return motivPferd({ ...pferdBild({ fell: '#8a4b28', maehne: '#2a1a14', id: 'm' }), zeichen: { kopf: id[0] === 'k' ? +id[1] : 0, beine: id === 'b4' ? [.5, .5, .5, .5] : [0, 0, 0, 0], muster: id[0] === 'm' ? +id[1] : 0 } }, w, h, id[0] === 'k' ? 'kopf' : 'ganz');
+    case 'raum': { const r = raum(s, id); return motivRaum(r?.stand === 2 ? r : { id, stand: 0, rest: 0, stil: 'landhaus', moebel: [] }, w, h); } case 'moebel': return motivMoebel(r[0], r[1] as Stil, w, h); default: return null;
+  }
+}
+const motivMensch = (b: MenschBild, w: number, h: number): HTMLCanvasElement => { const k = 'mm' + summe32(JSON.stringify(b)); KOPFBILD[k] = b; return motivKopf(k, w, h); };
+let bilderOffen = true;
+/** Malt offene Bilder, aber nie länger als ein paar Millisekunden je Bild der Animation. */
+function maleBilder(s: Spielstand, ms = 9) {
+  if (!bilderOffen) return; const bis = performance.now() + ms; for (const c of document.querySelectorAll<HTMLCanvasElement>('canvas[data-b]:not([data-ok])')) { if (!c.offsetParent && c.offsetWidth === 0) continue; const m = motivZu(c.dataset.b!, c.width, c.height, s), g = c.getContext('2d')!; g.clearRect(0, 0, c.width, c.height); if (m) g.drawImage(m, 0, 0); c.dataset.ok = '1'; if (performance.now() > bis) return; } bilderOffen = false;
+}
 
-function blattHtml(s: Spielstand, bl: NonNullable<Blatt>, wahl: Record<string, string> = {}): { titel: string; html: string } {
-  const h = (k: Handlung, id: string, extra = '') => knopf(`tu:${k}:${id}`, HANDLUNG[k].name + extra, `${dauer(s, k, id)} Min.`, hindernis(s, k, id));
-  switch (bl.art) {
-    case 'pferd': {
-      const p = pferd(s, bl.id!); if (!p) return { titel: '', html: '' };
-      return { titel: p.name, html: `<p class="zeile">${p.rasse}, ${p.art}, ${p.fohlen ? 'Fohlen' : p.alter + ' Jahre'}, ${p.charakter}. ${p.name} ${GEDANKE(p)}.</p>
-        <div class="akt">${h('futter', p.id)}${h('wasser', p.id)}${h('putzen', p.id)}${knopf(`tu:fuehren:${p.id}`, p.ort === 'stall' ? 'Auf die Koppel' : 'In den Stall', '5 Min.', hindernis(s, 'fuehren', p.id))}${h('ausritt', p.id)}${h('boden', p.id)}</div>
-        <div class="zwei"><div>${BEDS.map(b => balken(BED_NAME[b], p.bed[b])).join('')}</div><div>${balken('Bindung', p.bindung)}${balken('Hufe', p.hufe)}${WERTE.map(w => balken(WERT_NAME[w], p.wert[w], p.anlage[w])).join('')}</div></div>${pferdMehr(s, p)}` };
-    }
-    case 'bau': {
-      const b = s.bauten.find(x => x.id === bl.id); if (!b) return { titel: '', html: '' };
-      const i = BAUTEN[b.art]; let t = `<p class="zeile">${i.info}</p>`, a = '';
-      if (b.arbeit) { t = '<p class="zeile">Baustelle. Morgen früh ist alles fertig.</p>'; if (s.tut >= TUT_ENDE) a = knopf(`turbo:${b.id}`, 'Turbo: sofort fertig', '1 Goldhufeisen', s.gold < 1 ? 'Kein Goldhufeisen' : null); }
-      else if (b.art === 'stall') {
-        t = `<p class="zeile">${b.ok ? `${b.w === 4 ? 'Drei' : 'Zwei'} Boxen, das Dach ist dicht.` : 'Das Dach ist undicht, eine Box ist nicht zu gebrauchen.'}</p>${balken('Mist', b.mist, 1).replace('<s style="left:1%"></s>', '')}`;
-        a = h('misten', b.id) + (b.ok ? '' : knopf(`stallrep:${b.id}`, 'Stall instand setzen', `${STALL_PREIS} Taler, über Nacht`, s.taler < STALL_PREIS ? `${STALL_PREIS} Taler nötig` : null));
-      } else if (b.art === 'koppel') { t = `<p class="zeile">${b.ok ? `Weide für ${b.w === 5 ? 'drei' : 'zwei'} Pferde. Hier grasen und laufen sie von allein.` : 'Der Zaun ist morsch, das Gras steht hüfthoch.'}</p>`; if (!b.ok) a = knopf(`tu:zaun:${b.id}`, 'Zaun reparieren', `${ZAUN_PREIS} Taler, 60 Min.`, hindernis(s, 'zaun', b.id)); }
-      else if (b.art === 'wiese') { t = `<p class="zeile">${b.reif >= 3 ? 'Das Gras steht hoch und trocken.' : `Reif in ${3 - b.reif} ${b.reif === 2 ? 'Tag' : 'Tagen'}.`}</p>`; a = h('maehen', b.id); }
-      else if (b.art === 'halle') t = '<p class="zeile">Die Reithalle steht. Der Bauernhof ist jetzt ein Reiterhof.</p>';
-      else if (b.art === 'haus') a = knopf('schlafen', 'Schlafen gehen', 'bis 6 Uhr', s.min < 1080 ? 'Ab 18 Uhr' : null);
-      const fest = b.art === 'haus' || b.art === 'gutshaus' || b.arbeit;
-      return { titel: i.name, html: `${t}<div class="akt">${a}${bauMehr(s, b)}${fest || s.tut < TUT_ENDE ? '' : knopf(`versetz:${b.id}`, 'Versetzen', 'kostenlos') + knopf(`abriss:${b.id}`, 'Abreißen', i.preis ? `+${Math.floor(i.preis / 2)} Taler` : '', abrissHindernis(s, b), 'leise')}</div>` };
-    }
-    case 'bauen': {
-      const k = (a: Bauart) => { const i = BAUTEN[a], g = bauHindernis(s, a); return `<li class="${g ? 'aus' : ''}"><canvas data-bau="${a}" width="144" height="120"></canvas><div><b>${i.name}</b><p>${i.info}</p>${knopf(`setz:${a}`, preis(i.preis), '', g && g !== 'Zu wenig Taler' ? g : null, s.taler < i.preis ? 'knapp' : 'gelbk')}</div></li>`; };
-      return { titel: 'Bauen', html: `<p class="zeile">Gebäude werden über Nacht fertig, Deko steht sofort.</p><ul class="kat">${BAULISTE.filter(a => (BAUTEN[a].stufe || 1) <= s.stufe && bauHindernis(s, a) !== 'Schon gebaut').map(k).join('')}</ul>` };
-    }
-    case 'brett': {
-      const best = (k: string, n: string, info: string, pr: number) => `<li><div><b>${n}</b><p>${info}</p></div>${knopf(`bestell:${k}`, preis(pr), '', s.bestellt.includes(k) ? 'Kommt morgen' : s.taler < pr ? 'Zu wenig Taler' : null, 'gelbk')}</li>`;
-      return { titel: 'Schwarzes Brett', html: `${s.stufe > 1 ? `<div class="akt">${knopf('blatt:markt', 'Pferdemarkt', s.markt.length ? `${s.markt.length} Pferde heute` : 'jeden Mittwoch')}${knopf('blatt:shop', 'Shop')}</div>` : ''}<h3>Heute auf dem Hof</h3><ul class="li">${s.gaeste.map(g => `<li><div><b>${g.name}</b><p>${g.art === 'pony' ? 'möchte Pony reiten' : 'kommt zur Reitstunde'}, etwa ${g.lohn} Taler</p></div>${knopf(`gast:${g.id}`, 'Pferd wählen', '', null, 'gelbk')}</li>`).join('') || `<li><p>${s.min < 840 ? 'Ab 14 Uhr kommen Reitkinder.' : 'Alle Kinder sind versorgt.'}</p></li>`}</ul>
-        ${s.stufe > 1 ? festListe(s) + aufgabenListe(s) : ''}<h3>Aufträge der Nachbarn</h3><ul class="li">${s.auftraege.map(a => `<li><div><b>${a.von}</b><p>${a.text}</p></div>${knopf(`tu:auftrag:${a.id}`, preis(a.lohn), `${dauer(s, 'auftrag', a.id)} Min.`, hindernis(s, 'auftrag', a.id), 'gelbk')}</li>`).join('') || '<li><p>Gerade hängt nichts am Brett. Morgen kommt etwas Neues.</p></li>'}</ul>
-        <h3>Bestellen</h3><ul class="li"><li><div><b>Futterhändler</b><p>5 Ballen Heu, Lager ${s.heu} von ${heuMax(s)}</p></div>${knopf('heukauf', preis(HEU_KAUF * 5), '', s.heu + 5 > heuMax(s) ? 'Lager voll' : s.taler < HEU_KAUF * 5 ? 'Zu wenig Taler' : null, 'gelbk')}</li>
-        <li><div><b>Heu verkaufen</b><p>5 Ballen an den Händler</p></div>${knopf('heuverkauf', '+ ' + preis(HEU_VERKAUF * 5), '', s.heu < 5 ? '5 Ballen nötig' : null, 'gelbk')}</li>${best('schmied', 'Hufschmied', 'Macht alle Hufe, kommt morgen früh', SCHMIED)}${best('arzt', 'Tierärztin', 'Untersucht und behandelt alle Pferde, kommt morgen früh', TIERARZT)}</ul>` };
-    }
-    case 'markt': return { titel: 'Pferdemarkt', html: s.markt.length ? `<p class="zeile">Boxen belegt: ${s.pferde.length} von ${boxen(s)}.</p><ul class="kat">${s.markt.map(p => `<li><canvas data-pferd="${p.id}" width="144" height="120"></canvas><div><b>${p.name}</b><p>${p.rasse}, ${p.alter} Jahre, ${p.charakter}. Gehorsam ${p.wert.gehorsam}, Springanlage ${p.anlage.springen}.${s.stufe > 1 ? ` ${p.art}, ${pferdFarbe(p)}.` : ''}${s.gesehen.includes('tagebuch') && pferdGene(p).m ? ' Trägt die Schlosslinie.' : ''}</p>${knopf(`pferdkauf:${p.id}`, preis(marktPreis(p)), '', s.pferde.length >= boxen(s) ? 'Keine Box frei' : s.taler < marktPreis(p) ? 'Zu wenig Taler' : null, 'gelbk')}</div></li>`).join('')}</ul>` : `<p class="zeile">Der Markt ist jeden Mittwoch. ${wochentag(s) === 2 ? 'Für heute ist alles verkauft.' : `Heute ist ${TAGE[wochentag(s)]}.`}</p>` };
-    case 'gast': { const g = s.gaeste.find(x => x.id === bl.id); if (!g) return { titel: 'Reitstunde', html: '<p class="zeile">Dieses Kind ist versorgt.</p>' };
-      return { titel: g.name, html: `<p class="zeile">${g.name} ${g.art === 'pony' ? 'möchte Pony reiten' : 'kommt zur Reitstunde'}. Gut gelaunte und gehorsame Pferde bringen mehr Taler.</p><div class="akt">${s.pferde.map(p => knopf(`stunde:${g.id}:${p.id}`, p.name, `Laune ${Math.round(p.bed.laune)}, 45 Min.`, hindernis(s, 'stunde', g.id, p.id))).join('')}</div>` }; }
-    case 'ziele': if (s.stufe > 1) return blatt2Html(s, bl, wahl); return { titel: 'Der Weg zum Reiterhof', html: `<ul class="ziel">${ziele(s).map(z => `<li class="${z.ok ? 'ok' : ''}">${sym(z.ok ? 'haken' : 'offen')}<span>${z.text}</span>${z.stand && !z.ok ? `<em>${Number(z.stand).toLocaleString('de-DE')}</em>` : ''}</li>`).join('')}</ul><p class="zeile">Ansehen gibt es für zufriedene Pferde, Reitstunden, Aufträge und einen schönen Hof. Sind alle Punkte erfüllt, steht die Reithalle unter „Bauen“ bereit.</p>` };
-    case 'shop': {
-      const aus = s.sperre ? 'Gesperrt' : null, farben: [string, string][] = [['#2f6fb0', 'Blau'], ['#c0392b', 'Rot'], ['#2f8a5b', 'Grün'], ['#7b4fa3', 'Violett'], ['#e0559a', 'Pink'], ['#2b2b30', 'Schwarz']];
-      const f = (wo: string, akt: (c: string) => boolean) => `<div class="farb">${farben.map(([c, n]) => { const hat = s.hat.includes(c); return `<button data-a="${wo}:${c}" aria-label="${n}${hat ? '' : ', 1 Goldhufeisen'}" class="${akt(c) ? 'an' : ''}" ${!hat && s.gold < 1 ? 'disabled' : ''}><i style="background:${c}"></i><small>${hat ? n : '1 ' + 'Hufeisen'}</small></button>`; }).join('')}</div>`;
-      return { titel: 'Shop', html: `<p class="zeile">Testfassung: Es wird nichts bezahlt, die Pakete werden nur gutgeschrieben. Der Hof ist ohne Shop vollständig spielbar.</p>
-        <ul class="li"><li><div><b>Rosebud-Paket</b><p>500 Taler</p></div>${knopf('paket:rosebud', 'Testgutschrift', '', aus, 'gelbk')}</li><li><div><b>Motherlode-Paket</b><p>2.500 Taler</p></div>${knopf('paket:motherlode', 'Testgutschrift', '', aus, 'gelbk')}</li></ul>
-        ${shopMehr(s, aus)}<h3>Reitjacke</h3>${f('jacke', c => s.jacke === c)}<h3>Halfter für alle Pferde</h3>${f('halfter', c => s.pferde.every(p => p.halfter === c))}<h3>Schabracke</h3>${f('decke', c => s.decke === c)}<p class="zeile">Freigeschaltete Farben gelten für Jacke, Halfter und Schabracke. Goldhufeisen gibt es im Spiel für fehlerfreie Ausritte, höchstens eines am Tag, dazu für Turniersiege und den Hofkalender.</p>
-        <h3>Für Eltern</h3><p class="zeile">Kaufsperre: <b>${s.sperre ? 'an' : 'aus'}</b></p>${s.sperre ? '<form id="elternform" class="reihe"><label for="eltern">Wie viel ist 17 × 6?</label><input id="eltern" inputmode="numeric" autocomplete="off" size="4"><button data-a="sperreaus"><b>Sperre aufheben</b></button></form>' : `<div class="akt">${knopf('sperrean', 'Käufe sperren')}</div>`}` };
-    }
-    case 'menue': return { titel: 'Menü', html: `<p class="zeile">Das Spiel speichert laufend in diesem Browser.</p>
-      <h3>Konsole</h3><form id="cheatform" class="reihe"><label for="cheat">Eingabe</label><input id="cheat" autocomplete="off" autocapitalize="off" spellcheck="false"><button data-a="cheat"><b>Ausführen</b></button></form><p id="cheataus" class="zeile" role="status"></p>
-      <h3>Spielstand mitnehmen</h3><p class="zeile">Den Code kopieren und auf dem anderen Gerät hier einfügen.</p><div class="akt">${knopf('kopieren', 'Code kopieren')}</div><form id="ladeform" class="reihe"><label for="ladecode">Code</label><textarea id="ladecode" rows="2" spellcheck="false"></textarea><button data-a="laden"><b>Laden</b></button></form>
-      <h3>Neu anfangen</h3><div class="akt">${knopf('neufrage', 'Neuen Hof beginnen', 'Der jetzige Stand geht verloren', null, 'leise')}</div>` };
-    default: return blatt2Html(s, bl, wahl);
+// ---------------------------------------------------------------- Abgleich: ändert nur, was sich geändert hat. Fokus, Eingaben, Bilder und Bildlauf bleiben.
+
+const htmlAlt = new Map<string, string>();
+function setz(id: string, html: string) { if (htmlAlt.get(id) === html) return; htmlAlt.set(id, html); const t = document.createElement('template'); t.innerHTML = html; gleiche($(id), t.content); bilderOffen = true; }
+function gleiche(a: Node, n: Node) {
+  const A = [...a.childNodes], N = [...n.childNodes]; for (let i = 0; i < Math.max(A.length, N.length); i++) {
+    const x = A[i], y = N[i]; if (!y) { a.removeChild(x); continue; } if (!x) { a.appendChild(y); continue; }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { a.replaceChild(y, x); continue; } if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+    const X = x as HTMLElement, Y = y as HTMLElement; if (X.id !== Y.id) { a.replaceChild(Y, X); continue; }
+    if (X.nodeName === 'CANVAS' && (X.dataset.b !== Y.dataset.b || X.dataset.k !== Y.dataset.k)) { a.replaceChild(Y, X); continue; }
+    for (const q of [...X.attributes]) if (!Y.hasAttribute(q.name) && q.name !== 'data-ok') X.removeAttribute(q.name); for (const q of [...Y.attributes]) if (X.getAttribute(q.name) !== q.value) X.setAttribute(q.name, q.value);
+    if (X.nodeName !== 'CANVAS' && X.nodeName !== 'TEXTAREA') gleiche(X, Y);
   }
 }
 
-function maleKataloge(wurzel: HTMLElement, s: Spielstand) {
-  wurzel.querySelectorAll<HTMLCanvasElement>('canvas[data-bau]').forEach(c => {
-    const a = c.dataset.bau as Bauart, i = BAUTEN[a], g = c.getContext('2d')!, hoch = HOCH[a] || 24, m = Math.min(1.7, 136 / ((i.w + i.h) * KW), 106 / ((i.w + i.h) * KH / 2 + hoch + i.h * KH / 2)); g.clearRect(0, 0, 144, 120); g.save();
-    g.translate(72 - (i.w - i.h) * KW * m / 2, 112 - (i.w + i.h) * KH * m); g.scale(m, m); const b: Bau = { id: 'x', art: a, x: 0, y: 0, w: i.w, h: i.h, ok: true, arbeit: 0, mist: 0, reif: 3 };
-    zeichneBoden2(g, b, s); if (MIT_ZAUN.has(a)) { zaun(g, 0, i.h, i.w, i.h, true); zaun(g, i.w, 0, i.w, i.h, true); } else if (!FLACH.has(a)) zeichneBau(g, b, { ...s, pferde: [], einsteller: [], bauten: [], heu: 20 }, false, 0); g.restore();
-  });
-  maleMehr(wurzel, s);
-  wurzel.querySelectorAll<HTMLCanvasElement>('canvas[data-pferd]').forEach(c => { const p = [...s.markt, ...s.pferde].find(q => q.id === c.dataset.pferd), g = c.getContext('2d')!; if (!p) return; g.clearRect(0, 0, 144, 120); g.save(); g.translate(62, 110); const m = .98 * gr(p); g.scale(m, m); zeichnePferd(g, p); g.restore(); });
+// ---------------------------------------------------------------- Blätter
+
+type BlattArt = 'pferd' | 'bau' | 'bauen' | 'brett' | 'reiten' | 'pferde' | 'dorf' | 'tal' | 'hof' | 'menue' | 'ziele' | 'gast';
+type Blatt = { art: BlattArt; id?: string } | null;
+interface BlattHtml { titel: string; kopf?: string; html: string }
+
+const GEDANKE = (p: Pferd): string => {
+  const b = p.bed; if (b.gesund < 45) return 'wirkt matt'; if (p.hufe < 20) return 'braucht den Hufschmied'; const k = (['futter', 'wasser', 'sauber', 'bewegung'] as const).slice().sort((x, y) => b[x] - b[y])[0];
+  if (b[k] < 45) return { futter: 'hat Hunger', wasser: 'hat Durst', sauber: 'ist schmutzig', bewegung: 'will raus' }[k]; return b.laune > 75 ? 'ist glücklich' : 'ist zufrieden';
+};
+function pferdBlatt(s: Spielstand, p: Pferd, wahl: Record<string, string>): BlattHtml {
+  const h = (k: Handlung, extra = '', id2 = '', name = HANDLUNG[k].name) => knopf(`tu:${k}:${p.id}${id2 ? ':' + id2 : ''}`, name, extra || `${dauer(s, k, p.id)} Min.`, hindernis(s, k, p.id, id2)), t = s.traechtig.find(x => x.stute === p.id), g = pferdGene(p), frei = s.stufe > 1;
+  const kopf = `<div class="held">${pferdImg(p, 'ganz')}<p>${p.rasse}, ${p.art}, ${p.fohlen ? `Fohlen, noch ${mehrzahl(p.fohlen, 'Tag', 'Tage')}` : p.alter + ' Jahre'}, ${p.charakter}.<br><b>${p.name} ${GEDANKE(p)}.</b></p></div>`;
+  const tabs = frei ? reiter('pferd', [['pflege', 'Pflege'], ['koennen', 'Können'], ['buch', 'Zuchtbuch']], wahl) : '', tab = frei ? wahl.pferd : 'pflege', str = wahl.strecke && !streckeZu(s, wahl.strecke) ? wahl.strecke : 'dorf';
+  if (tab === 'koennen') return { titel: p.name, kopf: tabs, html: `${kopf}${WERTE.map(w => balken(WERT_NAME[w], p.wert[w], p.anlage[w])).join('')}<p class="zeile">Der Strich zeigt die Anlage. Weiter kommt dieses Pferd nicht.</p><div class="akt">${h('boden')}${h('ausritt', STRECKEN[str].name, str)}</div>
+    <h3>Lektionen</h3><ul class="li">${Object.entries(LEKTIONEN).map(([l, L]) => { const v = p.kunst?.[l] || 0; return zeile(L.name, L.info + (v ? fort(v, 100) : ''), knopf(`tu:kunst:${p.id}:${l}`, v >= 100 ? 'Zeigen' : 'Üben', '', hindernis(s, 'kunst', p.id, l), v >= 100 ? 'leise' : 'gelbk')); }).join('')}</ul>` };
+  if (tab === 'buch') {
+    const a = (x: Ahne | undefined, r: string) => x ? `<li><b>${x.name}</b><p>${r}, ${x.farbe}</p>${x.mu || x.va ? `<ul>${x.mu ? `<li>${x.mu.name}, ${x.mu.farbe}</li>` : ''}${x.va ? `<li>${x.va.name}, ${x.va.farbe}</li>` : ''}</ul>` : ''}</li>` : '', vk = verkaufHindernis(s, p), [von, bis] = preisRahmen(p);
+    return { titel: p.name, kopf: tabs, html: `${kopf}<p class="zeile">${pferdFarbe(p)}, ${zeichenText(p)}. ${g.m === 2 ? 'Gehört zur alten Schlosslinie.' : g.m === 1 && s.gesehen.includes('tagebuch') ? 'Trägt das Mondsilber der Schlosslinie verdeckt.' : ''} ${t ? `Tragend, das Fohlen kommt in ${mehrzahl(t.tage, 'Tag', 'Tagen')}.` : ''} ${p.siege ? `Turniersiege: ${p.siege}.` : ''}</p>
+      ${p.mutter || p.vater ? `<ul class="baumli">${a(p.mutter, 'Mutter')}${a(p.vater, 'Vater')}</ul>` : ''}${t ? `<div class="akt">${knopf(`turbofohlen:${p.id}`, 'Turbo: Fohlen morgen', '1 Goldhufeisen', s.gold < 1 ? 'Kein Goldhufeisen' : t.tage < 2 ? 'Kommt morgen' : null)}</div>` : ''}
+      <form class="reihe"><label for="pname">Name</label><input id="pname" maxlength="14" autocomplete="off" placeholder="${p.name}"><button type="button" data-a="tauf:${p.id}"><b>Umbenennen</b></button></form>
+      <h3>Verkaufen</h3><div class="akt">${knopf(`verkauf:${p.id}`, 'An den Händler', `${verkaufsPreis(p)} Taler`, vk, 'leise')}</div>${netz.art === 'lokal' ? '' : `<form class="reihe"><label for="ppreis">Im Talmarkt anbieten, ${von} bis ${bis} Taler</label><input id="ppreis" type="number" inputmode="numeric" min="${von}" max="${bis}" step="10" placeholder="${verkaufsPreis(p)}"><button type="button" data-a="anbieten:${p.id}" ${vk || s.angebote.length > 2 ? 'disabled' : ''}><b>Anbieten</b></button></form>`}` };
+  }
+  return { titel: p.name, kopf: tabs, html: `${kopf}<div class="akt">${h('futter')}${h('wasser')}${h('putzen')}${h('fuehren', '', '', p.ort === 'stall' ? 'Auf die Koppel' : 'In den Stall')}${h('ausritt', frei ? STRECKEN[str].name : '', frei ? str : '')}${h('boden')}</div>${BEDS.map(b => balken(BED_NAME[b], p.bed[b])).join('')}${balken('Bindung', p.bindung)}${balken('Hufe', p.hufe)}${frei ? '' : `<h3>Können</h3>${WERTE.map(w => balken(WERT_NAME[w], p.wert[w], p.anlage[w])).join('')}`}` };
 }
-function malePortraet(c: HTMLCanvasElement, p: Pferd) { const g = c.getContext('2d')!; g.clearRect(0, 0, c.width, c.height); g.save(); g.scale(c.width / 60, c.height / 60); g.translate(-18, 109); zeichnePferd(g, p, { schmutz: 1 - p.bed.sauber / 60 }); g.restore(); }
+function bauBlatt(s: Spielstand, b: Bau): BlattHtml {
+  const i = BAUTEN[b.art], h = (k: Handlung, id = b.id, name = HANDLUNG[k].name, neben = '') => knopf(`tu:${k}:${id}`, name, neben || `${dauer(s, k, id)} Min.`, hindernis(s, k, id)); let t = `<p class="zeile">${i.info}</p>`, a = '';
+  if (b.arbeit) { t = '<p class="zeile">Baustelle. Morgen früh ist alles fertig.</p>'; if (s.tut >= TUT_ENDE) a = knopf(`turbo:${b.id}`, 'Turbo: sofort fertig', '1 Goldhufeisen', s.gold < 1 ? 'Kein Goldhufeisen' : null); }
+  else switch (b.art) {
+    case 'stall': t = `<p class="zeile">${b.ok ? `${b.w === 4 ? 'Drei' : 'Zwei'} Boxen, das Dach ist dicht.` : 'Das Dach ist undicht, eine Box ist nicht zu gebrauchen.'}</p>${balken('Mist', b.mist, 1).replace(/<s [^>]*><\/s>/, '')}`; a = h('misten') + (b.ok ? '' : knopf(`stallrep:${b.id}`, 'Stall instand setzen', `${STALL_PREIS} Taler, über Nacht`, s.taler < STALL_PREIS ? `${STALL_PREIS} Taler nötig` : null)); break;
+    case 'koppel': t = `<p class="zeile">${b.ok ? `Weide für ${b.w === 5 ? 'drei' : 'zwei'} Pferde. Hier grasen und laufen sie von allein.` : 'Der Zaun ist morsch, das Gras steht hüfthoch.'}</p>`; if (!b.ok) a = h('zaun', b.id, 'Zaun reparieren', `${ZAUN_PREIS} Taler, 60 Min.`); break;
+    case 'wiese': t = `<p class="zeile">${b.reif >= 3 ? 'Das Gras steht hoch und trocken.' : `Reif in ${mehrzahl(3 - b.reif, 'Tag', 'Tagen')}.`}</p>`; a = h('maehen'); break;
+    case 'halle': t = '<p class="zeile">Hier wird geritten, wenn es draußen regnet.</p>'; break; case 'haus': a = knopf('schlafen', 'Schlafen gehen', 'bis 6 Uhr', s.min < 1080 ? 'Ab 18 Uhr' : null); break;
+    case 'estall': a = h('einstell', '', 'Einsteller versorgen', '40 Min.') + knopf('zu:brett:team', 'Alle Einsteller', `${s.einsteller.length} von ${zahlBau(s, 'estall') * 4} Boxen`); break; case 'gutshaus': a = knopf('zu:bauen:raeume', 'Räume ansehen', '', s.stufe < 3 ? 'Ab ' + STUFEN[3] : null); break;
+    case 'zucht': case 'hengst': a = knopf('zu:pferde:zucht', 'Zur Zucht'); break; case 'tplatz': case 'reitbahn': case 'remise': a = knopf('zu:brett:heute', 'Feste ansehen'); break; case 'stueb': a = knopf('zu:reiten:turnier', 'Pokale ansehen'); break;
+  }
+  if (!b.arbeit && s.stufe > 1 && (b.art === 'stall' || b.art === 'marstall' || b.art === 'zucht')) a += h('runde', '', 'Stallrunde', 'Alle füttern und tränken, 30 Min.') + h('raus', '', 'Alle raus oder rein', '15 Min.');
+  const fest = b.art === 'haus' || b.art === 'gutshaus' || b.arbeit; return { titel: i.name, html: `${t}<div class="akt">${a}${fest || s.tut < TUT_ENDE ? '' : knopf(`versetz:${b.id}`, 'Versetzen', 'kostenlos') + knopf(`abriss:${b.id}`, 'Abreißen', i.preis ? `+${Math.floor(i.preis / 2)} Taler` : '', abrissHindernis(s, b), 'leise')}</div>` };
+}
+const BAUGRUPPEN: [string, string, Bauart[]][] = [['stall', 'Stall und Weide', ['stall', 'koppel', 'wasser', 'mist', 'paddock', 'wasch', 'estall', 'zucht', 'hengst', 'schmiede', 'marstall']], ['reiten', 'Reiten', ['halle', 'sattel', 'platz', 'gelaende', 'tplatz', 'reitbahn', 'remise']], ['hof', 'Hof', ['gutshaus', 'wiese', 'heuboden', 'feld', 'stueb', 'parkplatz', 'laden', 'park']], ['schmuck', 'Schmuck', (Object.keys(BAUTEN) as Bauart[]).filter(a => BAUTEN[a].deko)]];
+function bauenBlatt(s: Spielstand, wahl: Record<string, string>): BlattHtml {
+  const kopf = s.stufe > 2 ? reiter('bauen', [['bauten', 'Gebäude'], ['raeume', s.stufe > 3 ? 'Schloss' : 'Räume'], ['projekte', 'Projekte']], wahl) : '', tab = kopf ? wahl.bauen : 'bauten';
+  if (tab === 'raeume') return { titel: s.stufe > 3 ? 'Schloss' : 'Räume', kopf, html: `<p class="zeile">Verschiedene Möbel in einem Stil bringen Sterne, Sterne bringen Gäste.${s.stufe > 3 ? ` Im Schloss: ${schlossSterne(s)} von 40.` : ''}</p><ul class="raeume">${Object.keys(RAEUME).filter(r => RAEUME[r].stufe <= s.stufe + 1).map(id => { const r = raum(s, id), i = RAEUME[id], f = r?.stand === 2; return `<li class="${f ? '' : 'alt'}">${bildchen('raum:' + id, 400, 220, r)}<div><b>${i.name}</b>${f ? sternZeile(sterne(r!)) : `<p>${i.info}</p>`}</div>${f ? knopf(`raum:${id}`, 'Einrichten', '', null, 'gelbk') : r ? knopf(`turboraum:${id}`, 'Turbo: sofort fertig', `Noch ${mehrzahl(r.rest, 'Nacht', 'Nächte')}, 1 Goldhufeisen`, s.gold < 1 ? `Noch ${mehrzahl(r.rest, 'Nacht', 'Nächte')}` : null) : knopf(`restaurieren:${id}`, preis(i.preis), mehrzahl(i.naechte, 'Nacht', 'Nächte') + ' Arbeit', raumHindernis(s, id), 'gelbk')}</li>`; }).join('')}</ul>` };
+  if (tab === 'projekte') return { titel: 'Projekte', kopf, html: `<p class="zeile">Große Vorhaben rund ums Schloss. Sie bleiben für immer und sind auch vom Tal aus zu sehen.</p><ul class="li">${zeile('Allee und Brücke', 'Der alte Weg vom Hof hinauf zum Schloss.', s.stufe > 3 || s.projekte.includes('allee') ? sym('haken') : knopf('allee', preis(ALLEE_PREIS), '', s.taler < ALLEE_PREIS ? 'Zu wenig Taler' : null, 'gelbk'))}${Object.entries(PROJEKTE).map(([id, p]) => zeile(p.name, p.info, s.projekte.includes(id) ? sym('haken') : knopf(`projekt:${id}`, preis(p.preis), '', projektHindernis(s, id), 'gelbk'))).join('')}</ul>` };
+  const gr = BAUGRUPPEN.find(g => g[0] === wahl.baugruppe) || BAUGRUPPEN[0], k = (a: Bauart) => { const i = BAUTEN[a], g = bauHindernis(s, a), n = s.gratis['bau:' + a]; return `<li class="${g && g !== 'Zu wenig Taler' ? 'aus' : ''}">${bildchen('bau:' + a, 216, 180)}<div><b>${i.name}</b><p>${i.info}</p>${knopf(`setz:${a}`, n ? `Geschenkt, ${n} übrig` : preis(i.preis), '', g && g !== 'Zu wenig Taler' ? g : null, g ? 'knapp' : 'gelbk')}</div></li>`; };
+  const l = gr[2].filter(a => (BAUTEN[a].stufe || 1) <= s.stufe + 1 && bauHindernis(s, a) !== 'Schon gebaut' && (!BAUTEN[a].frei || s.frei.includes('bau:' + a))), rest = gr[0] === 'schmuck' ? (Object.keys(BAUTEN) as Bauart[]).filter(a => BAUTEN[a].frei && !s.frei.includes('bau:' + a)).length : 0;
+  return { titel: 'Bauen', kopf, html: `${waehler('baugruppe', BAUGRUPPEN.map(g => [g[0], g[1]]), gr[0])}<p class="zeile">${gr[0] === 'schmuck' ? `Schmuck steht sofort und macht den Hof bekannter.${rest ? ` ${rest} weitere Stücke stecken im Hofkalender und in den Geschichten des Dorfs.` : ''}` : 'Gebäude werden über Nacht fertig.'}</p><ul class="kat">${l.map(k).join('') || '<li><p>Hier steht schon alles.</p></li>'}</ul>` };
+}
+function gastBlatt(s: Spielstand, id: string): BlattHtml {
+  const g = s.gaeste.find(x => x.id === id); if (!g) return { titel: 'Reitstunde', html: '<p class="zeile">Dieses Kind ist versorgt.</p>' }; const n = s.kinder[g.name] || 0, a = ABZEICHEN.find(x => x[1] > n);
+  return { titel: g.name, html: `<div class="held">${bildchen('kind:' + g.name, 144, 162)}<p>${g.name} ${g.art === 'pony' ? 'möchte Pony reiten' : 'kommt zur Reitstunde'}. Gut gelaunte und gehorsame Pferde bringen mehr Taler.${n ? `<br><b>${mehrzahl(n, 'Stunde', 'Stunden')} bisher.${a ? ` Bis zum Abzeichen „${a[0]}“ fehlen ${a[1] - n}.` : ' Alle Abzeichen geschafft.'}</b>` : ''}</p></div><ul class="li">${s.pferde.filter(p => !istFohlen(p)).sort((x, y) => y.bed.laune + y.wert.gehorsam - x.bed.laune - x.wert.gehorsam).map(p => zeile(p.name, `Laune ${Math.round(p.bed.laune)}, Gehorsam ${Math.round(p.wert.gehorsam)}`, knopf(`stunde:${g.id}:${p.id}`, 'Los', '45 Min.', hindernis(s, 'stunde', g.id, p.id), 'gelbk'), pferdImg(p))).join('')}</ul>` };
+}
+const zielListe = (s: Spielstand) => `<ul class="ziel">${ziele(s).map(z => `<li class="${z.ok ? 'ok' : ''}">${sym(z.ok ? 'haken' : 'offen')}<span>${z.text}</span>${z.stand && !z.ok ? `<em>${/^\d+$/.test(z.stand) ? Number(z.stand).toLocaleString('de-DE') : z.stand}</em>` : ''}</li>`).join('')}</ul>`;
+function zieleBlatt(s: Spielstand): BlattHtml {
+  const n = s.stufe, ende = n >= STUFE_ENDE; return { titel: ende ? 'Lebendes Erbe' : `Kapitel ${n}: ${KAPITEL[n]}`, html: `<p class="zeile">${ende ? 'Die große Geschichte ist erzählt. Diese Ziele bleiben, solange du magst.' : `Nächste Stufe: ${STUFEN[n + 1]}. ${n === 1 ? 'Sind alle Punkte erfüllt, steht die Reithalle unter „Bauen“ bereit.' : 'Sind alle Punkte erfüllt, beginnt sie am nächsten Morgen.'}`}</p>${zielListe(s)}<p class="zeile">Ansehen gibt es für zufriedene Pferde, Reitstunden, Aufträge, Turniere und einen schönen Hof.</p>` };
+}
+function blattHtml(s: Spielstand, bl: NonNullable<Blatt>, wahl: Record<string, string>): BlattHtml {
+  switch (bl.art) {
+    case 'pferd': { const p = pferd(s, bl.id!); return p ? pferdBlatt(s, p, wahl) : { titel: '', html: '' }; } case 'bau': { const b = s.bauten.find(x => x.id === bl.id); return b ? bauBlatt(s, b) : { titel: '', html: '' }; }
+    case 'bauen': return bauenBlatt(s, wahl); case 'gast': return gastBlatt(s, bl.id!); case 'ziele': return zieleBlatt(s); case 'brett': return brettBlatt(s, wahl); case 'reiten': return reitenBlatt(s, wahl); case 'pferde': return pferdeBlatt(s, wahl); case 'dorf': return dorfBlatt(s, wahl);
+    case 'tal': return talBlatt(s, wahl); case 'hof': return hofBlatt(s, bl.id!); case 'menue': return menueBlatt(s, wahl);
+  }
+}
