@@ -21,6 +21,12 @@ interface Netz {
   /** Sagt den anderen, wo man ist. Darf in jedem Bild kommen: Das Netz drosselt selbst, die letzte Lage gewinnt. */
   reitlage(l: Reitlage, k: Karte): void; reitlageWeg(): void;
   melden(hof: string, grund: string): Promise<boolean>;
+  /** Freigegebene Parcours aus dem Tal, neueste zuerst. */
+  kurse(): Promise<KursKarte[]>; kursRang(kenn: string): Promise<KursRang | null>; /** Aufzeichnung der Besten oder eines bestimmten Hofs. */ kursGeist(kenn: string, hof?: string): Promise<KursGeist | null>;
+  /** Gibt den Entwurf auf diesem Platz frei. Liefert den Grund, falls es nicht geht. */
+  kursFrei(platz: number, s: Spielstand): Promise<string | null>; kursWeg(id: string): Promise<void>; kursStempel(kenn: string, art: number): Promise<void>;
+  /** Ein gewerteter Ritt. Der eigene Server hat ihn schon aus dem Befehl, die anderen Wege tragen ihn hier ein. */
+  kursLauf(kenn: string, spur: Spur, w: Wertung, p: Pferd, s: Spielstand): void;
   /** Sichert ein Angebot im Talmarkt, bevor bezahlt wird. */
   reserviere(h: Handel, name: string): Promise<boolean>;
   /** Alles, was über den Spieler gespeichert ist, als Text. */
@@ -28,6 +34,12 @@ interface Netz {
   /** Löscht alles. Liefert den Grund, falls es nicht ging. */
   loesche(pw: string): Promise<string | null>;
 }
+interface KursKarte { id: string; hof: string; von: string; p: Parcours; schwer: number; laeufe: number; lob: number }
+interface KursRang { rang: { id: string; name: string; zeit: number; fehler: number; summe: number }[]; platz: number; ich: { zeit: number; fehler: number; summe: number } | null; stempel: number[]; meiner: number }
+interface KursGeist { hof: string; name: string; spur: Spur; pferd: Karte['pferde'][number]; bild: Karte['bild'] | null }
+/** Fremde Parcours und Spuren prüfen. */
+const kursSauber = (q: unknown): KursKarte | null => { const k = q as KursKarte, p = parcoursSauber(k?.p); return p && !parcoursFehler(p) ? { id: kurz(k.id, 40), hof: kurz(k.hof, 60), von: nameOk(kurz(k.von, 16)) ? kurz(k.von, 16) : 'Nachbarhof', p: { ...p, name: nameOk(p.name) ? p.name : 'Ohne Namen' }, schwer: parcoursSchwer(p), laeufe: Math.round(zahlR(k.laeufe, 0, 1e6)), lob: Math.round(zahlR(k.lob, 0, 1e6)) } : null; };
+const geistSauber = (q: unknown): KursGeist | null => { const g = q as KursGeist; if (!g?.spur || !spurPunkte(g.spur) || !g.pferd) return null; const k = karteSauber({ id: g.hof, name: g.name, bauten: [], pferde: [g.pferd], bild: g.bild }); return k && { hof: k.id, name: k.name, spur: g.spur, pferd: k.pferde[0], bild: g.bild ? k.bild : null }; };
 const KEY = 'erbhof_v1';
 const speicher = { hol(k: string) { try { return localStorage.getItem(k); } catch { return null; } }, setz(k: string, v: string | null) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* ohne Speicher läuft das Spiel weiter */ } } };
 const zufallsId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b & 31]).join('');
@@ -99,6 +111,8 @@ class LokalNetz implements Netz {
   reitlage(_l: Reitlage, _k: Karte) { } reitlageWeg() { }
   async melden(_h: string, _g: string) { return false; } async reserviere(_h: Handel, _n: string) { return true; } async daten(): Promise<string | null> { return null; }
   async loesche(_pw: string): Promise<string | null> { speicher.setz(KEY, null); return null; }
+  async kurse(): Promise<KursKarte[]> { return []; } async kursRang(_k: string): Promise<KursRang | null> { return null; } async kursGeist(_k: string, _h?: string): Promise<KursGeist | null> { return null; }
+  async kursFrei(_p: number, _s: Spielstand): Promise<string | null> { return 'Freigeben geht nur mit Verbindung zum Tal.'; } async kursWeg(_id: string) { } async kursStempel(_k: string, _a: number) { } kursLauf(_k: string, _q: Spur, _w: Wertung, _p: Pferd, _s: Spielstand) { }
 }
 
 // ---------------------------------------------------------------- Eigener Server
@@ -131,6 +145,11 @@ class ServerNetz extends LokalNetz {
   }
   private nimmPost(l: Brief[]) { const neu = l.filter(b => !this.post.some(q => q.id === b.id)); if (neu.length) { this.post.push(...neu); this.beiPost(); } }
   holeTal() { void this.ruf<Tal>('tal').then(r => { if (r.ok) { this.tal = { ...r.d, hoefe: r.d.hoefe.map(karteSauber).filter((k): k is Karte => !!k) }; this.beiTal(); } }).catch(() => { }); }
+  async kurse() { const r = await this.ruf<{ l: unknown[] }>('parcours').catch(() => null); return r?.ok ? r.d.l.map(kursSauber).filter((k): k is KursKarte => !!k) : []; }
+  async kursRang(kenn: string) { const r = await this.ruf<KursRang>('parcours/' + encodeURIComponent(kenn)).catch(() => null); return r?.ok ? r.d : null; }
+  async kursGeist(kenn: string, hof?: string) { const r = await this.ruf<unknown>('geist', { kenn, hof }).catch(() => null); return r?.ok ? geistSauber(r.d) : null; }
+  async kursFrei(platz: number, s: Spielstand) { await this.raus(s, true); const r = await this.ruf<{ fehler?: string }>('parcoursfrei', { platz }).catch(() => null); return !r ? 'Der Server antwortet nicht.' : r.ok ? null : r.d.fehler || 'Das hat nicht geklappt.'; }
+  async kursWeg(id: string) { await this.ruf('parcoursweg', { id }).catch(() => null); } async kursStempel(kenn: string, art: number) { await this.ruf('stempel', { kenn, art }).catch(() => null); }
   async hof(id: string) { const r = await this.ruf<unknown>('hof/' + encodeURIComponent(id)).catch(() => null); return r?.ok ? karteSauber(r.d) : null; }
   private hoere() {
     this.strom?.abort(); const ab = this.strom = new AbortController(); void (async () => {
@@ -198,7 +217,7 @@ class ArtifactNetz extends LokalNetz {
   holeTal() { this.rechne(); } async hof(id: string) { return this.karten.get(id) || null; }
   /** Wer zuerst zugreift, bekommt das Pferd: kurze Sperre, nachsehen, eintragen. */
   async reserviere(h: Handel, name: string): Promise<boolean> { const d = this.db.doc('kaeufe/' + h.id.replace(':', '~')); try { if (!(await d.acquire({ holder: this.ich + GERAET, ttlMs: 8000 })).acquired) return false; const s = await d.get(); if (s.data()?.kaeufer) return false; await d.set({ kaeufer: this.ich, von: name, hof: h.hof, angebot: h.id.split(':')[1], preis: h.preis, zeit: Date.now() }); return true; } catch { return false; } }
-  async loesche() { try { this.abos.forEach(a => a()); this.abos = []; this.reitlageWeg(); await this.db.doc('hoefe/' + this.ich).delete(); await this.db.doc('gruesse/' + this.ich).delete(); await this.eigen.delete(); speicher.setz(KEY + '_netz', null); speicher.setz(KEY, null); this.neues = 0; this.nr = 0; this.spiel = ''; this.letzterStand = null; return null; } catch { return 'Das hat nicht geklappt. Bitte später noch einmal versuchen.'; } }
+  async loesche() { try { this.abos.forEach(a => a()); this.abos = []; this.reitlageWeg(); await this.db.doc('hoefe/' + this.ich).delete(); await this.db.doc('gruesse/' + this.ich).delete(); await this.db.doc('parcours/' + this.ich).delete(); await this.eigen.delete(); speicher.setz(KEY + '_netz', null); speicher.setz(KEY, null); this.neues = 0; this.nr = 0; this.spiel = ''; this.letzterStand = null; return null; } catch { return 'Das hat nicht geklappt. Bitte später noch einmal versuchen.'; } }
   private async treff() { if (this.raumTreff) return this.raumTreff; const r = await seite()?.use('room'); if (!r) return null; const k = this.raumTreff = await r.join('dorfplatz'); k.onPeers(c => { this.leute = c.peers.filter(p => p.kind === 'viewer' && !p.sameTab && !!p.presence.da); if (this.leuteUhr) return; this.leuteUhr = true; setTimeout(() => { this.leuteUhr = false; this.zeigeLeute(); }, 90); }, () => { this.raumTreff = null; this.kopf = ''; }); return k; }
   /** Name, Bild und Pferd gehen nur hinaus, wenn sich daran etwas geändert hat; wer zählt mit. */
   private async funke(l: Reitlage) {
@@ -212,8 +231,24 @@ class ArtifactNetz extends LokalNetz {
     for (const { p, ...l } of nah) { const q = p.presence, a = this.gesehen.get(p.peer), g = a && a.wer === q.wer ? a.g : platzGast(q, p.peer); if (g) neu.set(p.peer, { wer: q.wer, g: { ...g, ...l, seit: zahlR(q.seit, 0, 9e15), t: zahlR(q.t, 0, 9e15) } }); } this.gesehen = neu; this.beiPlatz([...neu.values()].map(q => q.g), orte.length);
   }
   reitlage(l: Reitlage, k: Karte) { this.meineKarte = k; this.drossel.nimm(l); }
+  // Parcours: jeder Hof schreibt nur sein eigenes Blatt. Jede fremde Spur wird hier noch einmal gewertet, eine erfundene Zeit fällt heraus.
+  private blaetter = new Map<string, TalKurse>(); private blattDa: Promise<void> | null = null; private kursGut = new Map<string, Wertung | null>();
+  private kurseHoeren(): Promise<void> { return this.blattDa ||= new Promise(ja => { this.abos.push(this.db.collection('parcours').limit(300).onSnapshot(l => { for (const d of l.docs) { const q = d.data() as { t?: string }; try { const b = JSON.parse(String(q?.t || '{}')) as TalKurse; this.blaetter.set(d.id, { frei: Array.isArray(b.frei) ? b.frei.slice(0, 3) : [], lauf: b.lauf && typeof b.lauf === 'object' ? b.lauf : {}, lob: b.lob && typeof b.lob === 'object' ? b.lob : {}, name: b.name, bild: b.bild }); } catch { /* unlesbares Blatt */ } } ja(); })); setTimeout(ja, 6000); }); }
+  private get meinBlatt(): TalKurse { let b = this.blaetter.get(this.ich); if (!b) this.blaetter.set(this.ich, b = { frei: [], lauf: {}, lob: {} }); return b; }
+  private async schreibBlatt(s?: Spielstand) { const b = this.meinBlatt; if (s) { b.name = s.name; b.bild = karte(s, this.ich).bild; } const k = Object.keys(b.lauf); for (const x of k.slice(0, Math.max(0, k.length - 30))) delete b.lauf[x]; await this.db.doc('parcours/' + this.ich).set({ t: JSON.stringify(b), zeit: Date.now() }); }
+  private kursVon(kenn: string): Parcours | null { if (kenn[0] === 'w') return wochenParcours(+kenn.slice(1)); for (const b of this.blaetter.values()) for (const f of b.frei) if (f?.id === kenn) return parcoursSauber(f.p); return null; }
+  private wert(kenn: string, hof: string): Wertung | null { const l = this.blaetter.get(hof)?.lauf[kenn], p = l && this.kursVon(kenn); if (!l || !p) return null; const k = kenn + hof + summe32(JSON.stringify(l)); if (!this.kursGut.has(k)) { const w = laufWerten(p, l.spur, { tempo: zahlR(l.wert?.[0], 0, 100), springen: zahlR(l.wert?.[1], 0, 100) }); this.kursGut.set(k, w.ok ? w : null); } return this.kursGut.get(k)!; }
+  private rangliste(kenn: string) { return [...this.blaetter.keys()].flatMap(h => { const w = this.wert(kenn, h), n = kurz(this.blaetter.get(h)!.name, 16); return w ? [{ id: h, name: n && nameOk(n) ? n : 'Nachbarhof', zeit: w.zeit, fehler: w.fehler, summe: w.summe }] : []; }).sort((a, b) => a.summe - b.summe); }
+  async kurse() { await this.kurseHoeren(); return [...this.blaetter].flatMap(([hof, b]) => b.frei.map(f => ({ hof, zeit: zahlR(f?.zeit, 0, 9e15), k: kursSauber({ id: f?.id, hof, von: b.name, p: f?.p, laeufe: this.rangliste(String(f?.id)).length, lob: [...this.blaetter.values()].filter(q => q.lob[String(f?.id)] !== undefined).length }) }))).filter(q => q.k).sort((a, b) => b.zeit - a.zeit).map(q => q.k!); }
+  async kursRang(kenn: string) { await this.kurseHoeren(); const l = this.rangliste(kenn), i = l.findIndex(q => q.id === this.ich), st = [0, 0, 0]; for (const b of this.blaetter.values()) if (b.lob[kenn] in st) st[b.lob[kenn]]++; return { rang: l.slice(0, 20), platz: i + 1, ich: l[i] || null, stempel: st, meiner: this.meinBlatt.lob[kenn] ?? -1 }; }
+  async kursGeist(kenn: string, hof?: string) { await this.kurseHoeren(); const h = hof || this.rangliste(kenn)[0]?.id, b = h ? this.blaetter.get(h) : null; return b?.lauf[kenn] && this.wert(kenn, h!) ? geistSauber({ hof: h, name: b.name, spur: b.lauf[kenn].spur, pferd: b.lauf[kenn].pferd, bild: b.bild }) : null; }
+  async kursFrei(platz: number, s: Spielstand) { await this.kurseHoeren(); const q = s.parcours?.entwurf[platz], p = q && parcoursSauber(q), b = this.meinBlatt; if (!p || parcoursFehler(p)) return 'Diesen Entwurf gibt es nicht.'; if (!q.gut) return 'Erst selbst fehlerfrei reiten.'; if (p.name === 'Ohne Namen' || !nameOk(p.name)) return 'Gib dem Parcours erst einen Namen.'; if (b.frei.some(f => parcoursGleich(f.p, p))) return 'Diesen Parcours reitet das Tal schon.'; if (b.frei.length >= 3) return 'Höchstens 3 Parcours je Hof. Nimm erst einen zurück.'; b.frei.push({ id: 't' + zufallsId(), p, zeit: Date.now() }); try { await this.schreibBlatt(s); return null; } catch { b.frei.pop(); return 'Das hat nicht geklappt. Bitte später noch einmal versuchen.'; } }
+  async kursWeg(id: string) { await this.kurseHoeren(); const b = this.meinBlatt; b.frei = b.frei.filter(f => f.id !== id); await this.schreibBlatt().catch(() => { }); }
+  async kursStempel(kenn: string, art: number) { await this.kurseHoeren(); this.meinBlatt.lob[kenn] = art; await this.schreibBlatt().catch(() => { }); }
+  kursLauf(kenn: string, spur: Spur, w: Wertung, p: Pferd, s: Spielstand) { if (kenn[0] !== 't' && kenn[0] !== 'w') return; void this.kurseHoeren().then(() => { const alt = this.wert(kenn, this.ich); if (alt && alt.summe <= w.summe) return; const l = this.meinBlatt.lauf; delete l[kenn]; l[kenn] = { spur, pferd: kartenPferd(p), wert: [p.wert.tempo, p.wert.springen] }; return this.schreibBlatt(s); }).catch(() => { }); }
   reitlageWeg() { this.kopf = ''; this.gesehen.clear(); this.drossel.aus(async () => this.raumTreff?.presence({ da: null })); }
 }
+interface TalKurse { frei: { id: string; p: Parcours; zeit: number }[]; lauf: Record<string, { spur: Spur; pferd: Karte['pferde'][number]; wert: [number, number] }>; lob: Record<string, number>; name?: string; bild?: Karte['bild'] }
 /** Aussehen eines anderen prüfen. Es ist fremde Hand, der Ort kommt aus lageSauber. */
 function platzGast(q: Record<string, unknown>, id: string): PlatzGast | null {
   const k = karteSauber({ id, name: q.name, bauten: [], pferde: q.pferd ? [q.pferd] : [], bild: q.bild }); return k && { id, name: k.name, bild: k.bild, pferd: k.pferde[0] || null, x: 0, z: 0, blick: 0, gang: 0, reitet: false, satz: -1, seit: 0 };

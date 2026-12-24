@@ -11,7 +11,7 @@ function stellePferd(f0: PferdFigur, o: Pose, zeit: number) {
   let neig = 0, hoch = 0, hals = 0, kopf = 0; const atem = Math.sin(zeit * 1.6) * .012, B = [7, 10, 13, 17];
   for (let i = 0; i < 4; i++) {
     const vorn = i < 2; let a = 0, f = 0;
-    if (T) { const q = (ph + T.ab[i]) % 1, d = T.stand; if (q < d) a = T.weit * (1 - 2 * q / d); else { const t = (q - d) / (1 - d); a = -T.weit + 2 * T.weit * t * t * (3 - 2 * t); f = Math.sin(t * Math.PI) * T.hub; } if (o.gang === 'rueck') a = -a; if (o.gang === 'spanisch' && vorn && q >= d) { const t = Math.sin((q - d) / (1 - d) * Math.PI); a = 1.15 * t + a * (1 - t); f = (1 - t) * .5; } a -= vorn ? .02 : -.03; }
+    if (T) { const q = (ph + 1 - T.ab[i]) % 1, d = T.stand; if (q < d) a = T.weit * (1 - 2 * q / d); else { const t = (q - d) / (1 - d); a = -T.weit + 2 * T.weit * t * t * (3 - 2 * t); f = Math.sin(t * Math.PI) * T.hub; } if (o.gang === 'rueck') a = -a; if (o.gang === 'spanisch' && vorn && q >= d) { const t = Math.sin((q - d) / (1 - d) * Math.PI); a = 1.15 * t + a * (1 - t); f = (1 - t) * .5; } a -= vorn ? .02 : -.03; }
     else if (o.gang === 'sprung') { const t = o.sprungT ?? .5, tuck = Math.sin(klemm(t, 0, 1) * Math.PI); if (vorn) { a = .35 + .55 * tuck - t * .2; f = 1.9 * tuck; } else { a = t < .5 ? -.75 * (1 - t) : -.5 * (1 - t) + .4 * t; f = .3 + 1.1 * glatt(.3, .75, t) * (1 - glatt(.85, 1, t)); } }
     else if (o.gang === 'verbeugen' && vorn) { const t = o.sprungT ?? 1; a = i ? .95 * t : -.35 * t; f = i ? 0 : 1.7 * t; }
     else if (o.gang === 'steigt') { const t = o.sprungT ?? 1; if (vorn) { a = (.7 + .15 * Math.sin(zeit * 6 + i)) * t; f = 1.5 * t; } else a = .5 * t; }
