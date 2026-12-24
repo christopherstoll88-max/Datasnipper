@@ -1,0 +1,146 @@
+// Boden des Tals: gemalte Karten sagen, wo Kies, Erde, Pflaster, Laub und Spuren liegen. Der Stoff macht daraus Steine, Kanten und Abdrücke.
+
+const TAL = 150;
+const waldDichte = (x: number, z: number) => wolken(x * .06 + 3, z * .06 + 8, 0, 2);
+const hofAbstand = (x: number, z: number) => Math.hypot(Math.max(-1.5 - x, 0, x - HOFBREITE - 1.5), Math.max(-1.5 - z, 0, z - 16.5));
+const schlossAbstand = (x: number, z: number) => Math.hypot(x - SCHLOSS_ORT[0], z - SCHLOSS_ORT[2]);
+const dorfAbstand = (x: number, z: number) => Math.hypot(x - HOFBREITE - 15, z + 13);
+const fernHoefe = (): number[][] => { const mx = HOFBREITE / 2; return [[mx - 34, -31, .5], [mx + 41, -27, -.6], [mx - 41, 4, 1.2], [mx + 36, 25, 2.6]]; };
+/** Freie Fläche, die niemand sonst braucht: kein Weg, kein Fluss, kein Schloss, kein Dorf, kein Nachbarhof. */
+const freiesLand = (x: number, z: number) => Math.abs(z - flussZ(x)) > 3.3 && wegAbstand(x, z) > 2.4 && Math.abs(z - 14.7) > 2.3 && schlossAbstand(x, z) > 11.5 && dorfAbstand(x, z) > 10.5 && fernHoefe().every(([a, b]) => Math.hypot(x - a, z - b) > 4.8) && Math.hypot(x - HOFBREITE / 2 - 12, z + 35) > 3;
+
+// ---------------------------------------------------------------- Felder rund um den Hof
+
+interface Feld { x: number; z: number; b: number; t: number; art: number; nr: number }
+const FELD_DREH = .2, feldOrt = (u: number, v: number): [number, number] => [HOFBREITE / 2 + u * Math.cos(FELD_DREH) - v * Math.sin(FELD_DREH), 4 + u * Math.sin(FELD_DREH) + v * Math.cos(FELD_DREH)];
+/** Je Frucht vier Jahreszeiten: Grundfarbe, Reihenfarbe, Abstand der Reihen, Dichte der Halme. */
+const FELD_BILD: [string, string, number, number][][] = [
+  [['#7fa83e', '#5f8a30', .55, 150], ['#dcb64c', '#c39a35', .6, 255], ['#c8a765', '#9c7a45', .7, 60], ['#a08a60', '#83704c', .7, 0]],   // Weizen
+  [['#e9cf2c', '#c9b428', .7, 255], ['#93a246', '#7b8b38', .7, 200], ['#7d5a3c', '#5f4129', .5, 0], ['#7a5a40', '#5f4430', .5, 0]],       // Raps
+  [['#845c3b', '#64432a', .5, 0], ['#5c8a30', '#47701f', .8, 255], ['#b99a5c', '#8a6a3c', .8, 70], ['#7a5a40', '#5f4430', .5, 0]],        // Acker, dann Mais
+  [['#8fb84e', '#7da63f', 1.3, 110], ['#9ab550', '#86a240', 1.3, 90], ['#a2a24e', '#8f8f42', 1.3, 90], ['#98a070', '#8a9264', 1.3, 40]],  // Mähwiese in Bahnen
+  [['#7a9450', '#6a8444', .8, 120], ['#8672c4', '#5f7a48', .8, 235], ['#8a8a58', '#6f7048', .8, 90], ['#85805f', '#6d6a4c', .8, 30]],     // Lavendel
+];
+let felderFuer = 0, felderListe: Feld[] = [];
+function felder(): Feld[] {
+  if (felderFuer === HOFBREITE) return felderListe; felderFuer = HOFBREITE; felderListe = []; const orte: [number, number][] = [];
+  for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) {
+    const n = i * 31 + j * 7, B = 8.6 + Math.floor(rausch(j * 5) * 3) * 1.7, T = 6.6, u = i * 2.6 + (j & 1), v = j * 2.4; if (orte.some(([a, b], k) => Math.abs(a - u) < (felderListe[k].b + 1.3 + B) / 2 && Math.abs(b - v) < (felderListe[k].t + 1.3 + T) / 2)) continue; let ok = true;
+    for (const a of [-.46, -.2, .1, .46]) for (const b of [-.44, 0, .44]) { const [x, z] = feldOrt(u + a * B, v + b * T), d = hofAbstand(x, z); if (d < 3.6 || d > 62 || Math.abs(x - HOFBREITE / 2) > 71 || Math.abs(z - 2) > 71 || !freiesLand(x, z) || waldDichte(x, z) > .53) { ok = false; break; } }
+    if (!ok || rausch(n + 40) < .1 && hofAbstand(...feldOrt(u, v)) > 9) { if (ok) orte.push([1e4, 1e4]), felderListe.push({ x: 1e4, z: 1e4, b: 0, t: 0, art: 3, nr: 0 }); continue; } const [x, z] = feldOrt(u, v), q = rausch(n + 3); orte.push([u, v]); felderListe.push({ x, z, b: B - 1.3, t: T - 1.3, art: q < .27 ? 0 : q < .46 ? 1 : q < .64 ? 2 : q < .9 ? 3 : 4, nr: n });
+  }
+  felderListe = felderListe.filter(f => f.x < 1e3);
+  return felderListe;
+}
+/** Malt alle Felder mit ihren Reihen. dichte malt statt der Farbe, wie hoch die Halme stehen. */
+function felderMalen(g: CanvasRenderingContext2D, dichte = false): void {
+  for (const f of felder()) {
+    const [grund, reihe, abst, halme] = FELD_BILD[f.art][JZ3]; g.save(); g.translate(f.x, f.z); g.rotate(FELD_DREH); if (dichte) { g.fillStyle = `rgb(${halme},${halme},${halme})`; g.fillRect(-f.b / 2, -f.t / 2, f.b, f.t); g.restore(); continue; }
+    g.beginPath(); for (let k = 0; k < 40; k++) { const w = k / 40 * 4, s = Math.floor(w), q = w - s, x = [q - .5, .5, .5 - q, -.5][s] * f.b, z = [-.5, q - .5, .5, .5 - q][s] * f.t, r = 1 + (rausch(f.nr + k) - .5) * .05; if (k) g.lineTo(x * r, z * r); else g.moveTo(x * r, z * r); } g.closePath(); g.clip(); g.fillStyle = grund; g.fillRect(-f.b, -f.t, f.b * 2, f.t * 2);
+    g.fillStyle = reihe; for (let z = -f.t / 2, k = 0; z < f.t / 2; z += abst, k++) g.fillRect(-f.b, z, f.b * 2, abst * (f.art === 3 ? .5 : .42)); if (f.art === 0 || f.art === 1) { g.fillStyle = 'rgba(70,60,30,.3)'; for (const z of [-f.t * .2, -f.t * .2 + .5, f.t * .22, f.t * .22 + .5]) g.fillRect(-f.b, z, f.b * 2, .16); }
+    for (let k = 0; k < 9; k++) { g.fillStyle = k % 2 ? 'rgba(255,240,190,.12)' : 'rgba(50,60,20,.13)'; g.beginPath(); g.ellipse((rausch(f.nr + k * 3) - .5) * f.b, (rausch(f.nr + k * 5) - .5) * f.t, 1 + rausch(k) * 1.6, .5 + rausch(k + 4) * .8, 0, 0, 7); g.fill(); } g.restore();
+  }
+}
+
+// ---------------------------------------------------------------- Karten malen
+
+const kladde = document.createElement('canvas');
+/** Zeichnet mit weichem Rand: klein malen, geglättet vergrößern. Das kann jeder Browser. */
+function weichMalen(g: CanvasRenderingContext2D, rand: number, tu: (g: CanvasRenderingContext2D) => void): void {
+  const t = g.getTransform(), k = Math.max(1.5, rand * t.a), W = Math.ceil(g.canvas.width / k), H = Math.ceil(g.canvas.height / k); kladde.width = W; kladde.height = H; const q = kladde.getContext('2d')!; q.setTransform(t.a / k, 0, 0, t.d / k, t.e / k, t.f / k); tu(q);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(kladde, 0, 0, W, H, 0, 0, W * k, H * k); g.restore();
+}
+interface Bodenplan { bild: THREE.DataTexture; ort: THREE.Vector4 }
+/** Vier Graubilder werden zu den vier Kanälen einer Karte. */
+function planMalen(ziel: Bodenplan | null, mx: number, mz: number, gx: number, gz: number, px: number, kanaele: ((g: CanvasRenderingContext2D) => void)[]): Bodenplan {
+  const W = Math.round(gx * px), H = Math.round(gz * px), d = new Uint8Array(W * H * 4), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true })!;
+  kanaele.forEach((tu, k) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.setTransform(W / gx, 0, 0, H / gz, W / 2 - mx * W / gx, H / 2 - mz * H / gz); tu(g); const q = g.getImageData(0, 0, W, H).data; for (let i = 0; i < W * H; i++) d[i * 4 + k] = q[i * 4]; });
+  ziel?.bild.dispose(); const t = new THREE.DataTexture(d, W, H); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return { bild: t, ort: new THREE.Vector4(mx, mz, gx, gz) };
+}
+const LEER_PLAN = (() => { let p: Bodenplan | null = null; return () => { if (!p) { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; p = { bild: t, ort: new THREE.Vector4(0, 0, 1, 1) }; } return p; }; })();
+const bodenLinie = (g: CanvasRenderingContext2D, p: [number, number][], b: number, a = 1) => { g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = b; g.lineCap = g.lineJoin = 'round'; g.beginPath(); p.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.stroke(); };
+const fleck = (g: CanvasRenderingContext2D, x: number, z: number, r: number, a = 1, r2 = r) => { g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x, z, r, r2, 0, 0, 7); g.fill(); };
+/** Zwei Fahrspuren links und rechts der Mitte, leicht geschwungen. */
+function spurPaar(p: [number, number][], ab: number, zitter = .08): [number, number][][] {
+  const r: [number, number][][] = [[], []]; let n = 0; for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], l = Math.hypot(bx - ax, bz - az), ox = -(bz - az) / l, oz = (bx - ax) / l; for (let s = 0; s < l; s += .5, n++) for (const k of [0, 1]) { const w = (k ? ab : -ab) + (wolke(n * .13, k * 3 + ax) - .5) * zitter * 4; r[k].push([ax + (bx - ax) * s / l + ox * w, az + (bz - az) * s / l + oz * w]); } } return r;
+}
+const STRASSE: [number, number][] = [[-80, 14.67], [100, 14.67]];
+const dorfWege = (): [number, number][][] => { const cx = HOFBREITE + 15, cz = -13, ring: [number, number][] = Array.from({ length: 17 }, (_, i) => [cx + Math.cos(i / 16 * 6.283) * 3, cz + 1 + Math.sin(i / 16 * 6.283) * 2.4]); return [ring, [[cx + 3, cz + 1], [cx + 9, cz + 2], [cx + 16, cz - 1]], [[cx - 3, cz + 1], [cx - 8, cz + .5], [cx - 13, cz - 2], [cx - 22, cz - 6]], [[cx, cz - 1.4], [cx - .5, cz - 7], [cx + 2, cz - 14]]]; };
+/** Feldwege laufen an den Feldern entlang. */
+const feldWege = (): [number, number][][] => felder().filter(f => rausch(f.nr + 11) > .35).map(f => { const u = Math.cos(FELD_DREH), w = Math.sin(FELD_DREH), v = -f.t / 2 - .65, l = f.b / 2 + .9; return [[f.x - u * l - w * v, f.z - w * l + u * v], [f.x + u * l - w * v, f.z + w * l + u * v]]; });
+function talPlan(ziel: Bodenplan | null, baeume: BaumPlatz[], allee: boolean, px: number): Bodenplan {
+  const ufer: [number, number][] = []; for (let x = -70; x <= 90; x += 1) ufer.push([x, flussZ(x)]); const wg = dorfWege(), fw = feldWege(), al: [number, number][] = ALLEE;
+  return planMalen(ziel, HOFBREITE / 2, 2, TAL, TAL, px, [
+    g => weichMalen(g, .14, q => { bodenLinie(q, STRASSE, 1.34); bodenLinie(q, al, allee ? 1.25 : 1.05, allee ? 1 : .8); for (const w of wg) bodenLinie(q, w, 1.05, .9); fleck(q, -7.5, -12.8, 1.5, 1, .8); }),
+    g => { weichMalen(g, .45, q => { for (let x = -66; x < 84; x += 1.7) for (let z = -72; z < 76; z += 1.7) { const w = waldDichte(x, z); if (w > .5 && hofAbstand(x, z) > 2) fleck(q, x + rausch(x + z * 3), z + rausch(x * 5 + z), 1.5, klemm((w - .5) * 9, 0, .75)); } bodenLinie(q, ufer, 4.7, .4); bodenLinie(q, al, 2, .36); bodenLinie(q, STRASSE, 2.1, .36); for (const w of wg) bodenLinie(q, w, 1.7, .36); for (const b of baeume) fleck(q, b.x, b.z, .62 * b.g, .85); }); weichMalen(g, .16, q => { bodenLinie(q, ufer, 3.7, 1); for (const w of fw) for (const s of spurPaar(w, .3)) bodenLinie(q, s, .26, .95); }); },
+    g => weichMalen(g, .4, q => { for (const b of baeume) if (b.art !== 'fichte') { fleck(q, b.x, b.z, 1.5 * b.g, .55); fleck(q, b.x, b.z, .9 * b.g, .6); } for (let x = -66; x < 84; x += 2.1) for (let z = -72; z < 76; z += 2.1) if (waldDichte(x, z) > .52) fleck(q, x, z, 1.7, .5); }),
+    g => weichMalen(g, .1, q => { for (const s of spurPaar(al, .33)) bodenLinie(q, s, .2, .9); for (const s of spurPaar(STRASSE, .33)) bodenLinie(q, s, .22, .95); for (const w of [...fw, ...wg]) for (const s of spurPaar(w, .3)) bodenLinie(q, s, .18, .75); }),
+  ]);
+}
+let hofWegeFuer = '', hofWegeListe: [number, number][][] = [];
+/** Wege vom Tor zu den Türen. Jeder Weg sucht den kürzesten Anschluss an die schon vorhandenen und geht um Bauten herum. */
+function hofWege(s: Spielstand): [number, number][][] {
+  const br = breite(s), key = br + s.bauten.map(b => b.art + b.x + ',' + b.y).join(); if (key === hofWegeFuer) return hofWegeListe; hofWegeFuer = key; hofWegeListe = []; const W = br + 2, H = 16, zu = new Uint8Array(W * H), netz = new Uint8Array(W * H), id = (x: number, y: number) => (y + 1) * W + x + 1;
+  for (const b of s.bauten) if (b.art === 'weg') netz[id(b.x, b.y)] = 1; else for (let i = 0; i < b.w; i++) for (let j = 0; j < b.h; j++) if (b.y + j < H - 1 && b.x + i <= br) zu[id(b.x + i, b.y + j)] = 1; for (let x = -1; x <= br; x++) zu[id(x, 14)] = 1; for (const x of [6, 7]) { zu[id(x, 13)] = 0; netz[id(x, 13)] = 2; } zu[id(6, 14)] = 0;
+  const ziele = s.bauten.filter(b => (HOCH3[b.art] && !BAUTEN[b.art]?.deko || b.art === 'koppel') && b.y + b.h < 14).map(b => ({ b, x: Math.floor(b.x + b.w / 2), y: b.y + b.h })).sort((a, b) => Math.hypot(a.x - 6, a.y - 13) - Math.hypot(b.x - 6, b.y - 13));
+  for (const z of ziele) {
+    const st = id(z.x, z.y); if (zu[st]) continue; const w = new Float32Array(W * H).fill(1e9), von = new Int32Array(W * H).fill(-1), offen = new Set([st]); w[st] = 0; let ende = -1;
+    while (offen.size) { let k = -1, m = 1e9; for (const o of offen) if (w[o] < m) { m = w[o]; k = o; } offen.delete(k); if (netz[k]) { ende = k; break; } const x = k % W, y = Math.floor(k / W); for (const [dx, dy, l] of [[1, 0, 1], [-1, 0, 1], [0, 1, .96], [0, -1, 1.04], [1, 1, 1.42], [-1, 1, 1.42], [1, -1, 1.45], [-1, -1, 1.45]]) { const X = x + dx, Y = y + dy, n = Y * W + X; if (X < 0 || Y < 0 || X >= W || Y >= H || zu[n] || dx && dy && (zu[y * W + X] || zu[Y * W + x])) continue; if (w[k] + l < w[n] - 1e-6) { w[n] = w[k] + l; von[n] = k; offen.add(n); } } }
+    if (ende < 0) continue; const p: [number, number][] = []; for (let k = ende; k >= 0; k = von[k]) { netz[k] ||= 1; const X = k % W - 1, Y = Math.floor(k / W) - 1; p.push([X + .5 + (rausch(X * 7 + Y * 3) - .5) * .34, Y + .5 + (rausch(X * 3 + Y * 11) - .5) * .34]); } p.push([z.b.x + z.b.w / 2, z.b.y + z.b.h + .05]); if (p.length < 2) continue;
+    let q = p; for (let r = 0; r < 2; r++) { const n: [number, number][] = [q[0]]; for (let i = 0; i < q.length - 1; i++) { const [a, b] = [q[i], q[i + 1]]; n.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } n.push(q[q.length - 1]); q = n; } hofWegeListe.push(q);
+  }
+  hofWegeListe.push([[6.65, 14.4], [6.7, 13.4], [6.6, 12.9]]); return hofWegeListe;
+}
+/** Der Hof: Höfe und Wege je Bau, Trampelpfade vom Tor, Pfützenstellen, Furchen. */
+function hofPlan(ziel: Bodenplan | null, s: Spielstand, px: number): Bodenplan {
+  const br = breite(s), kiesig = s.stufe > 2, eckig = (q: CanvasRenderingContext2D, x: number, z: number, w: number, t: number, a = 1, r = .16) => { q.fillStyle = `rgba(255,255,255,${a})`; q.beginPath(); q.roundRect(x, z, w, t, r); q.fill(); }, fest = s.bauten.filter(b => !b.arbeit && BELAG[b.art]);
+  const wege = hofWege(s);
+  return planMalen(ziel, br / 2, 7.5, br + 10, 23, px, [
+    g => weichMalen(g, .09, q => { eckig(q, -9, 14.02, br + 18, 1.32); fleck(q, 6.6, 13.75, 1.15, 1, .55); if (kiesig) for (const p of wege) bodenLinie(q, p, .62, 1); for (const b of fest) { const m = BELAG[b.art]![0]; if (m !== 'kies' || b.art === 'feld' || b.art === 'mist') continue; if (b.art === 'weg') eckig(q, b.x - .04, b.y - .04, 1.08, 1.08, 1, .1); else eckig(q, b.x + .06, b.y + .06, b.w - .12, b.h - .12); } }),
+    g => { weichMalen(g, .3, q => { for (const b of s.bauten) if (!BAUTEN[b.art]?.deko && b.art !== 'koppel' && b.art !== 'wiese') eckig(q, b.x - .12, b.y + .1, b.w + .24, b.h + .32, .5, .4); for (const p of wege) bodenLinie(q, p, kiesig ? 1 : .72, kiesig ? .4 : .75); fleck(q, 6.6, 13.35, 1.25, .75, .6); }); weichMalen(g, .14, q => { for (const b of s.bauten) { if (b.art === 'koppel') { fleck(q, b.x + b.w - .75, b.y + .55, .75, .85, .5); fleck(q, b.x + b.w / 2, b.y + b.h - .15, .8, .8, .4); bodenLinie(q, [[b.x + .35, b.y + .4], [b.x + .4, b.y + b.h - .4], [b.x + b.w * .4, b.y + b.h - .35]], .34, .45); } if (!b.arbeit && (b.art === 'feld' || b.art === 'mist')) eckig(q, b.x + .06, b.y + .06, b.w - .12, b.h - .12); if (b.arbeit) eckig(q, b.x, b.y, b.w, b.h, .9); if (b.art === 'baum') fleck(q, b.x + .5, b.y + .5, .3, .9); } }); },
+    g => weichMalen(g, .07, q => { for (const b of fest) if (BELAG[b.art]![0] === 'pflaster') eckig(q, b.x + .02, b.y + .04, b.w - .04, b.h - .02); }),
+    g => { weichMalen(g, .07, q => { for (const w of spurPaar([[-9, 14.67], [br + 9, 14.67]], .33)) bodenLinie(q, w, .2, .95); for (const w of spurPaar([[6.6, 14.4], [6.65, 13.2], [6.9, 11.6]], .3)) bodenLinie(q, w, .17, .7); for (const b of fest) if (b.art === 'feld') for (let i = 0; i < b.w * 5; i++) bodenLinie(q, [[b.x + .14 + i * .2, b.y + .12], [b.x + .14 + i * .2, b.y + b.h - .12]], .07, .8); for (const p of wege) for (const w of spurPaar(p, .17, .04)) bodenLinie(q, w, .12, .5); }); weichMalen(g, .16, q => { for (let i = 0; i < br * .9; i++) { const x = rausch(i * 3.1) * (br + 6) - 3; fleck(q, x, 14.4 + rausch(i * 7) * .6, .25 + rausch(i) * .4, .8, .12 + rausch(i + 4) * .1); } for (const p of wege) { const [x, z] = p[p.length >> 1]; fleck(q, x, z, .34, .75, .2); } fleck(q, 6.2, 13.1, .5, .8, .2); }); },
+  ]);
+}
+/** Felder als Farbbild. Außerhalb der Felder ist es durchsichtig. */
+function feldPlan(alt: THREE.Texture | null, px: number): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = Math.round(TAL * px); const g = c.getContext('2d')!; g.setTransform(px, 0, 0, px, c.width / 2 - HOFBREITE / 2 * px, c.height / 2 - 2 * px); felderMalen(g); alt?.dispose();
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+// ---------------------------------------------------------------- Der Stoff
+
+interface BodenWerte { tal: Bodenplan; hof: Bodenplan; feld: THREE.Texture | null; kies?: string; erde?: string; laub?: string[] }
+/** Gras, Erde, Kies, Pflaster und Schnee in einem Stoff. fein schaltet Relief, Laub, Blüten und Pfützen zu. */
+function bodenStoff(w: BodenWerte, fein: boolean): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ roughness: .95, vertexColors: true }), lin = (h: string) => new THREE.Color(h);
+  const u = { uDetail: { value: textur('gras', 'farbe') }, uKies: { value: textur('kies', 'farbe') }, uPfl: { value: textur('pflaster', 'farbe') }, uHuf: { value: textur('hufe', 'farbe') }, uTal: { value: w.tal.bild }, uTM: { value: w.tal.ort }, uHof: { value: w.hof.bild }, uHM: { value: w.hof.ort }, uFeld: { value: w.feld || LEER_PLAN().bild }, uKF: { value: lin(w.kies || '#cbb488') }, uEF: { value: lin(w.erde || '#7d5c3e') }, uLaub: { value: (w.laub || [['#f6d6e2', '#fdf4f6', '#f0c0d4'], ['#8a7a40', '#a89a50', '#6f7a38'], ['#d9812c', '#c1502a', '#e2b03a'], ['#6a4a30', '#5a4634', '#7a5a3a']][JZ3]).map(lin) }, uStreu: { value: [.3, .12, 1, .16][JZ3] } };
+  m.userData.werte = u; m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, WETTERWERT, { uOb: SPIEGEL.uOb, uUn: SPIEGEL.uUn, uHell: SPIEGEL.uHell, uPf: SPIEGEL.uPf }, u); weltStoff(s);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;vWN=normalize(mat3(modelMatrix)*normal);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vWP;varying vec3 vWN;uniform sampler2D uDetail,uKies,uPfl,uHuf,uTal,uHof,uFeld;uniform vec4 uTM,uHM;uniform vec3 uKF,uEF,uLaub[3],uOb,uUn;uniform float uSchnee,uNass,uZeit,uHell,uPf,uStreu;${FLACH_GLSL}
+      float rauh(float v,float n){return smoothstep(.4,.62,v+n*4.4*v*(1.-v));}
+      vec4 streu(vec2 p,float dichte,float gr){vec2 c=floor(p),f=fract(p)-.5;float a=hs2(c),b=hs2(c+17.3),w=hs2(c+5.1)*6.283;if(a>dichte)return vec4(0.);f-=(vec2(hs2(c+3.7),hs2(c+9.2))-.5)*.5;f=vec2(f.x*cos(w)+f.y*sin(w),-f.x*sin(w)+f.y*cos(w));float d=length(f*vec2(1.,2.1-gr))/(.16+.1*b);vec3 k=b<.34?uLaub[0]:b<.67?uLaub[1]:uLaub[2];return vec4(k*(.7+.5*hs2(c+1.9))*(1.-.35*smoothstep(.09,.0,abs(f.y)*3.)),1.-smoothstep(.8,1.05,d));}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 w=vWP.xz;float di=length(vViewPosition),steil=smoothstep(.8,.6,vWN.y);vec4 no=texture2D(uWK,w*.31),ng=texture2D(uWK,w*.037+.2);float d1=texture2D(uDetail,w*.42).r,d2=texture2D(uDetail,w.yx*.09+.3).r,nn=no.r*.5+no.g*.5-.42;
+      vec2 tu=(w-uTM.xy)/uTM.zw+.5,hu=(w-uHM.xy)/uHM.zw+.5;float ti=step(abs(tu.x-.5),.497)*step(abs(tu.y-.5),.497),hi=step(abs(hu.x-.5),.495)*step(abs(hu.y-.5),.495);vec4 T=texture2D(uTal,tu)*ti,H=texture2D(uHof,hu)*hi,F=texture2D(uFeld,tu)*ti;
+      vec3 c=diffuseColor.rgb*(.5+.72*d1)*(.72+.42*d2);c=mix(c,c*vec3(1.28,1.1,.6),smoothstep(.4,.75,ng.g)*.36);c*=mix(vec3(.72,.8,.7),vec3(1.22,1.16,1.),smoothstep(.12,.72,no.r));c=mix(c,F.rgb*(.55+.5*d1)*(.8+.42*no.r),F.a);
+      float hof=max(H.g,T.a),e=rauh(max(T.g,H.g),nn),k=rauh(max(T.r,H.r),nn*1.1),pl=rauh(H.b,nn*.7),kd=texture2D(uKies,w*.714).r,kg=texture2D(uKies,w*.27+.4).r,sp=max(T.a,H.a),rr=smoothstep(.25,.75,sp+nn*.5*sp)*max(e,k),hf=0.,pfu=0.,ho=d1*.012;
+      ${fein ? 'hf=texture2D(uHuf,w*.5).r*smoothstep(.25,.6,max(H.g,T.a*.8))*(1.-pl)*smoothstep(30.,12.,di);' : ''}
+      vec3 ec=uEF*(.42+.42*d1+.42*kg)*(.78+.45*no.a);ec=mix(ec,ec*vec3(.72,.8,.62),smoothstep(.35,.7,no.g)*.4);ec=mix(ec,vec3(.075,.085,.03)*(.6+.8*d1),smoothstep(.3,.6,T.b)*(1.-H.g)*.6);vec3 kc=uKF*(.3+.95*kd)*(.84+.32*no.a);
+      float gm=k*(1.-rr)*smoothstep(.36,.72,no.r)*step(.01,T.r)*(1.-smoothstep(.0,.4,H.g))*.75;c=mix(c,ec,e);c=mix(c,kc,k*(1.-gm));ho=mix(ho,kg*.012,e);ho=mix(ho,kd*.017,k);
+      if(pl>0.){float pd=texture2D(uPfl,w*.667).r;vec3 pc=vec3(.44,.38,.31)*(.36+.86*pd)*(.86+.3*no.a);pc=mix(pc,vec3(.13,.17,.06),smoothstep(.6,.42,pd)*smoothstep(.3,.6,no.r)*.8);c=mix(c,pc,pl);ho=mix(ho,pd*.026,pl);}
+      c*=1.-.36*rr*(1.-pl);c*=1.-.5*hf;ho-=rr*.03+hf*.014;
+      ${fein ? `if(di<46.&&steil<.5){float na=smoothstep(46.,24.,di),ld=T.b*uStreu+max(H.g*.05,0.)*uStreu;vec4 l=streu(w*7.5,ld*.95,0.);vec4 l2=streu(w*11.+4.3,ld*.7,.3);c=mix(c,l2.rgb,l2.a*na);c=mix(c,l.rgb,l.a*na);ho+=(l.a+l2.a)*.008;
+       float gr=(1.-e)*(1.-k)*(1.-pl)*(1.-F.a)*(1.-uSchnee);float bl=smoothstep(.5,.72,ng.r+no.a*.2)*gr*${JZ3 < 2 ? '.22' : '.03'};vec2 bz=floor(w*8.),bf=fract(w*8.)-.5-(vec2(hs2(bz+2.),hs2(bz+6.))-.5)*.5;float bh=hs2(bz);if(bh<bl){float bd=length(bf);c=mix(c,bh<bl*.22?vec3(.9,.66,.05):vec3(.88,.88,.82),smoothstep(.17,.12,bd)*na);c=mix(c,vec3(.85,.55,.04),smoothstep(.07,.04,bd)*na);}}
+       pfu=smoothstep(.62,.7,sp*.6+(no.r-.5)*.5+(ng.g-.35)*.35+uPf*.12)*step(.4,sp)*max(e,k)*(1.-pl)*min(1.,uPf*1.4);` : ''}
+      float ufer=smoothstep(-.02,-.22,vWP.y);c*=1.-.42*ufer;c=mix(c,vec3(.035,.07,.05),smoothstep(-.3,-.75,vWP.y)*.85);c=mix(c,vec3(.23,.2,.15)*(.5+.7*d1)*(.7+.5*kd),steil*.8);c*=1.-uNass*.3;
+      c=mix(c,mix(vec3(.05,.045,.036),vec3(.42,.52,.6),uSchnee),pfu);
+      float trit=clamp(max(rr*1.05,max(k*.42,e*smoothstep(.3,.8,hof)*.62)),0.,1.),sn=uSchnee*(1.-steil*.9)*smoothstep(1.15,.35,trit+nn*.6*trit)*(1.-smoothstep(-.12,-.27,vWP.y));vec3 sc=vec3(.86,.9,.95)*(.84+.2*d1)*(.93+.12*no.r);sc=mix(sc,vec3(.6,.69,.83),clamp(hf*.75+rr*.4+trit*.18,0.,1.));sc=mix(sc,c,F.a*.1);c=mix(c,sc,sn*(1.-pfu)*.96);diffuseColor.rgb=c;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(roughness,.5,max(uNass*.75,ufer*.8)*(1.-uSchnee)),.05,pfu);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fein ? 'ho*=(1.-pfu)*smoothstep(30.,7.,di)*(1.-uSchnee*.45);{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float fd=dot(sx,r1);vec3 gd=sign(fd)*(dFdx(ho)*r1+dFdy(ho)*r2)/max(abs(fd),1e-9);gd*=min(1.,.55/max(length(gd),1e-5));normal=normalize(normal-gd);}' : ''}`)
+      .replace('#include <emissivemap_fragment>', fein ? '#include <emissivemap_fragment>\nif(pfu>0.){vec3 vd=normalize(cameraPosition-vWP);float fr=.06+.94*pow(1.-max(vd.y,0.),4.);vec3 ps=mix(uUn,uOb,.55*clamp(vd.y/.62,0.,1.));ps=mix(vec3(dot(ps,vec3(.3,.5,.2))),ps,.62);totalEmissiveRadiance+=ps*uHell*(fr+.2)*pfu*(1.-uSchnee*.5);}' : '#include <emissivemap_fragment>');
+  };
+  m.customProgramCacheKey = () => 'tal' + fein + (JZ3 < 2); return m;
+}

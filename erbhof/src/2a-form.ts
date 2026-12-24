@@ -20,9 +20,9 @@ const farbe3 = (() => { const m = new Map<string, V3>(), c = { r: 0, g: 0, b: 0 
 
 // ---------------------------------------------------------------- Texturen: Helligkeit und Höhe werden gerechnet, die Farbe kommt aus den Eckpunkten
 
-type Muster = 'glatt' | 'putz' | 'brett' | 'balken' | 'ziegel' | 'backstein' | 'stein' | 'kies' | 'pflaster' | 'stroh' | 'stoff' | 'laub' | 'nadel' | 'metall' | 'glas' | 'licht' | 'wasser' | 'gras' | 'rinde' | 'parkett' | 'tapete' | 'schiefer';
+type Muster = 'glatt' | 'putz' | 'brett' | 'balken' | 'ziegel' | 'backstein' | 'stein' | 'kies' | 'pflaster' | 'stroh' | 'stoff' | 'laub' | 'nadel' | 'metall' | 'glas' | 'licht' | 'wasser' | 'gras' | 'rinde' | 'parkett' | 'tapete' | 'schiefer' | 'hufe' | 'ranke';
 /** Größe einer Kachel in Einheiten. */
-const KACHEL: Partial<Record<Muster, number>> = { putz: 2, brett: 1.2, balken: 1, ziegel: 1, backstein: .8, stein: 1.6, kies: 1.4, pflaster: 1.5, stroh: .8, stoff: .13, gras: 2, rinde: .8, parkett: 1.2, schiefer: .9, tapete: 1.6 };
+const KACHEL: Partial<Record<Muster, number>> = { putz: 2, brett: 1.2, balken: 1, ziegel: 1, backstein: .8, stein: 1.6, kies: 1.4, pflaster: 1.5, stroh: .8, stoff: .13, gras: 2, rinde: .8, parkett: 1.2, schiefer: .9, tapete: 1.6, hufe: 2 };
 const HOEHE: Partial<Record<Muster, (x: number, y: number) => [number, number]>> = {   // x, y von 0 bis 1 -> [Helligkeit, Höhe]
   putz: (x, y) => { const f = wolken(x * 6, y * 6, 6), k = wolke(x * 90, y * 90, 90); return [.86 + f * .16 + k * .05, f * .5 + k * .5]; },
   brett: (x, y) => { const n = 6, b = Math.floor(x * n), u = x * n - b, r = rausch(b * 7 + 3), m = wolken(x * 48, y * 3 + r * 9, 0, 4), fuge = glatt(0, .07, u) * glatt(1, .93, u); return [(.72 + r * .2 + m * .16) * (.45 + .55 * fuge), fuge * .8 + m * .2]; },
@@ -31,7 +31,8 @@ const HOEHE: Partial<Record<Muster, (x: number, y: number) => [number, number]>>
   backstein: (x, y) => { const m = 14, z = Math.floor(y * m), v = y * m - z, n = 5, xx = x * n + (z % 2) * .5, b = Math.floor(xx), u = xx - b, r = rausch(((b % n) + n) % n * 3 + z * 31), k = glatt(0, .045, u) * glatt(1, .955, u) * glatt(0, .13, v) * glatt(1, .87, v), w = wolken(x * 20, y * 20, 20); return [k > .5 ? .66 + r * .24 + w * .16 : .98, k * .8 + w * .2]; },
   schiefer: (x, y) => { const n = 7, m = 10, z = Math.floor(y * m), v = y * m - z, xx = x * n + (z % 2) * .5, b = Math.floor(xx), u = xx - b, r = rausch(((b % n) + n) % n * 5 + z * 17), k = glatt(0, .09, u) * glatt(1, .91, u) * glatt(0, .14, v); return [(.7 + r * .3) * (.55 + .45 * k), k * .6 + (1 - v) * .4]; },
   stein: (x, y) => { const m = 7, z = Math.floor(y * m), v = y * m - z, n = 4, xx = x * n + (z % 2) * .5 + rausch(z) * .2, b = Math.floor(xx), u = xx - b, r = rausch(((b % n) + n) % n * 3 + z * 31), k = glatt(0, .07, u) * glatt(1, .93, u) * glatt(0, .1, v) * glatt(1, .9, v), w = wolken(x * 16, y * 16, 16); return [(.74 + r * .18 + w * .16) * (.68 + .32 * k), k * .7 + w * .3]; },
-  kies: (x, y) => { const w = wolke(x * 40, y * 40, 40), k = wolke(x * 110, y * 110, 110, 3), f = wolken(x * 4, y * 4, 4, 5); return [.8 + f * .12 + (w * k) * .24, w * .5 + k * .5]; },
+  kies: (x, y) => { let h = 0, l = .74 + wolken(x * 4, y * 4, 4, 5) * .1; for (const [n, r0, s] of [[22, .62, 3], [40, .5, 11]]) { const xx = x * n, yy = y * n, i0 = Math.floor(xx), j0 = Math.floor(yy); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const a = i0 + i, b = j0 + j, k = ((a % n) + n) % n * 7.3 + ((b % n) + n) % n * 61.7 + s; if (rausch(k + 5) > .72) continue; const px = a + .5 + (rausch(k) - .5) * .8, py = b + .5 + (rausch(k + 9) - .5) * .8, r = r0 * (.45 + rausch(k + 2) * .55), d = Math.hypot(xx - px, (yy - py) * (.75 + rausch(k + 4) * .5)) / r; if (d < 1) { const g = Math.sqrt(1 - d * d) * (s > 9 ? .6 : 1); if (g > h) { h = g; l = (.62 + rausch(k + 3) * .4) * (.62 + .38 * glatt(0, .55, g)); } } } } return [l, h]; },
+  hufe: (x, y) => { let h = 0; for (let i = 0; i < 15; i++) for (const o of [0, 1]) { const w = rausch(i * 3.1) * 6.283, px = rausch(i * 5.7 + 1) + Math.cos(w) * o * .13 - Math.sin(w) * o * .05, py = rausch(i * 9.3 + 2) + Math.sin(w) * o * .13 + Math.cos(w) * o * .05; let dx = x - px, dy = y - py; dx -= Math.round(dx); dy -= Math.round(dy); const u = (dx * Math.cos(w) + dy * Math.sin(w)) / .033, v = (-dx * Math.sin(w) + dy * Math.cos(w)) / .029, r = Math.hypot(u, v); if (r > 1.5) continue; h = Math.max(h, glatt(1.05, .95, r) * (u < -.45 && Math.abs(v) < .5 ? .3 : r > .6 ? 1 : .45) * (.6 + rausch(i) * .4)); } return [h, h]; },
   pflaster: (x, y) => { const n = 9, xx = x * n, yy = y * n; let d1 = 9, d2 = 9, id = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const a = Math.floor(xx) + i, b = Math.floor(yy) + j, h = ((a % n) + n) % n * 7 + ((b % n) + n) % n * 61, px = a + .5 + (rausch(h) - .5) * .6, py = b + .5 + (rausch(h + 9) - .5) * .6, d = Math.hypot(xx - px, yy - py); if (d < d1) { d2 = d1; d1 = d; id = h; } else if (d < d2) d2 = d; } const k = glatt(.03, .22, d2 - d1); return [(.72 + rausch(id) * .28) * (.55 + .45 * k), k]; },
   stroh: (x, y) => { const a = wolken(x * 60 + y * 9, y * 9, 0, 1), b = wolken(x * 8, y * 60 + x * 11, 0, 2); return [.66 + Math.max(a, b) * .44, Math.max(a, b)]; },
   stoff: (x, y) => { const a = Math.sin(x * 50.27) * .5 + .5, b = Math.sin(y * 50.27) * .5 + .5; return [.86 + (a * b) * .16, a * b]; },
@@ -53,12 +54,14 @@ function textur(m: Muster, was: 'farbe' | 'relief'): THREE.Texture | null {
 }
 const stoffe = new Map<string, THREE.Material>();
 /** Liegt Schnee, werden alle nach oben zeigenden Flächen weiß; Nässe macht sie dunkel und glänzend. */
-const WETTERWERT = { uSchnee: { value: 0 }, uNass: { value: 0 }, uZeit: { value: 0 } };
-function schneeig(m: THREE.Material) {
+const WETTERWERT = { uSchnee: { value: 0 }, uNass: { value: 0 }, uZeit: { value: 0 }, uAlt: { value: 0 } };
+/** Gebrauchsspuren: Spritzer am Wandfuß, Laufspuren unter dem Dach, Moos auf den Ziegeln. */
+const ALTER_GLSL: Partial<Record<Muster, string>> = (() => { const wand = 'if(uAlt>0.){float wn=texture2D(uWK,vec2(vWP.x+vWP.z,vWP.y)*.33).g,wk=texture2D(uWK,vec2(vWP.x-vWP.z,vWP.y*.35)*.12).r,fu=smoothstep(.62,.0,vWP.y+wn*.35-.1)*step(-.2,vWP.y);diffuseColor.rgb*=1.-uAlt*.42*fu*(1.-abs(vWN.y));diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.84,.78),uAlt*smoothstep(.45,.8,wk)*(1.-abs(vWN.y)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.1,.13,.05),uAlt*.5*fu*smoothstep(.5,.7,wk+wn*.2));}', dach = 'if(uAlt>0.){vec2 dp=vec2(abs(vWN.x)>abs(vWN.z)?vWP.z:vWP.x,vWP.y*1.35);float wn=texture2D(uWK,dp*.31).g,wk=texture2D(uWK,dp*.07+vWN.xz*.2).r,mo=smoothstep(.72,.95,wk*.7+wn*.5)*smoothstep(.2,.5,vWN.y);diffuseColor.rgb*=.88+.24*wk;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.14,.05)*(.6+.9*wn),uAlt*mo*.5);}'; return { putz: wand, backstein: wand, brett: wand, stein: wand, balken: wand, ziegel: dach, schiefer: dach, stroh: undefined }; })();
+function schneeig(m: THREE.Material, art: Muster = 'glatt') {
   m.onBeforeCompile = s => { Object.assign(s.uniforms, WETTERWERT); weltStoff(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 wpp=vec4(transformed,1.);vec3 wnn=objectNormal;\n#ifdef USE_INSTANCING\nwpp=instanceMatrix*wpp;wnn=mat3(instanceMatrix)*wnn;\n#endif\nvWP=(modelMatrix*wpp).xyz;vWN=normalize(mat3(modelMatrix)*wnn);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;varying vec3 vWP;uniform float uSchnee,uNass;').replace('#include <map_fragment>', '#include <map_fragment>\nfloat lag=0.;').replace('#include <color_fragment>', '#include <color_fragment>\nlag=uSchnee*smoothstep(.3,.62,vWN.y+.1*sin(vWP.x*9.)*sin(vWP.z*8.));diffuseColor.rgb=mix(diffuseColor.rgb*(1.-uNass*.28*max(0.,vWN.y)),vec3(.9,.93,.97),lag);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor*(1.-uNass*.5*max(0.,vWN.y)),.9,lag);'); };
-  m.customProgramCacheKey = () => 'schnee';
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;varying vec3 vWP;uniform float uSchnee,uNass,uAlt;').replace('#include <map_fragment>', '#include <map_fragment>\nfloat lag=0.;').replace('#include <color_fragment>', '#include <color_fragment>\n' + (ALTER_GLSL[art] || '') + 'lag=uSchnee*smoothstep(.22,.5,vWN.y+.07*sin(vWP.x*5.+vWP.z*3.)*sin(vWP.z*6.-vWP.x*2.+vWP.y*4.));diffuseColor.rgb=mix(diffuseColor.rgb*(1.-uNass*.28*max(0.,vWN.y)),vec3(.9,.93,.97),lag);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor*(1.-uNass*.5*max(0.,vWN.y)),.9,lag);'); };
+  m.customProgramCacheKey = () => 'schnee' + (ALTER_GLSL[art] ? ['ziegel', 'schiefer'].includes(art) ? 'd' : 'w' : '');
 }
 /** Leuchtet nachts: Fenster und Lampen. */
 const FENSTERLICHT = { value: 0 };
@@ -68,8 +71,9 @@ function stoff(m: Muster): THREE.Material {
   else if (m === 'licht') { const s = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, emissive: '#ffd27a', emissiveIntensity: .1 }); s.onBeforeRender = () => { s.emissiveIntensity = .15 + FENSTERLICHT.value * 2.2; }; q = s; }
   else if (m === 'metall') q = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .75 });
   else if (m === 'wasser') q = wasserStoff('teich');
+  else if (m === 'ranke') q = blattStoff('ranke');
   else q = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: m === 'glatt' ? .62 : m === 'parkett' ? .42 : .88, map: textur(m, 'farbe'), normalMap: textur(m, 'relief'), side: m === 'stoff' ? THREE.DoubleSide : THREE.FrontSide });
-  if (m !== 'licht' && m !== 'wasser') schneeig(q); q.name = m; stoffe.set(m, q); return q;
+  if (m !== 'licht' && m !== 'wasser' && m !== 'ranke') schneeig(q, m); q.name = m; stoffe.set(m, q); return q;
 }
 
 // ---------------------------------------------------------------- Form: sammelt Flächen je Material und macht daraus wenige große Netze
@@ -88,7 +92,9 @@ function schattenFleck(b: number, t: number): THREE.Mesh {
 function schattenAn(o: THREE.Mesh): void { o.onBeforeShadow = () => { const q = o.geometry.userData.schatten; if (q) o.geometry.setDrawRange(q[1], q[2]); }; o.onAfterShadow = () => { const q = o.geometry.userData.schatten; if (q) o.geometry.setDrawRange(0, q[0]); }; }
 interface Lage { p: number[]; n: number[]; u: number[]; c: number[] }
 class Form {
-  lagen = new Map<Muster, Lage>(); m = new THREE.Matrix4(); lichter: Lampe[] = [];
+  lagen = new Map<Muster, Lage>(); m = new THREE.Matrix4(); lichter: Lampe[] = []; kamine: V3[] = [];
+  /** Merkt sich die Öffnung eines Kamins für den Rauch. */
+  kamin(x: number, y: number, z: number) { const e = this.e.set(x, y, z).applyMatrix4(this.m); this.kamine.push([e.x, e.y, e.z]); return this; }
   /** Merkt sich eine Lampe, damit sie nachts ihre Umgebung beleuchtet. */
   leuchte(x: number, y: number, z: number, s = 1) { const e = this.e.set(x, y, z).applyMatrix4(this.m); this.lichter.push({ x: e.x, y: e.y, z: e.z, s }); return this; } private stapel: THREE.Matrix4[] = []; private e = new THREE.Vector3(); private nm = new THREE.Matrix3();
   /** Arbeitet in einem verschobenen, um y gedrehten und skalierten Raum. */
@@ -150,7 +156,7 @@ class Form {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', feld(p, 3)); g.setAttribute('normal', feld(l.n, 3)); g.setAttribute('uv', feld(l.u, 2)); g.setAttribute('color', feld(l.c, 3)); const k = new THREE.Mesh(g, stoff(m)); k.receiveShadow = true; k.castShadow = schatten && m !== 'wasser' && gross.length > 0; if (k.castShadow) schattenTeil(k, folge.length * 3, 0, gross.length * 3); return k;
     });
   }
-  gruppe(schatten = true): THREE.Group { const g = new THREE.Group(); g.userData.lichter = this.lichter; const n = this.netze(schatten); if (n.length) g.add(...n); return g; }
+  gruppe(schatten = true): THREE.Group { const g = new THREE.Group(); g.userData.lichter = this.lichter; g.userData.kamine = this.kamine; const n = this.netze(schatten); if (n.length) g.add(...n); return g; }
 }
 const leere = (g: THREE.Object3D) => { g.traverse(o => { if (o instanceof THREE.Mesh && !(o as unknown as { teilt?: boolean }).teilt) o.geometry.dispose(); }); g.clear(); };
 
