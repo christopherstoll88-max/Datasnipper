@@ -4,7 +4,7 @@ import * as THREE from 'three'; import fs from 'node:fs'; const hier = new URL('
 const js = fs.readdirSync(hier + 'build').filter(f => /^(1.*|2a-form|2b-pferd|2b2-gang)\.js$/.test(f)).sort().map(f => fs.readFileSync(hier + 'build/' + f, 'utf8')).join('\n').replace(/"use strict";\n/g, '');
 const { PferdFigur, schrittWeg, gangStand, PFERD_MASS } = new Function('THREE', js + '\nreturn { PferdFigur, schrittWeg, gangStand, PFERD_MASS };')(THREE);
 /** Grenzen in Pferdemaßen (1 = ein Meter am Pferd der Größe 1): steht ab dieser Höhe, tiefster Punkt unter dem Boden, Rutschen je Stütze. */
-const STEHT = .005, UNTER = -.006, RUTSCH = .012, BILDER = 96;
+const STEHT = .005, UNTER = -.004, RUTSCH = .004, BILDER = 96;
 // Was die Gangart ausmacht: Reihenfolge ab dem hinteren linken Huf (VR vorn rechts, HL hinten links, + heißt zugleich), stehende Hufe [wenigste, meiste], Anteil Schwebe [von, bis]
 const SOLL = {
   schritt: ['HL VL HR VR', [2, 3], [0, 0]], toelt: ['HL VL HR VR', [1, 2], [0, 0]], trab: ['HL+VR VL+HR', [0, 2], [.1, .35]], galopp: ['HL VL+HR VR', [0, 3], [.05, .3]], links: ['HR VR+HL VL', [0, 3], [.05, .3]], renn: ['HL HR VL VR', [0, 2], [.12, .36]],
@@ -50,6 +50,6 @@ for (const [name, bild] of PFERDE) for (const fps of [60, 15]) {
   for (const [, soll, dauer] of RITT) for (let e = t + dauer; t < e;) {
     t += dt; u += Math.max(-dt * 7, Math.min(dt * 3.6, soll * wu - u)); const gang = nachTempo(u / wu); x += u * dt; if (gang !== 'steht') ph += Math.abs(u * dt / schrittWeg(gang, bild.groesse, u)); f.position.set(x, 0, 0); f.pose({ gang, phase: ph, tempo: u }, t); const l = P.lage(); r.bild(l, `${gang} bei ${t.toFixed(1)} s`); tief = Math.min(tief, ...l.map(q => q.y)); drehung(f, alt, (d, i) => { if (t > .2 && d > schnell) { schnell = d; wer = `Knochen ${i}, ${gang} bei ${t.toFixed(2)} s`; } });
   }
-  const w = `${name} Wechsel ${fps}/s: `; console.log(name.padEnd(14), String(fps).padEnd(9), pruefe(tief >= UNTER * 2, w + `Huf ${mm(tief)} mm tief`) + mm(tief) + ' mm', pruefe(r.max <= RUTSCH * 2, w + `${r.wer} rutscht ${mm(r.max)} mm`) + mm(r.max) + ' mm', pruefe(schnell < normal * 1.35, w + `${wer} dreht ${(schnell * 57.3).toFixed(0)}° in einem Bild, sonst ${(normal * 57.3).toFixed(0)}°`) + `${(schnell * 57.3).toFixed(0).padStart(4)}° statt ${(normal * 57.3).toFixed(0)}° (${wer})`);
+  const w = `${name} Wechsel ${fps}/s: `; console.log(name.padEnd(14), String(fps).padEnd(9), pruefe(tief >= UNTER * 2, w + `Huf ${mm(tief)} mm tief`) + mm(tief) + ' mm', pruefe(r.max <= RUTSCH * 3, w + `${r.wer} rutscht ${mm(r.max)} mm`) + mm(r.max) + ' mm', pruefe(schnell < normal * 1.35, w + `${wer} dreht ${(schnell * 57.3).toFixed(0)}° in einem Bild, sonst ${(normal * 57.3).toFixed(0)}°`) + `${(schnell * 57.3).toFixed(0).padStart(4)}° statt ${(normal * 57.3).toFixed(0)}° (${wer})`);
 }
 if (klage.length) console.log('\n' + klage.join('\n')); console.log(fehler ? `\n${fehler} Fehler` : '\nAlles in Ordnung'); process.exit(fehler ? 1 : 0);
