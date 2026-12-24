@@ -1,8 +1,4 @@
 // Platzhalter, bis Landschaft und Regeln eingebaut sind.
-const flussTiefe = (x: number, z: number) => Math.max(0, FLUSS_Y - reitHoehe(x, z));
-const reitHoehe = (x: number, z: number) => { const v = (z + 3.3) / 3.4; return Math.abs(x - 66) < 1.3 && Math.abs(v) < 1 ? .06 + (1 - v * v) * .5 : hoehe(x, z); };
-const bodenArt = (x: number, z: number): Bodenart => Math.abs(z - STRASSE_Z) < .7 ? 'kies' : 'gras';
-const landKloetze = (_s: Spielstand): Klotz[] => [...DICKICHT.wald, ...DICKICHT.hecke, ...DICKICHT.mauer].map(([x, z, r]) => ({ x, z, r }));
 const klang = { wecke() { }, stelle(_o: { toene: boolean; musik: boolean; laut: number }) { }, ritt(_o: { gang: Gangart; phase: number; boden: Bodenart; tempo: number }) { }, ereignis(_a: 'schnauben' | 'wiehern' | 'absprung' | 'landung' | 'wasser' | 'fund' | 'hufeisen' | 'knopf' | 'verweigert' | 'glocke') { }, umgebung(_o: { wetter: string; jz: number; min: number; wald: number; wasser: number; dorf: number; drinnen: boolean; reitet: boolean }) { } };
 class DorfWelt { gruppe = new THREE.Group(); lampen: Lampe[] = []; kamine: V3[] = []; bereit = true; baue(_s: number, _j: number) { } schritt(_x: number, _z: number, _t: number, _d: number, _m: number) { } }
 const dorfKloetze = (): Klotz[] => [], dorfLeute = (_w: HofWelt, _z: number, _d: number, _m: number): { id: string; x: number; z: number; y: number }[] => [];
