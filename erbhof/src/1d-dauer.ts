@@ -10,16 +10,16 @@ interface Spielstand {
   saat: number; kapTag: number; folgen: FolgeStand[]; fertigeFolgen: string[]; folgeTag: number; freunde: Record<string, number>; ereignis: string; ereignisse: string[];
   funde: string[]; blaetter: string[]; laender: string[]; reiseTag: number; pech: number; serie: Partial<Record<Ebene, Record<string, number>>>; pokale: Pokal[]; kinder: Record<string, number>; kalender: number;
   hut: string; huete: string[]; frei: string[]; gratis: Record<string, number>; tiere: string[]; muster: string[]; rassen: string[]; erfolge: string[]; taten: number;
-  gruesse: { tag: number; an: string[] }; angebote: Angebot[]; verein: string; talStufe: number; briefe: string[];
+  gruesse: { tag: number; an: string[] }; angebote: Angebot[]; verein: string; talStufe: number; briefe: string[]; /** Echte Woche seit Beginn des Tals und die Taten in ihr */ woche: { n: number; z: number };
 }
 const ICH = '\u0001ich';
 
-const dauerNeu = (s: Partial<Spielstand>) => ({ saat: (Math.floor((s.tag || 1) * 7919 + (s.taler || 0) * 13) + (s.name || '').length * 101) | 0, kapTag: s.tag || 1, folgen: [], fertigeFolgen: [], folgeTag: 0, freunde: {}, ereignis: '', ereignisse: [], funde: [], blaetter: [], laender: [], reiseTag: 0, pech: 0, serie: {}, pokale: [], kinder: {}, kalender: 0, hut: '', huete: [], frei: [], gratis: {}, tiere: [], muster: [], rassen: [], erfolge: [], taten: 0, gruesse: { tag: 0, an: [] }, angebote: [], verein: '', talStufe: 0, briefe: [] });
+const dauerNeu = (s: Partial<Spielstand>) => ({ saat: (Math.floor((s.tag || 1) * 7919 + (s.taler || 0) * 13) + (s.name || '').length * 101) | 0, kapTag: s.tag || 1, folgen: [], fertigeFolgen: [], folgeTag: 0, freunde: {}, ereignis: '', ereignisse: [], funde: [], blaetter: [], laender: [], reiseTag: 0, pech: 0, serie: {}, pokale: [], kinder: {}, kalender: 0, hut: '', huete: [], frei: [], gratis: {}, tiere: [], muster: [], rassen: [], erfolge: [], taten: 0, gruesse: { tag: 0, an: [] }, angebote: [], verein: '', talStufe: 0, briefe: [], woche: { n: 0, z: 0 } });
 /** Passt ältere Stände an: Rassen- und Musterbuch aus dem Bestand. */
 function nachruestung(s: Spielstand): Spielstand { for (const p of s.pferde || []) { merkeRasse(s, p); if (p.zeichen) merkeZeichen(s, p); } return s; }
 function dauerOk(s: Spielstand): boolean {
   const zahl = (n: unknown) => typeof n === 'number' && isFinite(n), text = (l: unknown, wo: (x: string) => boolean) => Array.isArray(l) && l.every(x => typeof x === 'string' && wo(x)), zz = (o: unknown) => !!o && typeof o === 'object' && Object.values(o as object).every(zahl);
-  return [s.saat, s.kapTag, s.folgeTag, s.reiseTag, s.pech, s.kalender, s.taten, s.talStufe].every(zahl) && ['sonne', 'wolken', 'regen', 'gewitter', 'schnee', 'nebel'].includes(s.wetter) && zz(s.freunde) && zz(s.kinder) && zz(s.gratis) && s.folgen.every(f => FOLGEN.some(x => x.id === f.id && f.teil >= 0 && f.teil < x.teile.length))
+  return [s.saat, s.kapTag, s.folgeTag, s.reiseTag, s.pech, s.kalender, s.taten, s.talStufe, s.woche?.n, s.woche?.z].every(zahl) && ['sonne', 'wolken', 'regen', 'gewitter', 'schnee', 'nebel'].includes(s.wetter) && zz(s.freunde) && zz(s.kinder) && zz(s.gratis) && s.folgen.every(f => !!folge(f.id)?.teile[f.teil])
     && text(s.laender, x => x in STRECKEN) && text(s.blaetter, x => x in STRECKEN) && text(s.funde, x => x.split(':')[0] in STRECKEN) && text(s.huete, x => x in HUETE) && (s.hut === '' || s.hut in HUETE) && text(s.tiere, x => x in TIERE) && s.pferde.every(p => !p.zeichen || Array.isArray(p.zeichen.beine) && p.zeichen.beine.length === 4 && [...p.zeichen.beine, p.zeichen.kopf, p.zeichen.muster].every(zahl)) && Array.isArray(s.angebote) && s.angebote.every(a => zahl(a.preis) && /^#[0-9a-f]{6}$/i.test(a.pferd.fell) && /^#[0-9a-f]{6}$/i.test(a.pferd.maehne));
 }
 
@@ -129,7 +129,7 @@ function kraftGeschichte(k: Kraft, z: string[]) { const t = KRAFTTEXTE[k.art]?.f
 // ---------------------------------------------------------------- Kapitel, Nebengeschichten, Ereignisse
 
 const kapitelSzene = (s: Spielstand): Szene | undefined => { const k = KAPITELSZENEN.find(x => x[0] === s.stufe && s.tag - s.kapTag >= x[1] && !s.gesehen.includes(`k${x[0]}_${x[1]}`)); return k && { id: `k${k[0]}_${k[1]}`, wer: k[2], titel: k[3], text: k[4], antworten: k[5] }; };
-const folge = (id: string) => FOLGEN.find(f => f.id === id)!;
+const folge = (id: string): Folge => FOLGEN.find(f => f.id === id) || TALWOCHEN.find(f => f.id === id)!, dorfFolgen = (s: Spielstand) => s.fertigeFolgen.filter(x => !istTalwoche(x)).length;
 const zielWert = (s: Spielstand, k: string): number => k === 'tage' ? s.tag : k === 'kunst' ? s.stat.kunst || 0 : s.stat[k] || 0;
 /** Stand des laufenden Schritts: [erreicht, nötig, Beschreibung, muss übergeben werden] */
 function folgeStand(s: Spielstand, f: FolgeStand): [number, number, string, boolean] {
@@ -140,18 +140,18 @@ function folgeStand(s: Spielstand, f: FolgeStand): [number, number, string, bool
   return [Math.min(n, zielWert(s, k) - f.basis), n, name, false];
 }
 function folgeStart(s: Spielstand): FolgeStand | null {
-  const max = s.stufe < 2 ? 1 : s.stufe < 4 ? 2 : 3; if (s.folgen.length >= max || s.tag - s.folgeTag < 9) return null;
+  const max = s.stufe < 2 ? 1 : s.stufe < 4 ? 2 : 3; if (s.folgen.filter(f => !istTalwoche(f.id)).length >= max || s.tag - s.folgeTag < 9) return null;
   const f = FOLGEN.find(x => x.ab <= s.stufe && (!x.nach || s.fertigeFolgen.includes(x.nach)) && !s.fertigeFolgen.includes(x.id) && !s.folgen.some(y => y.id === x.id) && !s.folgen.some(y => folge(y.id).wer === x.wer)); if (!f) return null;
   const st: FolgeStand = { id: f.id, teil: 0, neu: true, basis: 0, ab: s.tag }; s.folgen.push(st); s.folgeTag = s.tag; return st;
 }
 /** Der Schritt wurde gelesen (und beantwortet): Lohn geben, Ziel scharf stellen oder Geschichte abschließen. */
 function folgeLesen(s: Spielstand, id: string, wahl: number): string {
   const f = s.folgen.find(x => x.id === id); if (!f || !f.neu) return ''; const F = folge(id), t = F.teile[f.teil]; f.neu = false; f.ab = s.tag; const w = t.wahl?.[wahl]; let l = lohnGeben(s, t.lohn, F.wer); if (w) l = [l, lohnGeben(s, w[2], F.wer)].filter(Boolean).join(', ');
-  if (t.ziel) f.basis = zielWert(s, t.ziel.split(':')[0]); else if (f.teil === F.teile.length - 1) { s.folgen = s.folgen.filter(x => x !== f); s.fertigeFolgen.push(id); s.folgeTag = s.tag; }
+  if (t.ziel) f.basis = zielWert(s, t.ziel.split(':')[0]); else if (f.teil === F.teile.length - 1) { s.folgen = s.folgen.filter(x => x !== f); s.fertigeFolgen.push(id); if (!istTalwoche(id)) s.folgeTag = s.tag; }
   return l;
 }
 function folgeGib(s: Spielstand, id: string): string | null { const f = s.folgen.find(x => x.id === id); if (!f || f.neu) return 'Nichts zu übergeben'; const [ist, soll, , gib] = folgeStand(s, f), z = folge(id).teile[f.teil].ziel!; if (!gib) return 'Nichts zu übergeben'; if (ist < soll) return z.startsWith('gib_heu') ? 'Zu wenig Heu' : 'Zu wenig Taler'; if (z.startsWith('gib_heu')) s.heu -= soll; else geld(s, -soll); folgeWeiter(s, f); return null; }
-function folgeWeiter(s: Spielstand, f: FolgeStand) { const F = folge(f.id); if (f.teil < F.teile.length - 1) { f.teil++; f.neu = true; f.ab = s.tag; } else { s.folgen = s.folgen.filter(x => x !== f); s.fertigeFolgen.push(f.id); s.folgeTag = s.tag; } }
+function folgeWeiter(s: Spielstand, f: FolgeStand) { const F = folge(f.id); if (f.teil < F.teile.length - 1) { f.teil++; f.neu = true; f.ab = s.tag; } else { s.folgen = s.folgen.filter(x => x !== f); s.fertigeFolgen.push(f.id); if (!istTalwoche(f.id)) s.folgeTag = s.tag; } }
 const ereignis = (id: string) => EREIGNISSE.find(e => e[0] === id);
 function ereignisWahl(s: Spielstand, i: number): string { const e = ereignis(s.ereignis); if (!e) return ''; s.ereignis = ''; s.ereignisse.push(e[0]); const w = e[3][i] || e[3][0]; return lohnGeben(s, w[2]); }
 
@@ -178,7 +178,7 @@ const ERFOLGE: [string, string, string, (s: Spielstand) => boolean][] = [
   ['e_hilfe', 'Gute Nachbarschaft', '30 Aufträge erledigt', s => (s.stat.auftrag || 0) >= 30], ['e_schl', 'Schleifenwand', '20 Turnierschleifen', s => s.schleifen.length >= 20], ['e_schl2', 'Platz wird eng', '60 Turnierschleifen', s => s.schleifen.length >= 60], ['e_pokal', 'Der erste Pokal', 'Eine Serie gewonnen', s => s.pokale.length > 0], ['e_pokal2', 'Pokalschrank', 'Zehn Pokale', s => s.pokale.length >= 10],
   ['e_fohlen', 'Kinderstube', 'Fünf Fohlen gezogen', s => (s.stat.fohlen || 0) >= 5], ['e_fohlen2', 'Zuchtstätte', '25 Fohlen gezogen', s => (s.stat.fohlen || 0) >= 25], ['e_silber', 'Wie Wasser bei Nacht', 'Das erste Pferd der Schlosslinie', s => (s.stat.linie || 0) > 0], ['e_farben', 'Farbenlehre', 'Alle zehn Farben im Zuchtbuch', s => s.zuchtbuch.length >= 10], ['e_muster', 'Musterbuch', 'Alle Abzeichen und Muster gezogen', s => MUSTERBUCH.every(m => s.muster.includes(m[0]))],
   ['e_rassen', 'Bunte Herde', 'Zwölf Rassen auf dem Hof gehabt', s => s.rassen.length >= 12], ['e_fund', 'Volle Taschen', '20 Fundstücke', s => s.funde.length >= 20], ['e_fund2', 'Museumsreif', 'Alle 60 Fundstücke', s => s.funde.length >= 60], ['e_blatt', 'Adelheids Stimme', 'Alle zwölf Tagebuchblätter', s => s.blaetter.length >= 12], ['e_welt', 'Sechs Adressen', 'Alle sechs Länder besucht', s => s.laender.length >= 6],
-  ['e_kunst', 'Hohe Schule', 'Ein Pferd kann alle acht Lektionen', s => s.pferde.some(p => Object.values(p.kunst || {}).filter(v => v >= 100).length >= 8)], ['e_tiere', 'Arche', 'Alle fünf Hoftiere', s => s.tiere.length >= 5], ['e_folge', 'Gern gesehen', '15 Geschichten im Dorf erlebt', s => s.fertigeFolgen.length >= 15], ['e_folge2', 'Einer von hier', 'Alle Geschichten im Dorf erlebt', s => s.fertigeFolgen.length >= FOLGEN.length],
+  ['e_kunst', 'Hohe Schule', 'Ein Pferd kann alle acht Lektionen', s => s.pferde.some(p => Object.values(p.kunst || {}).filter(v => v >= 100).length >= 8)], ['e_tiere', 'Arche', 'Alle fünf Hoftiere', s => s.tiere.length >= 5], ['e_folge', 'Gern gesehen', '15 Geschichten im Dorf erlebt', s => dorfFolgen(s) >= 15], ['e_folge2', 'Einer von hier', 'Alle Geschichten im Dorf erlebt', s => dorfFolgen(s) >= FOLGEN.length],
   ['e_sterne', 'Schlossherrschaft', '40 Sterne im Schloss', s => schlossSterne(s) >= 40], ['e_kal', 'Halbes Jahr', '48 Türen im Hofkalender', s => s.kalender >= 48], ['e_kal2', 'Alle Türen', '96 Türen im Hofkalender', s => s.kalender >= 96], ['e_fest', 'Gastgeber', '25 Feste gegeben', s => (s.stat.fest || 0) >= 25],
   ['e_gruss', 'Grüße übers Land', '30 Grüße an andere Höfe', s => (s.stat.gruss || 0) >= 30], ['e_tal', 'Gemeinsam', 'Fünf Talziele miterreicht', s => s.talStufe >= 5], ['e_ende', 'Weiterschreiben', 'Die Geschichte des Schlosses erlebt', s => s.stufe >= STUFE_ENDE],
 ];

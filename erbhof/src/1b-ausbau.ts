@@ -154,9 +154,11 @@ function turnierHindernis(s: Spielstand, id: string, wo: string): string | null 
   if (wochentag(s) !== 5) return 'Turniertag ist Samstag'; if (s.starts >= 2) return 'Zwei Starts sind genug'; const f = ebeneFrei(s, e); if (f) return f; if (d === 'gelaende' && s.wetter === 'schnee') return 'Strecke verschneit'; if (s.wetter === 'gewitter' && p.charakter === 'schreckhaft') return 'Fürchtet den Donner';
   if (d === 'schau') return istFohlen(p) ? null : 'Nur für Fohlen'; if (istFohlen(p)) return 'Noch ein Fohlen'; return p.bed.gesund < 50 || p.hufe < 15 ? 'Nicht fit' : p.wert.gehorsam < 35 ? 'Zu unerzogen' : null;
 }
+/** Wer auf einer Ebene noch nicht erreicht hat, was die Geschichte verlangt, sammelt mit jedem Start Erfahrung. So kommt jeder ans Ziel, auch ohne schnelle Finger. */
+const erfahrung = (s: Spielstand, e: Ebene): number => (e === 'land' ? s.stat.landesmeister : e === 'welt' ? s.stat.podest_welt : s.schleifen.some(x => x.ebene === e)) ? 0 : Math.min(3.5, Math.round((s.stat['anlauf_' + e] || 0) * 12) / 100);
 function turnier(s: Spielstand, p: Pferd, wo: string, guete: number): string {
-  const [e, d] = wo.split('-') as [Ebene, Disz], E = EBENEN[e]; s.starts++;
-  const note = Math.round(Math.min(10, 10 * (0.5 * eignung(p, d) / 100 + 0.2 * (p.bed.laune + (d === 'schau' ? p.bed.sauber : p.bindung)) / 200 + 0.3 * (d === 'schau' ? 0.7 : guete))) * 100) / 100;
+  const [e, d] = wo.split('-') as [Ebene, Disz], E = EBENEN[e], plus = erfahrung(s, e); s.starts++; zaehl(s, 'anlauf_' + e);
+  const note = Math.round(Math.min(10, plus + 10 * (0.5 * eignung(p, d) / 100 + 0.2 * (p.bed.laune + (d === 'schau' ? p.bed.sauber : p.bindung)) / 200 + 0.3 * (d === 'schau' ? 0.7 : guete))) * 100) / 100;
   const andere: [string, number][] = RIVALEN.map(([n, q, st]) => [`${n} mit ${q}`, Math.round(klemm(E.staerke + st + (zufall() + zufall() + zufall() - 1.5) * 1.1, 2, 9.8) * 100) / 100]);
   const liste = ([[ICH, note], ...andere] as [string, number][]).sort((a, b) => b[1] - a[1]), platz = liste.findIndex(x => x[1] === note) + 1, anteil = [0, 1, 0.55, 0.3][platz] || 0, preis = Math.round(E.preis * anteil);
   if (preis) { geld(s, preis); ruf(s, Math.ceil(E.ruf * anteil)); s.schleifen.push({ tag: s.tag, ebene: e, disz: d, platz, pferd: p.name }); if (platz === 1) { p.siege = (p.siege || 0) + 1; if (e !== 'dorf' && !s.schleifen.slice(0, -1).some(x => x.platz === 1 && x.ebene === e && x.disz === d)) s.gold += 2; if (e === 'land') zaehl(s, 'landesmeister'); } zaehl(s, 'schleife'); }

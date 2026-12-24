@@ -102,6 +102,8 @@ interface RaumKanal { presence(p: Record<string, unknown>): Promise<void>; onPee
 interface ClaudeSeite { use(n: 'db'): Promise<Db | null>; use(n: 'user'): Promise<{ id(): Promise<string | null> } | null>; use(n: 'room'): Promise<{ join(n: string): Promise<RaumKanal> } | null> }
 const seite = () => (window as unknown as { claude?: ClaudeSeite }).claude;
 
+/** Beginn der ersten Talwoche in der gehosteten Fassung: Montag, 21. Dezember 2026, 0 Uhr. Der eigene Server führt seinen Beginn selbst. */
+const TALSTART = Date.UTC(2026, 11, 20, 23);
 class ArtifactNetz extends LokalNetz {
   art: Netz['art'] = 'artifact'; private nr = 0; private spiel = ''; /** Beginn der Sitzung, die zuletzt übernommen hat: die jüngste gilt. */ private seit = 0; private meine = false; private verdraengt = false; private gelesen = false; private laeuft = false; private raumTreff: RaumKanal | null = null; private karten = new Map<string, Karte>(); private verkauft = new Map<string, { von: string; verkaeufer: string; angebot: string; an: string }>(); private gruesse: { id: string; an: string; art: string; von: string }[] = []; private karteAlt = ''; private karteZeit = 0; private abos: (() => void)[] = []; private raumWill = false; private letzterStand: Spielstand | null = null;
   constructor(private db: Db, ich: string) { super(); this.ich = ich; this.lage = 'gut'; }
@@ -131,8 +133,8 @@ class ArtifactNetz extends LokalNetz {
     this.abos.push(this.db.collection('gruesse').limit(300).onSnapshot(l => { for (const d of l.docs) { const q = (d.data() as { l?: unknown[] })?.l; if (!Array.isArray(q)) continue; if (d.id === this.ich) { if (!this.gruesse.length) this.gruesse = q as typeof this.gruesse; continue; } for (const b of q.slice(-40) as { id: unknown; an: unknown; art: unknown; von: unknown }[]) if (b && b.an === this.ich && typeof b.art === 'string' && b.art in GRUSS) this.brief({ id: kurz(b.id, 20), art: b.art as Brief['art'], von: nameOk(kurz(b.von, 16)) ? kurz(b.von, 16) : 'Ein Nachbarhof', wert: 0 }); } }));
   }
   private brief(b: Brief) { if (this.post.some(q => q.id === b.id)) return; this.post.push(b); this.beiPost(); }
-  private rechne() { this.tal = talBild([...this.karten.values()], this.ich, id => this.verkauft.has(id)); this.beiTal(); }
-  holeTal() { this.beiTal(); } async hof(id: string) { return this.karten.get(id) || null; }
+  private rechne() { this.tal = talBild([...this.karten.values()], this.ich, id => this.verkauft.has(id), wocheVon(TALSTART, Date.now())); this.beiTal(); }
+  holeTal() { this.rechne(); } async hof(id: string) { return this.karten.get(id) || null; }
   /** Wer zuerst zugreift, bekommt das Pferd: kurze Sperre, nachsehen, eintragen. */
   async reserviere(h: Handel, name: string): Promise<boolean> { const d = this.db.doc('kaeufe/' + h.id.replace(':', '~')); try { if (!(await d.acquire({ holder: this.ich + GERAET, ttlMs: 8000 })).acquired) return false; const s = await d.get(); if (s.data()?.kaeufer) return false; await d.set({ kaeufer: this.ich, von: name, hof: h.hof, angebot: h.id.split(':')[1], preis: h.preis, zeit: Date.now() }); return true; } catch { return false; } }
   async loesche() { try { this.abos.forEach(a => a()); this.abos = []; this.platzWeg(); await this.db.doc('hoefe/' + this.ich).delete(); await this.db.doc('gruesse/' + this.ich).delete(); await this.eigen.delete(); speicher.setz(KEY + '_netz', null); speicher.setz(KEY, null); this.neues = 0; this.nr = 0; this.spiel = ''; this.letzterStand = null; return null; } catch { return 'Das hat nicht geklappt. Bitte später noch einmal versuchen.'; } }

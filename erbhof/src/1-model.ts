@@ -7,7 +7,7 @@ type Bauart = 'haus' | 'stall' | 'koppel' | 'wiese' | 'heuboden' | 'sattel' | 'm
   | 'baum' | 'bank' | 'blumen' | 'laterne' | 'halle'
   | 'platz' | 'estall' | 'paddock' | 'wasch' | 'stueb' | 'parkplatz' | 'gutshaus' | 'zucht' | 'hengst' | 'tplatz' | 'gelaende' | 'laden' | 'feld'
   | 'marstall' | 'reitbahn' | 'remise' | 'park' | 'weg' | 'brunnen' | 'hecke'
-  | 'teich' | 'schmiede' | 'statue' | 'glocken' | 'scheuche' | 'lichter' | 'fahne' | 'strohballen' | 'vogelhaus' | 'rosenbogen' | 'strandkorb' | 'kuerbis' | 'bienen' | 'schneemann' | 'maibaum' | 'tulpen' | 'siegerpodest' | 'brunnenrose' | 'lampions' | 'pavillon' | 'schwan' | 'jubelbogen';
+  | 'teich' | 'schmiede' | 'statue' | 'glocken' | 'scheuche' | 'lichter' | 'fahne' | 'strohballen' | 'vogelhaus' | 'rosenbogen' | 'strandkorb' | 'kuerbis' | 'bienen' | 'schneemann' | 'maibaum' | 'tulpen' | 'siegerpodest' | 'brunnenrose' | 'lampions' | 'pavillon' | 'schwan' | 'jubelbogen' | 'wegweiser' | 'tafel' | 'fernrohr' | 'windspiel' | 'drachen' | 'blumenboot' | 'hofschild' | 'mosaik';
 
 interface Pferd {
   id: string; name: string; rasse: string; alter: number; art: 'Stute' | 'Wallach' | 'Hengst';
@@ -95,6 +95,14 @@ const BAUTEN: Record<Bauart, BauInfo> = {
   pavillon: { name: 'Pavillon', w: 1, h: 1, preis: 220, info: 'Acht Säulen und ein Kupferdach.', deko: true, frei: true },
   schwan: { name: 'Schwanenteich', w: 1, h: 1, preis: 140, info: 'Klein, aber mit Schwan.', deko: true, frei: true },
   jubelbogen: { name: 'Jubiläumsbogen', w: 1, h: 1, preis: 260, info: 'Zum dreihundertsten Geburtstag des Schlosses.', deko: true, frei: true },
+  wegweiser: { name: 'Wegweiser ins Tal', w: 1, h: 1, preis: 70, info: 'Zeigt zu allen Höfen.', deko: true, frei: true },
+  tafel: { name: 'Lange Tafel', w: 1, h: 1, preis: 110, info: 'Ein Stück vom Tisch, an dem alle saßen.', deko: true, frei: true },
+  fernrohr: { name: 'Fernrohr', w: 1, h: 1, preis: 120, info: 'Bis eintausendzweihundertsechs und weiter.', deko: true, frei: true },
+  windspiel: { name: 'Windspiel aus Hufeisen', w: 1, h: 1, preis: 90, info: 'Klimpert immer ein bisschen zu spät.', deko: true, frei: true },
+  drachen: { name: 'Sockendrachen', w: 1, h: 1, preis: 80, info: 'Der Schwanz besteht aus Einzelstücken.', deko: true, frei: true },
+  blumenboot: { name: 'Blumenboot', w: 1, h: 1, preis: 130, info: 'Mit Flaschenpost im Bug.', deko: true, frei: true },
+  hofschild: { name: 'Geschnitztes Hofschild', w: 1, h: 1, preis: 90, info: 'Fünf Beine. Eins ist der Schweif.', deko: true, frei: true },
+  mosaik: { name: 'Talmosaik', w: 1, h: 1, preis: 150, info: 'Ein Pferd aus Steinen von allen Höfen.', deko: true, frei: true },
   brunnen: { name: 'Springbrunnen', w: 1, h: 1, preis: 180, info: 'Plätschert leise.', deko: true, stufe: 3 },
 };
 
@@ -289,7 +297,7 @@ function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): 
     default: t = handle2(s, h, id, guete, id2);
   }
   if (s.stufe > 1) aufgabeZaehlen(s, h);
-  s.taten++;
+  s.taten++; if (s.woche.n) s.woche.z++;
   return t;
 }
 

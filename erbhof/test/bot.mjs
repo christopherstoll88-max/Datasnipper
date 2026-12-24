@@ -1,7 +1,7 @@
 // Ein einfacher Spieler, der ausschließlich Befehle benutzt. Dient für Balance-, Inhalts- und Servertests.
 import fs from 'node:fs'; import vm from 'node:vm';
 const lies = f => fs.readFileSync(new URL('../build/' + f, import.meta.url), 'utf8');
-export const regeln = ['1-model', '1b-ausbau', '1c-inhalt', '1d-dauer', '1e-befehle', '1f-tal'].map(f => lies(f + '.js')).join('\n').replace(/"use strict";\n/g, '');
+export const regeln = ['1-model', '1b-ausbau', '1c-inhalt', '1d-dauer', '1e-befehle', '1f-tal', '1g-wochen'].map(f => lies(f + '.js')).join('\n').replace(/"use strict";\n/g, '');
 /** Zeitbedarf in echten Sekunden. Minispiele nach ihrer Streckenlänge, Lesen mit 15 Zeichen je Sekunde, ein Tipp mit Weg und Balken 5 s. */
 const bot = `
 const SEK={ausritt:23,putzen:10,boden:9,turnier:24,fest:14,kunst:12,reise:26},LESEN=15;
@@ -16,7 +16,7 @@ function spieler(s,guete,o={}){
   const will=()=>{const z=new Set();for(const f of s.folgen)if(!f.neu){const q=folge(f.id).teile[f.teil].ziel;if(q)z.add(q)}for(const a of s.aufgaben)z.add(a.k+':1');return [...z].map(x=>x.split(':'))};
   for(const k of TUTORIAL)if(!tu(k.k,k.wo))throw Error('Tutorial hängt bei '+k.k);
   const tag=()=>{
-    const start=nat.sek;lesen();const heu=()=>{while(s.heu<Math.min(8,heuMax(s)-5)&&s.taler>=60)if(b('heukauf').f)break};heu();
+    const start=nat.sek;lesen();if(o.minAmTag){const w=1+Math.floor(nat.sek/60/o.minAmTag/7);if(w>s.woche.n)b('woche',w);const z=talwocheOffen(s)[0];if(z&&!talwocheLaeuft(s)){b('talwoche',z);lesen()}}const heu=()=>{while(s.heu<Math.min(8,heuMax(s)-5)&&s.taler>=60)if(b('heukauf').f)break};heu();
     if(s.stufe===1){for(const p of s.pferde){if(p.bed.futter<55)tu('futter',p.id);if(p.bed.wasser<50)tu('wasser',p.id)}}else if(s.pferde.some(p=>p.bed.futter<55||p.bed.wasser<45))tu('runde','');
     tu('misten','b1');tu('einstell','');for(const q of s.bauten)if(q.art==='koppel'&&!q.ok)tu('zaun',q.id);
     const st=s.bauten.find(q=>q.id==='b1');if(!st.ok)b('stallrep','b1');else for(const a of ['wasser','mist','sattel','blumen','bank','heuboden'])if(!s.bauten.some(q=>q.art===a))bau(a);
@@ -37,7 +37,7 @@ function spieler(s,guete,o={}){
       if(s.stufe===3&&!s.projekte.includes('allee')&&s.taler>ALLEE_PREIS+200&&(s.stat.linie||0)>0)b('allee');
       if(s.stufe>=3)for(const x of Object.keys(RAEUME))if(!raumHindernis(s,x)&&s.taler>RAEUME[x].preis+400&&!s.raeume.some(r=>r.stand===1)){b('restaurieren',x);merk('raum',x)}
       for(const x of s.raeume)if(x.stand===2&&x.moebel.length<9&&s.taler>1200)for(const a of ['sofa','tisch','bild','leuchter','teppich','kamin','pflanze','regal','spiegel'])if(s.taler>600&&x.moebel.length<9)b('moebel_kauf',x.id,a,x.stil);
-      if(wochentag(s)===5)for(let i=0;i<2;i++){let best=null;for(const e of ['welt','schloss','land','kreis','dorf'])for(const d of ['springen','dressur','gelaende'])for(const p of s.pferde)if(!turnierHindernis(s,p.id,e+'-'+d)){const w=10*(eignung(p,d)/200+(p.bed.laune+p.bindung)/1000+.3*guete)-EBENEN[e].staerke;if(w>.2&&(!best||EBENEN[e].preis+w>best[0]))best=[EBENEN[e].preis+w,p.id,e+'-'+d]}if(best)tu('turnier',best[1],best[2]);else if(will().some(z=>z[0]==='turnier')){const p=s.pferde.find(p=>!turnierHindernis(s,p.id,'dorf-springen'));if(p)tu('turnier',p.id,'dorf-springen')}}
+      if(wochentag(s)===5)for(let i=0;i<2;i++){let best=null;const muss=s.stufe===7&&!s.stat.podest_welt?['welt','schloss']:s.stufe===3&&!s.stat.landesmeister?['land','kreis','dorf']:[],hier=muss.find(e=>!ebeneFrei(s,e));for(const e of ['welt','schloss','land','kreis','dorf'])for(const d of ['springen','dressur','gelaende'])for(const p of s.pferde)if(!turnierHindernis(s,p.id,e+'-'+d)){const w=10*(eignung(p,d)/200+(p.bed.laune+p.bindung)/1000+.3*guete)+erfahrung(s,e)-EBENEN[e].staerke;if((w>.2||e===hier&&EBENEN[e].preis)&&(!best||EBENEN[e].preis+w>best[0]))best=[EBENEN[e].preis+w,p.id,e+'-'+d]}if(best)tu('turnier',best[1],best[2]);else if(will().some(z=>z[0]==='turnier')){const p=s.pferde.find(p=>!turnierHindernis(s,p.id,'dorf-springen'));if(p)tu('turnier',p.id,'dorf-springen')}}
       for(const f of ['jubilaeum','schlossturnier','gala','eigen','schlossfest','hochzeit','schaubild','kinderfest','saison','kutschfahrt'])if(s.min<800&&!(f==='jubilaeum'&&s.taler<3200)&&tu('fest',f)){if(f==='saison')merk('saisonfest',saisonFest(s)[0]);break}
       if(s.stufe>=5&&s.min<800&&s.taler>900){const w=will().find(z=>z[0].startsWith('strecke_')&&STRECKEN[z[0].slice(8)].reise),z=Object.keys(STRECKEN).filter(x=>STRECKEN[x].reise&&(fundeVon(s,x).length<5||will().some(z=>z[0]==='reise'||z[0]==='strecke_'+x))).sort((x,y)=>(will().some(z=>z[0]==='strecke_'+y)?1:0)-(will().some(z=>z[0]==='strecke_'+x)?1:0));if(z.length){const x=w?w[0].slice(8):z.find(x=>!s.laender.includes(x))||z[0];for(const p of s.pferde)if(tu('reise',p.id,x))break}}
       let kunstHeute=0;if(s.stufe>=2&&(s.stufe>4||s.tag%4===0||will().some(z=>z[0]==='kunst')))for(const p of [...s.pferde].filter(p=>!istFohlen(p)).sort((a,c)=>c.wert.rittig-a.wert.rittig)){const l=Object.keys(LEKTIONEN).find(l=>(p.kunst?.[l]||0)<100&&!hindernis(s,'kunst',p.id,l));if(l&&s.min<1000){tu('kunst',p.id,l);if(s.stufe<5||kunstHeute++>0)break}}

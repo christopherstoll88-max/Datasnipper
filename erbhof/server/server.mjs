@@ -4,7 +4,7 @@
 // Jeder Befehl eines Spielers läuft hier noch einmal durch dieselben Regeln wie im Browser. Es zählt das Ergebnis des Servers.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzipSync } from 'node:zlib'; import { DatabaseSync } from 'node:sqlite';
-import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, SAETZE, TUT_ENDE } from './regeln.mjs';
+import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, SAETZE, TUT_ENDE, wocheVon } from './regeln.mjs';
 
 const hier = path.dirname(fileURLToPath(import.meta.url)), PORT = +(process.env.PORT || 8080), DATEN = process.env.DATEN || path.join(hier, 'daten'), TESTSHOP = process.env.TESTSHOP === '1', VERTRAUE_PROXY = process.env.PROXY === '1', PRUEFTEMPO = +(process.env.PRUEFTEMPO || 1); // größer als 1 nur für automatische Tests
 fs.mkdirSync(DATEN, { recursive: true }); const db = new DatabaseSync(path.join(DATEN, 'erbhof.db'));
@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS archiv(konto TEXT NOT NULL REFERENCES konto(id) ON DE
 CREATE TABLE IF NOT EXISTS post(id TEXT PRIMARY KEY, an TEXT NOT NULL REFERENCES konto(id) ON DELETE CASCADE, von TEXT NOT NULL, art TEXT NOT NULL, wert INTEGER NOT NULL, angebot TEXT, zeit INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS post_an ON post(an);
 CREATE TABLE IF NOT EXISTS kauf(id TEXT PRIMARY KEY, kaeufer TEXT NOT NULL, preis INTEGER NOT NULL, zeit INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS angabe(name TEXT PRIMARY KEY, wert TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS meldung(id INTEGER PRIMARY KEY, von TEXT NOT NULL, hof TEXT NOT NULL, grund TEXT NOT NULL, zeit INTEGER NOT NULL, erledigt INTEGER NOT NULL DEFAULT 0);`);
 const Q = Object.fromEntries(Object.entries({
   kontoName: 'SELECT * FROM konto WHERE klein=?', kontoId: 'SELECT * FROM konto WHERE id=?', kontoNeu: 'INSERT INTO konto(id,name,klein,salz,pw,notfall,erstellt) VALUES(?,?,?,?,?,?,?)', kontoPw: 'UPDATE konto SET salz=?,pw=?,notfall=? WHERE id=?', kontoWeg: 'DELETE FROM konto WHERE id=?',
@@ -27,6 +28,9 @@ const Q = Object.fromEntries(Object.entries({
 
 const jetzt = () => Date.now(), hash = t => createHash('sha256').update(t).digest(), kennung = (n = 9) => randomBytes(n).toString('base64url').replace(/[-_]/g, 'x'), schluessel = promisify(scrypt), pwHash = (pw, salz) => schluessel(pw.normalize('NFKC'), salz, 32, { N: 16384, r: 8, p: 1 });
 const notfallCode = () => Array.from(randomBytes(12), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b & 31]).join('').replace(/(.{4})(?=.)/g, '$1-'), codeForm = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// ---- Talwochen: Beginn aus TALSTART (Datum mit Uhrzeit) oder der Montag der Woche, in der dieser Server zum ersten Mal lief
+if (!db.prepare('SELECT 1 FROM angabe WHERE name=?').get('talstart')) { const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - (t.getDay() + 6) % 7); db.prepare('INSERT INTO angabe VALUES(?,?)').run('talstart', String(+t)); }
+const TALSTART = Date.parse(process.env.TALSTART || '') || +db.prepare('SELECT wert FROM angabe WHERE name=?').get('talstart').wert, woche = () => wocheVon(TALSTART, jetzt());
 class Nein extends Error { constructor(s, t) { super(t); this.s = s; } }
 
 // ---- Grenzen gegen Dauerfeuer: so viele Versuche je Schlüssel und Minute
@@ -47,6 +51,7 @@ const amStueck = tu => { db.exec('BEGIN IMMEDIATE'); nachher = []; try { const r
 /** Führt einen Befehl mit den Prüfungen aus, die nur der Server machen kann. Liefert true, wenn der Browser dasselbe Ergebnis haben muss. */
 function wende(o, b) {
   const s = o.s, art = b[0];
+  if (art === 'woche' && !(b[1] <= woche() && b[1] >= woche() - 1)) return false; // die Vorwoche gilt noch, falls das Paket um Mitternacht unterwegs war
   if (art === 'paket' && !TESTSHOP) return false; if (art === 'talziel') { const [t, n] = summen(); if (!(b[1] <= talErreicht(t, n))) return false; }
   if (art === 'brief') { const p = b[1] && Q.postEin.get(String(b[1].id), o.id); if (!p) return false; const echt = { id: p.id, art: p.art, von: p.von, wert: p.wert, ...(p.angebot ? { angebot: p.angebot } : {}) }; Q.postWeg.run(p.id); fuehreAus(s, ['brief', echt]); return true; }
   if (art === 'zurueck' && verkauft.has(o.id + ':' + b[1])) return false;
@@ -97,7 +102,7 @@ const wege = {
   'GET stand': (_d, k) => { const o = hole(k.id); if (!o) throw new Nein(404, 'Noch kein Hof'); return { id: k.id, nr: o.nr, stand: o.s, post: postVon(k.id) }; },
   'POST neu': (d, k) => { bremse('hof' + k.id, 3); const o = hole(k.id); return amStueck(() => { if (o) Q.archivNeu.run(k.id, jetzt(), JSON.stringify(o.s)); const n = neuerHof(k.id, Q.kontoId.get(k.id).name, d); n.nr = (o?.nr || 0) + 1; sichere(n); return { id: k.id, nr: n.nr, stand: n.s }; }); },
   'POST befehle': (d, k) => { bremse('be' + k.id, 120); return befehle(k.id, d); },
-  'GET tal': (_d, k) => { bremse('tal' + k.id, 30); return talBild([...karten.values()], k.id, id => verkauft.has(id)); },
+  'GET tal': (_d, k) => { bremse('tal' + k.id, 30); return talBild([...karten.values()], k.id, id => verkauft.has(id), woche()); },
   'GET hof': (_d, k, _ip, id) => { bremse('ho' + k.id, 60); const h = karten.get(id); if (!h) throw new Nein(404, 'Kein Hof'); return h; },
   'POST platz': (d, k) => {
     bremse('pl' + k.id, 400); if (d.weg) { platz.delete(k.id); platzNeu = true; return {}; } const h = karten.get(k.id), z = v => Math.max(-9, Math.min(9, Number(v) || 0)); if (!h) throw new Nein(403, 'Erst nach der Einführung'); const alt = platz.get(k.id), satz = Number.isInteger(d.satz) && d.satz >= 0 && d.satz < SAETZE.length ? d.satz : -1;
