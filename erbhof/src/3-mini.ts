@@ -26,14 +26,14 @@ function miniPutzen(p: Pferd, ende: MiniEnde): Mini {
   };
 }
 
-function miniAusritt(p: Pferd, s: Spielstand, ende: MiniEnde): Mini {
-  const LAENGE = 3000, tempo = 128 + p.wert.tempo * .35, sprung = 235 + p.wert.springen * .25;
+function miniAusritt(p: Pferd, s: Spielstand, ende: MiniEnde, parcours = ''): Mini {
+  const LAENGE = parcours ? 2600 : 3000, tempo = 128 + p.wert.tempo * .35, sprung = 235 + p.wert.springen * .25;
   const hind: { x: number; art: number; ok?: boolean }[] = [], fund: { x: number; y: number; da: boolean }[] = [];
-  for (let x = 420, i = 0; x < LAENGE - 200; i++) { const d = 230 + rausch(s.tag * 13 + i + p.name.length) * 150; hind.push({ x, art: i % 3 }); for (let j = -1; j < 2; j++) fund.push({ x: x + d / 2 + j * 24, y: 26, da: true }); fund.push({ x, y: 100, da: true }); x += d; }
+  for (let x = 420, i = 0; x < LAENGE - 200; i++) { const d = 230 + rausch(s.tag * 13 + i + p.name.length) * 150; hind.push({ x, art: parcours ? 1 : i % 3 }); if (!parcours) { for (let j = -1; j < 2; j++) fund.push({ x: x + d / 2 + j * 24, y: 26, da: true }); fund.push({ x, y: 100, da: true }); } x += d; }
   let x = 0, y = 0, vy = 0, stolper = 0, t = 0, zu = false;
-  const guete = () => .7 * hind.filter(h => h.ok).length / hind.length + .3 * Math.min(1, fund.filter(f => !f.da).length / (fund.length * .85));
+  const guete = () => parcours ? hind.filter(h => h.ok).length / hind.length : .7 * hind.filter(h => h.ok).length / hind.length + .3 * Math.min(1, fund.filter(f => !f.da).length / (fund.length * .85));
   return {
-    titel: `Ausritt mit ${p.name}`, hilfe: 'Tippen oder Leertaste: springen.', knopf: 'Gemütlich im Schritt reiten', ende,
+    titel: parcours || `Ausritt mit ${p.name}`, hilfe: 'Tippen oder Leertaste: springen.', knopf: parcours ? 'Ohne Spiel reiten' : 'Gemütlich im Schritt reiten', ende,
     druck(_x, _y, neu) { if (neu && y <= 0 && !zu) vy = sprung; },
     zeichne(g, w, h, dt) {
       dt = Math.min(dt, .04); t += dt; const m = Math.max(.75, Math.min(1.5, h / 330)), W = w / m, H = h / m, boden = H * .78, px = Math.min(150, W * .3);
@@ -43,9 +43,9 @@ function miniAusritt(p: Pferd, s: Spielstand, ende: MiniEnde): Mini {
       const hg = g.createLinearGradient(0, 0, 0, h), [c1, c2] = himmelFarben(s.min, s.wetter); hg.addColorStop(0, c1); hg.addColorStop(1, c2); g.fillStyle = hg; g.fillRect(0, 0, w, h);
       g.save(); g.scale(m, m);
       for (const [f, v, a, yy, q] of [['#a9cfd0', .08, 22, 90, 120], ['#86b886', .2, 18, 52, 90], ['#6fa04a', .4, 11, 22, 70]] as [string, number, number, number, number][]) { g.beginPath(); g.moveTo(0, H); for (let i = 0; i <= W + 20; i += 20) g.lineTo(i, boden - yy - Math.sin((i + x * v) / q) * a); g.lineTo(W + 20, H); g.fillStyle = f; g.fill(); }
-      g.save(); const sx = W * .82 - x * .03; g.translate(sx, boden + 16); g.scale(.5, .5); zeichneSchloss(g, false); g.restore();
-      for (let i = 0; i < 40; i++) { const bx = i * 210 + rausch(i) * 90 - x * .7; if (bx > -60 && bx < W + 60) { if (i % 3) { strich(g, [[bx, boden], [bx, boden - 40]], 8, '#6b4b2e'); baumkrone(g, bx, boden - 66, 32, i % 2 ? '#4a8236' : '#5b9340', i); } else tanne(g, bx, boden, 38, '#2f6b4a'); } }
-      g.fillStyle = '#7fb04e'; g.fillRect(0, boden - 6, W, H); g.fillStyle = '#d9c28c'; g.fillRect(0, boden + 4, W, 24); g.fillStyle = '#6d9c40'; g.fillRect(0, boden + 28, W, H);
+      g.save(); const sx = W * .82 - x * .03; g.translate(sx, boden + 16); g.scale(.5, .5); zeichneSchloss(g, false); schlossAusbau(g, schlossGrad(s), false); g.restore();
+      if (parcours) publikum(g, W, boden + 2, t); else for (let i = 0; i < 40; i++) { const bx = i * 210 + rausch(i) * 90 - x * .7; if (bx > -60 && bx < W + 60) { if (i % 3) { strich(g, [[bx, boden], [bx, boden - 40]], 8, '#6b4b2e'); baumkrone(g, bx, boden - 66, 32, laub(i % 2 ? '#4a8236' : '#5b9340', i), i); } else tanne(g, bx, boden, 38, '#2f6b4a'); } }
+      g.fillStyle = JZ === 3 ? '#e6edf0' : '#7fb04e'; g.fillRect(0, boden - 6, W, H); g.fillStyle = '#d9c28c'; g.fillRect(0, boden + 4, W, 24); g.fillStyle = parcours ? '#e6d3a0' : JZ === 3 ? '#d5dfe4' : '#6d9c40'; g.fillRect(0, boden + 28, W, H);
       for (let i = 0; i < 100; i++) { const bx = i * 40 + rausch(i) * 30 - x; if (bx > -10 && bx < W + 10) { strich(g, [[bx, boden + 36], [bx - 3, boden + 28]], 2, '#8fc255'); if (i % 3 === 0) oval(g, bx + 8, boden + 34, 3, 3, '#fffbe8'); } }
       for (const o of hind) { const ox = o.x - x + px; if (ox < -60 || ox > W + 60) continue; const f = o.ok === false;
         if (o.art === 0) { g.save(); g.translate(ox, boden + 14); if (f) g.rotate(.3); strich(g, [[-9, -7], [9, -11]], 17, '#7a5533'); oval(g, 10, -11, 7, 9, '#d9b483'); oval(g, 10, -11, 3.5, 5, '#b98f5c'); g.restore(); }
@@ -53,7 +53,7 @@ function miniAusritt(p: Pferd, s: Spielstand, ende: MiniEnde): Mini {
         else { oval(g, ox, boden + 16, 27, 7, '#4f94b8'); oval(g, ox - 4, boden + 14, 17, 3, '#9fd4e8'); } }
       for (const f of fund) if (f.da) { const fx = f.x - x + px, fy = boden + 10 - f.y; if (fx > -10 && fx < W + 10) { oval(g, fx, fy, 6.5, 6.5, '#d8332c'); oval(g, fx - 2, fy - 2, 2, 2, '#ff8d7c'); strich(g, [[fx, fy - 6], [fx + 2, fy - 10]], 1.8, '#5d4630'); } }
       const zx = LAENGE - x + px; if (zx < W + 60) { strich(g, [[zx, boden + 16], [zx, boden - 92]], 5, '#6b4329'); flaeche(g, [[zx, boden - 92], [zx + 48, boden - 78], [zx, boden - 62]], '#6b1d3a'); }
-      oval(g, px, boden + 17, 34, 5, 'rgba(40,40,10,.25)'); g.save(); g.translate(px, boden + 16 - y); g.scale(.8 * p.groesse, .8 * p.groesse); if (y > 0) g.rotate(-vy / 900); zeichnePferd(g, p, { gang: zu ? 0 : .65, phase: x / 13, sprung: y > 8, reiter: { jacke: s.jacke, haar: s.haar, haut: s.haut } }); g.restore();
+      oval(g, px, boden + 17, 34, 5, 'rgba(40,40,10,.25)'); g.save(); g.translate(px, boden + 16 - y); g.scale(.8 * p.groesse, .8 * p.groesse); if (y > 0) g.rotate(-vy / 900); zeichnePferd(g, p, { gang: zu ? 0 : .65, phase: x / 13, sprung: y > 8, decke: s.decke, reiter: { jacke: s.jacke, haar: s.haar, haut: s.haut } }); g.restore();
       g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.roundRect(16, 14, W - 32, 9, 5); g.fill(); g.fillStyle = '#6b1d3a'; g.beginPath(); g.roundRect(16, 14, Math.max(9, (W - 32) * Math.min(1, x / LAENGE)), 9, 5); g.fill(); g.restore();
       if (x >= LAENGE && !zu) { zu = true; const q = guete(); setTimeout(() => ende(q), 600); }
     },

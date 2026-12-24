@@ -25,7 +25,7 @@ const rausch = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.54
 // Seitenansicht nach rechts, Hufe bei y = 0, Widerrist etwa bei y = -64.
 
 const RUMPF = new Path2D('M-37-57C-34-66-22-69-11-65C-2-62 8-61 17-67C24-73 30-86 38-95C41-99 46-100 50-97C57-92 63-82 69-75C73-71 72-65 66-64C61-63 57-68 51-71C47-73 45-71 44-66C42-56 40-47 33-40C25-33 12-31 0-31C-12-31-20-34-27-36C-37-39-41-48-37-57Z');
-interface Haltung { gang?: number; phase?: number; kopf?: number; reiter?: { jacke: string; haar: string; haut: string } | null; sprung?: boolean; schmutz?: number }
+interface Haltung { gang?: number; phase?: number; kopf?: number; decke?: string; reiter?: { jacke: string; haar: string; haut: string } | null; sprung?: boolean; schmutz?: number }
 
 function bein(g: G, x: number, y: number, a: number, k: number, farbe: string, socke: string, vorn: boolean) {
   const ox = x + Math.sin(a) * 19, oy = y + Math.cos(a) * 19, b = a - k, ux = ox + Math.sin(b) * 15, uy = oy + Math.cos(b) * 15;
@@ -57,7 +57,7 @@ function zeichnePferd(g: G, p: { fell: string; maehne: string; blesse: boolean; 
   oval(g, 54.5, -85, 2.1, 2.5, '#17100d'); oval(g, 55.2, -86, .7, .7, '#fff'); oval(g, 68, -70, 1.1, 1.5, '#17100d');
   strich(g, [[62.5, -83], [57, -70]], 2, p.halfter); strich(g, [[59.8, -76.5], [48, -78], [45, -94]], 2, p.halfter);
   if (h.reiter) {
-    const r = h.reiter; flaeche(g, [[-8, -66], [16, -68], [17, -52], [-7, -50]], '#f5f0e4'); flaeche(g, [[-6, -68], [14, -70], [10, -62], [-3, -61]], '#5b3420');
+    const r = h.reiter; flaeche(g, [[-8, -66], [16, -68], [17, -52], [-7, -50]], h.decke || '#f5f0e4'); flaeche(g, [[-6, -68], [14, -70], [10, -62], [-3, -61]], '#5b3420');
     strich(g, [[3, -72], [14, -56], [8, -40]], 7, '#ece3d0'); strich(g, [[12, -52], [8, -39], [14, -37]], 6, '#2a211e');
     strich(g, [[3, -74], [6, -94]], 13, r.jacke); strich(g, [[7, -91], [18, -82], [28, -80]], 5, ton(r.jacke, -.18)); strich(g, [[28, -80], [58, -75]], 1, '#3a2418');
     strich(g, [[2, -102], [-6 - gang * 5, -94]], 5, r.haar); oval(g, 8, -105, 7, 7.5, r.haut); oval(g, 6.5, -109, 8.5, 6.5, '#28304a'); strich(g, [[8, -107], [17, -107]], 2.4, '#28304a'); oval(g, 12, -103, 1, 1.2, '#17100d');
@@ -113,7 +113,7 @@ function geruest(g: G, b: Bau, z: number) {
 
 function zeichneBau(g: G, b: Bau, s: Spielstand, nacht: boolean, t: number) {
   const { x, y, w, h } = b, fen = nacht ? FENSTER_AN : FENSTER_AUS;
-  if (!BAUTEN[b.art].deko && b.art !== 'koppel' && b.art !== 'wiese') flaeche(g, [P(x, y + h), P(x + w, y + h), P(x + w + .5, y + .1), P(x + w + .5, y + h + .35), P(x + .4, y + h + .35)], 'rgba(30,45,20,.2)');
+  if (!BAUTEN[b.art].deko && !FLACH.has(b.art) && b.art !== 'wasch') flaeche(g, [P(x, y + h), P(x + w, y + h), P(x + w + .5, y + .1), P(x + w + .5, y + h + .35), P(x + .4, y + h + .35)], 'rgba(30,45,20,.2)');
   if (b.arbeit && b.ok) {
     flaeche(g, [P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)], '#b08d5e', '#8a6a40');
     kasten(g, x + .1, y + .1, w - .2, h - .2, 9, '#cbb28a', '#b0946a', '#d9c49e'); geruest(g, b, 34); return;
@@ -144,7 +144,7 @@ function zeichneBau(g: G, b: Bau, s: Spielstand, nacht: boolean, t: number) {
       dach(g, x, y, w, h, 36, 38, b.ok ? '#6f5a52' : '#77685c', b.ok ? '#8f2a26' : '#75594a', !b.ok);
       for (let i = 0; i < n; i++) {
         const q = innen[i + ab]; if (!q) continue; const x1 = x + .25 + i * (w - .3) / n, x2 = x1 + .78, [px, py] = P(x1, y + h);
-        g.save(); g.beginPath(); g.rect(px + 1, py - 60, 70, 72); g.clip(); g.translate(px - 7, py + 21); g.scale(.5 * q.groesse, .5 * q.groesse); zeichnePferd(g, q, { phase: t * 1.5 + i, schmutz: 1 - q.bed.sauber / 60 }); g.restore();
+        g.save(); g.beginPath(); g.rect(px + 1, py - 60, 70, 72); g.clip(); g.translate(px - 7, py + 21); g.scale(.5 * gr(q), .5 * gr(q)); zeichnePferd(g, q, { phase: t * 1.5 + i, schmutz: 1 - q.bed.sauber / 60 }); g.restore();
         flaeche(g, wandL(x1, x2, y + h, 0, 13), ton('#a8322d', b.ok ? .1 : -.3), '#f6eee0');
       }
       if (b.arbeit) geruest(g, b, 48);
@@ -167,8 +167,8 @@ function zeichneBau(g: G, b: Bau, s: Spielstand, nacht: boolean, t: number) {
       kasten(g, x + .15, y + .2, .7, .6, 13, '#b9b4aa', '#969085', '#d3cec3'); flaeche(g, [P(x + .22, y + .27, 13), P(x + .78, y + .27, 13), P(x + .78, y + .73, 13), P(x + .22, y + .73, 13)], '#58a9cf');
       const [cx, cy] = P(x + .22, y + .25, 12); strich(g, [[cx, cy], [cx, cy - 23], [cx + 8, cy - 21], [cx + 8, cy - 16]], 4, '#33584a'); strich(g, [[cx, cy - 22], [cx - 9, cy - 14]], 2.5, '#33584a'); break; }
     case 'baum': {
-      const [cx, cy] = P(x + .5, y + .5); oval(g, cx + 9, cy + 2, 27, 10, 'rgba(30,45,20,.22)'); strich(g, [[cx, cy], [cx - 1, cy - 30]], 8, '#73502f'); baumkrone(g, cx, cy - 48, 25, '#4f8a35', b.x * 7 + b.y);
-      for (let i = 0; i < 6; i++) oval(g, cx - 17 + rausch(i + b.x) * 34, cy - 60 + rausch(i + 9 + b.y) * 28, 2.8, 2.8, '#d8332c'); break; }
+      const [cx, cy] = P(x + .5, y + .5); oval(g, cx + 9, cy + 2, 27, 10, 'rgba(30,45,20,.22)'); strich(g, [[cx, cy], [cx - 1, cy - 30]], 8, '#73502f'); baumkrone(g, cx, cy - 48, 25, laub('#4f8a35', b.x * 7 + b.y), b.x * 7 + b.y);
+      if (JZ !== 3) for (let i = 0; i < 6; i++) oval(g, cx - 17 + rausch(i + b.x) * 34, cy - 60 + rausch(i + 9 + b.y) * 28, 2.8, 2.8, '#d8332c'); break; }
     case 'bank': {
       const [cx, cy] = P(x + .5, y + .5); oval(g, cx, cy + 2, 18, 6, 'rgba(30,45,20,.22)'); for (const i of [-11, 11]) strich(g, [[cx + i, cy + 2 + i * .4], [cx + i, cy - 8 + i * .4]], 3, '#3d3a38');
       flaeche(g, [[cx - 16, cy - 14], [cx + 12, cy], [cx + 16, cy - 3], [cx - 12, cy - 17]], '#b5763f'); flaeche(g, [[cx - 11, cy - 30], [cx + 17, cy - 16], [cx + 17, cy - 8], [cx - 11, cy - 22]], '#c98a4f', '#8a5a30'); break; }
@@ -177,6 +177,7 @@ function zeichneBau(g: G, b: Bau, s: Spielstand, nacht: boolean, t: number) {
       for (let i = 0; i < 12; i++) { const a = cx - 13 + rausch(i + b.x) * 26, c = cy - 8 + rausch(i + 5) * 9; oval(g, a, c + 3, 4, 3, '#4f8a35'); oval(g, a, c, 3.3, 3, ['#e5386d', '#f7f3ea', '#e5386d', '#ffc933'][i % 4]); } break; }
     case 'laterne': {
       const [cx, cy] = P(x + .5, y + .5); oval(g, cx, cy, 7, 3, 'rgba(30,45,20,.25)'); strich(g, [[cx, cy], [cx, cy - 40]], 3, '#2e3834'); flaeche(g, [[cx - 5, cy - 40], [cx + 5, cy - 40], [cx + 7, cy - 53], [cx - 7, cy - 53]], nacht ? '#ffe9a6' : '#cfdbd8', '#2e3834'); flaeche(g, [[cx - 9, cy - 53], [cx + 9, cy - 53], [cx, cy - 61]], '#2e3834'); break; }
+    default: zeichneBau2(g, b, s, nacht, t); break;
     case 'halle':
       kasten(g, x, y, w, h, 42, '#c99a62', '#a87b48'); for (let i = 0; i < 5; i++) flaeche(g, wandL(x + .15 + i, x + .85 + i, y + h, 20, 36), fen, '#fff'); flaeche(g, wandR(y + 2.1, y + .9, x + w, 0, 32), '#6b1d3a', '#fff');
       dach(g, x, y, w, h, 42, 62, '#6b1d3a', '#dfc08d'); { const [cx, cy] = P(x + w, y + h / 2, 62); oval(g, cx, cy, 8, 10, '#ffc933'); } break;
@@ -196,10 +197,10 @@ function tanne(g: G, x: number, y: number, r: number, farbe: string) {
 function zeichneBoden(g: G, b: Bau) {
   const { x, y, w, h } = b, ecke: [number, number][] = [P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)];
   if (b.art === 'wiese') {
-    flaeche(g, ecke, b.reif >= 3 ? '#d6bd55' : b.reif >= 1 ? '#a8bd52' : '#c5bf7d');
+    flaeche(g, ecke, JZ === 3 ? '#dfe5dc' : b.reif >= 3 ? '#d6bd55' : b.reif >= 1 ? '#a8bd52' : '#c5bf7d');
     for (let i = 0; i < w * h * 9; i++) { const [cx, cy] = P(x + .1 + rausch(i + b.x) * (w - .2), y + .1 + rausch(i + 77) * (h - .2)), l = 3 + b.reif * 3.2; strich(g, [[cx, cy], [cx + 2, cy - l]], 1.6, i % 3 ? (b.reif >= 3 ? '#e9d77c' : '#8aa83c') : '#b59a35'); }
   } else if (b.art === 'koppel') {
-    flaeche(g, ecke, b.ok ? '#8fc255' : '#7d9a47');
+    flaeche(g, ecke, JZ === 3 ? '#e2eaee' : b.ok ? '#8fc255' : '#7d9a47');
     for (let i = 0; i < w * h * 3; i++) { const [cx, cy] = P(x + .2 + rausch(i + 3) * (w - .4), y + .2 + rausch(i + 31) * (h - .4)); if (b.ok) { strich(g, [[cx - 2, cy], [cx - 3, cy - 4]], 1.3, '#6ea63d'); strich(g, [[cx, cy], [cx + 1, cy - 5]], 1.3, '#6ea63d'); } else { strich(g, [[cx, cy], [cx - 3, cy - 13]], 2, '#5d7a30'); strich(g, [[cx, cy], [cx + 4, cy - 11]], 2, '#6b8a38'); if (i % 4 === 0) oval(g, cx - 3, cy - 14, 3, 3, '#a673b8'); } }
     zaun(g, x, y, x + w, y, b.ok); zaun(g, x, y, x, y + h, b.ok);
   }
@@ -216,7 +217,7 @@ function zaun(g: G, x1: number, y1: number, x2: number, y2: number, ok: boolean)
 // ---------------------------------------------------------------- Landschaft
 
 const BAEUME: [number, number, number, number][] = [];
-for (let i = 0; i < 46; i++) { const a = rausch(i) * 24 - 5, seite = i % 2; BAEUME.push(seite ? [-1.6 - rausch(i + 60) * 5, a, i, 0] : [a, -1.6 - rausch(i + 80) * 5, i, 0]); }
+for (let i = 0; i < 46; i++) { const a = rausch(i) * 24 - 5, seite = i % 2; BAEUME.push(seite ? [-1.6 - rausch(i + 60) * 5, a, i, 0] : [a * 1.7, -1.6 - rausch(i + 80) * 5, i, 0]); }
 for (let i = 0; i < 12; i++) BAEUME.push(i % 2 ? [17.4 + rausch(i + 5) * 3, 1 + i, i + 60, 1] : [1 + i * 1.1, 17.8 + rausch(i) * 2, i + 60, 1]);
 BAEUME.sort((a, b) => a[0] + a[1] - b[0] - b[1]);
 
@@ -248,25 +249,25 @@ const himmelFarben = (min: number, wetter: string): [string, string] =>
 /** Wie dunkel es ist, 0 am Tag bis 0,55 am späten Abend. */
 const dunkel = (min: number) => min > 1080 ? Math.min(.55, (min - 1080) / 240 * .6) : min < 400 ? .12 : 0;
 
-function zeichneLand(g: G, nacht: boolean) {
+function zeichneLand(g: G, nacht: boolean, br = RASTER, grad = 0, allee = false) {
   for (const [y, f, a, q] of [[-150, '#a9cfd0', 24, 130], [-112, '#8fbf8e', 18, 95]] as [number, string, number, number][]) { g.beginPath(); g.moveTo(-2600, 0); for (let x = -2600; x <= 2600; x += 40) g.lineTo(x, y - Math.sin(x / q) * a - Math.sin(x / 47) * a * .35); g.lineTo(2600, 0); g.fillStyle = f; g.fill(); }
-  zeichneSchloss(g, nacht);
+  zeichneSchloss(g, nacht); if (allee) zeichneAllee(g); schlossAusbau(g, grad, nacht);
   g.fillStyle = '#7fb04e'; g.fillRect(-2600, -62, 5200, 2600);
-  for (const [x, y, w, h, f] of [[-15, 2, 9, 9, '#c9c05f'], [4, -12, 8, 7, '#93bd57'], [18, -6, 10, 12, '#d6c45e'], [-14, 13, 11, 10, '#93bd57'], [19, 8, 12, 10, '#93bd57'], [4, 19, 12, 9, '#c9c05f']] as [number, number, number, number, string][]) if (P(x, y)[1] > -62) flaeche(g, [P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)], f);
+  for (const [x, y, w, h, f] of [[-15, 2, 9, 9, '#c9c05f'], [4, -12, 8, 7, '#93bd57'], [Math.max(18, br + 2), -8, 10, 12, '#d6c45e'], [-14, 13, 11, 10, '#93bd57'], [Math.max(19, br + 3), 6, 12, 7, '#93bd57'], [4, 19, 12, 9, '#c9c05f']] as [number, number, number, number, string][]) if (P(x, y)[1] > -62) flaeche(g, [P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)], f);
   flaeche(g, [P(-30, 14), P(46, 14), P(46, 15.2), P(-30, 15.2)], '#dcc692'); strich(g, [P(-30, 14.4), P(46, 14.4)], 2, '#c7ae76'); strich(g, [P(-30, 14.9), P(46, 14.9)], 2, '#c7ae76');
-  flaeche(g, [P(0, 0), P(RASTER, 0), P(RASTER, WEG_Y), P(0, WEG_Y)], '#96c65b');
-  for (let i = 0; i < 150; i++) { const [x, y] = P(rausch(i) * RASTER, rausch(i + 200) * WEG_Y); strich(g, [[x, y], [x - 2, y - 4]], 1.3, '#79ad44'); strich(g, [[x + 2, y], [x + 3, y - 5]], 1.3, '#79ad44'); if (i % 6 === 0) oval(g, x + 1, y - 5, 2, 2, i % 4 ? '#fffbe8' : '#ffd84a'); }
+  flaeche(g, [P(0, 0), P(br, 0), P(br, WEG_Y), P(0, WEG_Y)], '#96c65b');
+  for (let i = 0; i < br * 9; i++) { const [x, y] = P(rausch(i) * br, rausch(i + 200) * WEG_Y); strich(g, [[x, y], [x - 2, y - 4]], 1.3, '#79ad44'); strich(g, [[x + 2, y], [x + 3, y - 5]], 1.3, '#79ad44'); if (i % 6 === 0) oval(g, x + 1, y - 5, 2, 2, i % 4 ? '#fffbe8' : '#ffd84a'); }
   // Hofweg vom Tor zum Stall und Haus
   flaeche(g, [P(5, 6.2), P(11, 6.2), P(11, 7.6), P(7.4, 7.6), P(7.4, 14), P(5.9, 14), P(5.9, 7.6), P(5, 7.6)], '#dcc692');
   for (let i = 0; i < 30; i++) { const [x, y] = P(5.9 + rausch(i) * 1.4, 7 + rausch(i + 9) * 7); oval(g, x, y, 2.4, 1.3, '#c7ae76'); }
 }
-function zeichneBaumRand(g: G, vorn: boolean) {
-  for (const [x, y, n, v] of BAEUME) if (!!v === vorn) { const [a, b] = P(x, y); if (b < -58 || Math.abs(a) < 60 && b < 20) continue; oval(g, a + 7, b, 20, 7, 'rgba(30,45,20,.2)'); if (n % 3) { strich(g, [[a, b], [a, b - 24]], 7, '#6b4b2e'); baumkrone(g, a, b - 42, 22 + rausch(n) * 8, n % 2 ? '#4a8236' : '#5b9340', n); } else tanne(g, a, b, 24 + rausch(n) * 9, '#2f6b4a'); }
+function zeichneBaumRand(g: G, vorn: boolean, br = RASTER) {
+  for (const [x0, y, n, v] of BAEUME) if (!!v === vorn) { const x = v && x0 >= 17 ? x0 + br - RASTER : x0; const [a, b] = P(x, y); if (b < -58 || Math.abs(a) < 60 && b < 20) continue; oval(g, a + 7, b, 20, 7, 'rgba(30,45,20,.2)'); if (n % 3) { strich(g, [[a, b], [a, b - 24]], 7, '#6b4b2e'); baumkrone(g, a, b - 42, 22 + rausch(n) * 8, laub(n % 2 ? '#4a8236' : '#5b9340', n), n); } else tanne(g, a, b, 24 + rausch(n) * 9, JZ === 3 ? '#7fa092' : '#2f6b4a'); }
 }
 function zeichneTor(g: G, stufe: number) {
   const a = P(5.6, 13.9), b = P(7.7, 13.9); for (const q of [a, b]) strich(g, [q, [q[0], q[1] - 58]], 6, '#6b4329');
   strich(g, [[a[0] - 6, a[1] - 57], [b[0] + 6, b[1] - 57]], 5, '#7d5233'); const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - 46;
-  g.save(); g.transform(1, .5, 0, 1, mx, my); g.fillStyle = '#6b1d3a'; g.fillRect(-30, -8, 60, 17); g.strokeStyle = '#ffc933'; g.lineWidth = 1.5; g.strokeRect(-28, -6, 56, 13); g.fillStyle = '#fff'; g.font = '700 10px "Bree Serif",Georgia,serif'; g.textAlign = 'center'; g.fillText(stufe > 1 ? 'Reiterhof' : 'Erbhof', 0, 4); g.restore();
+  g.save(); g.transform(1, .5, 0, 1, mx, my); g.fillStyle = '#6b1d3a'; g.fillRect(-30, -8, 60, 17); g.strokeStyle = '#ffc933'; g.lineWidth = 1.5; g.strokeRect(-28, -6, 56, 13); g.fillStyle = '#fff'; g.font = '700 10px "Bree Serif",Georgia,serif'; g.textAlign = 'center'; g.fillText(['', 'Erbhof', 'Reiterhof', 'Gestüt', 'Gestüt', 'Gestüt'][stufe], 0, 4); g.restore();
 }
 
 /** Kopfbilder für Dialoge. */
