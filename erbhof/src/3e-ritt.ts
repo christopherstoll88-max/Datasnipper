@@ -98,6 +98,7 @@ class Ritt {
 }
 let REITLISTE: ReturnType<typeof REITWEGE> | null = null;
 /** Der laufende Ritt, null auf dem Hof. */
+const mitreiter = new Mitreiter();
 let ritt: Ritt | null = null;
 
 // ---------------------------------------------------------------- Bild

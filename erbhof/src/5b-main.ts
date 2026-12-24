@@ -215,7 +215,7 @@ const wer = o.wer ? o.wer === 'tante' ? 'Großtante Adelheid' : o.wer === 'raben
     void dt; return z;
   }
   const funkeln = (x: number, y: number, z: number, n: number) => { funkelR.f ||= new Funken(welt.sz, '#ffe08a', .16, 60); for (let i = 0; i < n; i++) funkelR.f.dazu(x, y, z, 1.4); }, konfettiKlein = () => { if (s.blaetter.length && !s.funde.length) konfetti(); };
-  const mit = new Map<string, Reitpaar>(), mitreiter = new Mitreiter();
+  const mit = new Map<string, Reitpaar>();
   /** Andere, die gerade reiten. Wer sich auf seinem eigenen Hof befindet, ist im gemeinsamen Tal nicht zu sehen. */
   function andereReiter(dt: number, x: number, z: number): { g: PlatzGast; x: number; y: number; z: number }[] {
     const da: { g: PlatzGast; x: number; y: number; z: number }[] = [], jetzt = performance.now(), weg = new Set(mit.keys()); for (const g of gaeste) { if (!g.reitet) continue; const b = mitreiter.bild(g.id, jetzt); if (!b || b.x > -1 && b.x < breite(s) + 1 && b.z > -1 && b.z < 13.6 || Math.hypot(b.x - x, b.z - z) > 85) continue; const pb = pferdBild(g.pferd as unknown as Pferd), mb = { ...kartenBild(g.bild), helm: true, hut: undefined }; let q = mit.get(g.id); if (q && !q.passt(pb, mb)) { q.weg(); q = undefined; } if (!q) { q = new Reitpaar(welt.sz, pb, mb, Math.max(0, pferdFein() - 1) as Detail); mit.set(g.id, q); } weg.delete(g.id); const y = reitHoehe(b.x, b.z); q.stelle({ x: b.x, y, z: b.z, blick: b.blick, gang: b.gang, phase: b.phase }, zeit + g.id.length, dt); da.push({ g, x: b.x, y, z: b.z }); }
