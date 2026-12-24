@@ -1,4 +1,4 @@
-// Regeln für das Langzeitspiel: Kapitel 5 bis 8, Nebengeschichten, Ereignisse, Strecken, Reisen, Lektionen, Serien, Hofkalender, Sammlungen, Wetter.
+// Regeln für das Langzeitspiel: Kapitel 5 bis 9, Nebengeschichten, Ereignisse, Strecken, Reisen, Lektionen, Serien, Hofkalender, Sammlungen, Wetter.
 
 /** Aussehen eines Pferdes über die Farbe hinaus: Kopfabzeichen 0 bis 4, Stiefelhöhe je Bein, Fellmuster. */
 interface Abzeichen { kopf: number; beine: number[]; muster: number }
@@ -14,7 +14,7 @@ interface Spielstand {
 }
 const ICH = '\u0001ich';
 
-const dauerNeu = (s: Partial<Spielstand>) => ({ saat: (Math.floor((s.tag || 1) * 7919 + (s.taler || 0) * 13) + (s.name || '').length * 101) | 0, kapTag: s.tag || 1, folgen: [], fertigeFolgen: [], folgeTag: 0, freunde: {}, ereignis: '', ereignisse: [], funde: [], blaetter: [], laender: [], reiseTag: 0, pech: 0, serie: {}, pokale: [], kinder: {}, kalender: 0, hut: '', huete: [], frei: [], gratis: {}, tiere: [], muster: [], rassen: [], erfolge: [], taten: 0, gruesse: { tag: 0, an: [] }, angebote: [], verein: '', talStufe: 0, briefe: [], woche: { n: 0, z: 0 } });
+const dauerNeu = (s: Partial<Spielstand>) => ({ saat: (Math.floor((s.tag || 1) * 7919 + (s.taler || 0) * 13) + (s.name || '').length * 101) | 0, kapTag: s.tag || 1, folgen: [], fertigeFolgen: [], folgeTag: 0, freunde: {}, ereignis: '', ereignisse: [], funde: [], blaetter: [], laender: [], reiseTag: 0, pech: 0, serie: {}, pokale: [], kinder: {}, kalender: 0, hut: '', huete: [], frei: [], gratis: {}, tiere: [], muster: [], rassen: [], erfolge: [], taten: 0, gruesse: { tag: 0, an: [] }, angebote: [], verein: '', talStufe: 0, briefe: [], woche: { n: 0, z: 0 }, zeug: [], herde: {} });
 /** Passt ältere Stände an: Rassen- und Musterbuch aus dem Bestand. */
 function nachruestung(s: Spielstand): Spielstand { for (const p of s.pferde || []) { merkeRasse(s, p); if (p.zeichen) merkeZeichen(s, p); } return s; }
 function dauerOk(s: Spielstand): boolean {
@@ -65,10 +65,10 @@ const TIERE: Record<string, string> = { hund: 'Hofhund Krümel', katze: 'Die Kat
 /** „bau:bank“, „hut:stroh“, „farbe:#d98a2b“, „moebel:vase“, „taler:60“, „heu:6“, „gold:1“ */
 function schenke(s: Spielstand, was: string): void {
   const [k, v] = [was.slice(0, was.indexOf(':')), was.slice(was.indexOf(':') + 1)];
-  if (k === 'taler') geld(s, +v); else if (k === 'gold') s.gold += +v; else if (k === 'heu') s.heu += +v; else if (k === 'hut') { if (!s.huete.includes(v)) s.huete.push(v); } else if (k === 'farbe') { if (!s.hat.includes(v)) s.hat.push(v); }
+  if (k === 'taler') geld(s, +v); else if (k === 'gold') s.gold += +v; else if (k === 'heu') s.heu += +v; else if (k === 'hut') { if (!s.huete.includes(v)) s.huete.push(v); } else if (k === 'farbe') { if (!s.hat.includes(v)) s.hat.push(v); } else if (k === 'zeug') zeugDazu(s, v);
   else { if (!s.frei.includes(was)) s.frei.push(was); s.gratis[was] = (s.gratis[was] || 0) + 1; }
 }
-function geschenkName(was: string): string { const [k, v] = [was.slice(0, was.indexOf(':')), was.slice(was.indexOf(':') + 1)]; return k === 'taler' ? `${v} Taler` : k === 'gold' ? `${v} Goldhufeisen` : k === 'heu' ? `${v} Ballen Heu` : k === 'hut' ? HUETE[v] : k === 'farbe' ? `Farbe ${FARBTON[v]}` : k === 'moebel' ? MOEBEL[v].name : BAUTEN[v as Bauart].name; }
+function geschenkName(was: string): string { const [k, v] = [was.slice(0, was.indexOf(':')), was.slice(was.indexOf(':') + 1)]; return k === 'taler' ? `${v} Taler` : k === 'gold' ? `${v} Goldhufeisen` : k === 'heu' ? `${v} Ballen Heu` : k === 'hut' ? HUETE[v] : k === 'farbe' ? `Farbe ${FARBTON[v]}` : k === 'moebel' ? MOEBEL[v].name : k === 'zeug' ? ZEUG[v].name : BAUTEN[v as Bauart].name; }
 
 // ---------------------------------------------------------------- Hofkalender
 
@@ -93,18 +93,18 @@ function erkunde(s: Spielstand, id: string, guete: number, mindestens = 0): stri
 const reisePreis = (s: Spielstand, id: string) => STRECKEN[id].reise!.preis * (s.stufe - 3);
 const REISE_PAUSE = 10;
 function hindernis3(s: Spielstand, h: Handlung, id: string, id2: string): string | null {
-  const p = pferd(s, id); if (!p) return 'Kein Pferd';
+  const p = pferd(s, id); if (!p) return 'Kein Pferd'; if (h === 'freiarbeit') return freiHindernis(s, p);
   if (h === 'reise') { const r = STRECKEN[id2]; return !r?.reise ? 'Unbekanntes Ziel' : s.stufe < r.ab ? 'Ab ' + STUFEN[r.ab] : s.tag - s.reiseTag < REISE_PAUSE && s.reiseTag ? `Wieder in ${REISE_PAUSE - s.tag + s.reiseTag} ${REISE_PAUSE - s.tag + s.reiseTag === 1 ? 'Tag' : 'Tagen'}` : p.bed.gesund < 60 ? 'Nicht fit genug' : p.hufe < 20 ? 'Hufschmied nötig' : s.taler < reisePreis(s, id2) ? 'Zu wenig Taler' : null; }
   const l = LEKTIONEN[id2]; if (!l) return 'Unbekannte Lektion'; const v = p.kunst?.[id2] || 0;
   return s.stufe < 2 ? 'Ab dem Reiterhof' : p.wert.rittig < l.ab ? `Rittigkeit ${l.ab} nötig` : p.bed.gesund < 35 ? 'Krank' : p.bed.bewegung > 96 ? 'Müde' : p.bindung < 30 ? 'Bindung 30 nötig' : null;
 }
 function handle3(s: Spielstand, h: Handlung, id: string, guete: number, id2: string): string {
-  const p = pferd(s, id)!, plus = (k: Bed, n: number) => { p.bed[k] = klemm(p.bed[k] + n); };
+  const p = pferd(s, id)!, plus = (k: Bed, n: number) => { p.bed[k] = klemm(p.bed[k] + n); }; if (h === 'freiarbeit') return freiarbeit(s, p, guete);
   if (h === 'reise') {
     const r = STRECKEN[id2]; geld(s, -reisePreis(s, id2)); s.reiseTag = s.tag; plus('bewegung', 40); plus('laune', 25); plus('sauber', -25); p.bindung = klemm(p.bindung + 6); p.hufe = klemm(p.hufe - 6); let t = `${r.name}: ${p.name} hat die Reise genossen.`;
     if (!s.laender.includes(id2)) { s.laender.push(id2); ruf(s, 12); t += ` ${r.reise!.rasse} gibt es jetzt auch auf dem Markt.`; } else ruf(s, 5); return t + erkunde(s, id2, guete, 2);
   }
-  const vor = p.kunst?.[id2] || 0, n = Math.min(100, vor + 18 + Math.round(22 * guete) + (p.charakter === 'verspielt' ? 5 : 0) + (kraft(s, 'bereiter').length ? 5 : 0)); (p.kunst = p.kunst || {})[id2] = n; plus('bewegung', 16); plus('laune', 5); p.bindung = klemm(p.bindung + 1.5); p.wert.rittig = Math.min(p.anlage.rittig, p.wert.rittig + 1);
+  if (id2 !== 'freiheit') satteln(p); const vor = p.kunst?.[id2] || 0, n = Math.min(100, vor + 18 + Math.round(22 * guete) + (p.charakter === 'verspielt' ? 5 : 0) + (kraft(s, 'bereiter').length ? 5 : 0)); (p.kunst = p.kunst || {})[id2] = n; plus('bewegung', 16); plus('laune', 5); p.bindung = klemm(p.bindung + 1.5); p.wert.rittig = Math.min(p.anlage.rittig, p.wert.rittig + 1);
   if (vor >= 100) { plus('laune', 6); return `${p.name} zeigt: ${LEKTIONEN[id2].name}.`; } if (n >= 100) { zaehl(s, 'kunst_fertig'); ruf(s, 6); s.gold += id2 === 'freiheit' ? 2 : 0; return `${p.name} kann jetzt: ${LEKTIONEN[id2].name}.`; } return `${LEKTIONEN[id2].name}: ${n} %.`;
 }
 const kunstZahl = (s: Spielstand) => s.pferde.reduce((a, p) => a + Object.values(p.kunst || {}).filter(v => v >= 100).length, 0);
@@ -184,10 +184,12 @@ const ERFOLGE: [string, string, string, (s: Spielstand) => boolean][] = [
   ['e_rassen', 'Bunte Herde', 'Zwölf Rassen auf dem Hof gehabt', s => s.rassen.length >= 12], ['e_fund', 'Volle Taschen', '20 Fundstücke', s => s.funde.length >= 20], ['e_fund2', 'Museumsreif', 'Alle 60 Fundstücke', s => s.funde.length >= 60], ['e_blatt', 'Adelheids Stimme', 'Alle zwölf Tagebuchblätter', s => s.blaetter.length >= 12], ['e_welt', 'Sechs Adressen', 'Alle sechs Länder besucht', s => s.laender.length >= 6],
   ['e_kunst', 'Hohe Schule', 'Ein Pferd kann alle acht Lektionen', s => s.pferde.some(p => Object.values(p.kunst || {}).filter(v => v >= 100).length >= 8)], ['e_tiere', 'Arche', 'Alle fünf Hoftiere', s => s.tiere.length >= 5], ['e_folge', 'Gern gesehen', '15 Geschichten im Dorf erlebt', s => dorfFolgen(s) >= 15], ['e_folge2', 'Einer von hier', 'Alle Geschichten im Dorf erlebt', s => dorfFolgen(s) >= FOLGEN.length],
   ['e_sterne', 'Schlossherrschaft', '40 Sterne im Schloss', s => schlossSterne(s) >= 40], ['e_kal', 'Halbes Jahr', '48 Türen im Hofkalender', s => s.kalender >= 48], ['e_kal2', 'Alle Türen', '96 Türen im Hofkalender', s => s.kalender >= 96], ['e_fest', 'Gastgeber', '25 Feste gegeben', s => (s.stat.fest || 0) >= 25],
-  ['e_gruss', 'Grüße übers Land', '30 Grüße an andere Höfe', s => (s.stat.gruss || 0) >= 30], ['e_tal', 'Gemeinsam', 'Fünf Talziele miterreicht', s => s.talStufe >= 5], ['e_ende', 'Weiterschreiben', 'Die Geschichte des Schlosses erlebt', s => s.stufe >= STUFE_ENDE],
+  ['e_gruss', 'Grüße übers Land', '30 Grüße an andere Höfe', s => (s.stat.gruss || 0) >= 30], ['e_tal', 'Gemeinsam', 'Fünf Talziele miterreicht', s => s.talStufe >= 5], ['e_ende', 'Weiterschreiben', 'Die Geschichte des Schlosses erlebt', s => s.stufe >= STUFE_ENDE], ['e_siebte', 'Nebenan', 'Den siebten Umschlag zugestellt', s => (s.umschlag?.teil || 0) >= UMSCHLAG.length],
+  ['e_kennt', 'Alte Freunde', 'Ein Pferd durch und durch kennen', s => s.pferde.some(kenntGanz)], ['e_kennt2', 'Menschenkenntnis für Pferde', '30 Vorlieben herausgefunden', s => (s.stat.entdeckt || 0) >= 30], ['e_folgt', 'Ohne Strick', 'Ein Pferd folgt dir überallhin', s => s.pferde.some(p => (p.folgt || 0) >= 100)], ['e_zeug', 'Ordnung in der Sattelkammer', '30 Teile Sattelzeug', s => s.zeug.length >= 30],
 ];
 /** Nach jedem Befehl: erfüllte Schritte und neue Erfolge. */
 function nachlauf(s: Spielstand) {
+  wesenNachlauf(s);
   for (const f of [...s.folgen]) if (!f.neu) { const [ist, soll, , gib] = folgeStand(s, f); if (!gib && ist >= soll && s.tag > f.ab) folgeWeiter(s, f); }
   for (const e of ERFOLGE) if (!s.erfolge.includes(e[0]) && e[3](s)) { s.erfolge.push(e[0]); s.gold++; if (!s.meldung) s.meldung = `Erfolg: ${e[1]}. Dafür gibt es ein Goldhufeisen.`; }
 }
