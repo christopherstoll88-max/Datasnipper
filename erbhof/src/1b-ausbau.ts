@@ -132,7 +132,7 @@ function fohlen(s: Spielstand, t: { stute: string; vater: Vater }): Pferd | null
   const hilfe = kraft(s, 'arzt').length ? 3 : 0; for (const k of WERTE) an[k] = Math.round(klemm((m.anlage[k] + t.vater.anlage[k]) / 2 + zufall() * 16 - 5 + hilfe, 40, 99));
   const p: Pferd = { id: 'p' + s.nr++, name: freierName(s, w), rasse: m.rasse === t.vater.rasse ? m.rasse : 'Deutsches Reitpferd', alter: 0, art: w ? 'Stute' : 'Hengst', fell: FARBEN[f][0], maehne: FARBEN[f][1], blesse: zufall() < 0.4, socken: zufall() < 0.4, groesse: (m.groesse + t.vater.groesse) / 2,
     charakter: zufall() < 0.5 ? m.charakter : waehle(['mutig', 'schreckhaft', 'verspielt', 'stur', 'verschmust']), bed: bed(90, 90, 85, 70, 90, 100), bindung: 20, hufe: 100, wert: werte(10, 12, 20, 25, 20), anlage: an, ort: 'stall', halfter: m.halfter, gene: g, mutter: ahne(m), vater: t.vater.ahne, fohlen: 10, zeichen: erbZeichen(m, t.vater) };
-  s.pferde.push(p); if (!s.zuchtbuch.includes(f)) s.zuchtbuch.push(f); zaehl(s, 'fohlen'); merkeZeichen(s, p); if (g.m === 2) { zaehl(s, 'linie'); ruf(s, 15); } else ruf(s, 4); return p;
+  s.pferde.push(p); if (!s.zuchtbuch.includes(f)) s.zuchtbuch.push(f); zaehl(s, 'fohlen'); merkeZeichen(s, p); merkeRasse(s, p); if (g.m === 2) { zaehl(s, 'linie'); ruf(s, 15); } else ruf(s, 4); return p;
 }
 const verkaufsPreis = (p: Pferd) => Math.round(marktPreis(p) * (istFohlen(p) ? 0.55 : 0.8 + (p.siege || 0) * 0.08) * (linie(p) ? 2 : 1) / 10) * 10;
 function verkaufHindernis(s: Spielstand, p: Pferd) { return s.stufe < 2 ? 'Ab dem Reiterhof' : p.id === 'p1' || p.id === 'p2' ? 'Gehört zur Familie' : s.traechtig.some(t => t.stute === p.id) ? 'Tragend' : s.pferde.length < 3 ? 'Wird gebraucht' : null; }

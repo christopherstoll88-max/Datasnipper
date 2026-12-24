@@ -6,7 +6,7 @@ const rausch = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.54
 const misch = (a: number, b: number, t: number) => a + (b - a) * t;
 const glatt = (a: number, b: number, v: number) => { const t = klemm((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function ton(hex: string, f: number): string {
-  const n = parseInt(hex.slice(1), 16), k = (v: number) => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f);
+  if (hex.length === 4) hex = '#' + [...hex.slice(1)].map(c => c + c).join(''); const n = parseInt(hex.slice(1), 16), k = (v: number) => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f);
   return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => k(v).toString(16).padStart(2, '0')).join('');
 }
 /** Weiches Rauschen, wiederholt sich nach per Feldern. */
@@ -22,7 +22,7 @@ const farbe3 = (() => { const m = new Map<string, V3>(), c = { r: 0, g: 0, b: 0 
 
 type Muster = 'glatt' | 'putz' | 'brett' | 'balken' | 'ziegel' | 'backstein' | 'stein' | 'kies' | 'pflaster' | 'stroh' | 'stoff' | 'laub' | 'nadel' | 'metall' | 'glas' | 'licht' | 'wasser' | 'gras' | 'rinde' | 'parkett' | 'tapete' | 'schiefer';
 /** Größe einer Kachel in Einheiten. */
-const KACHEL: Partial<Record<Muster, number>> = { putz: 2, brett: 1.2, balken: 1, ziegel: 1, backstein: .8, stein: 1.6, kies: 1.4, pflaster: 1.5, stroh: .8, stoff: .25, gras: 2, rinde: .8, parkett: 1.2, schiefer: .9 };
+const KACHEL: Partial<Record<Muster, number>> = { putz: 2, brett: 1.2, balken: 1, ziegel: 1, backstein: .8, stein: 1.6, kies: 1.4, pflaster: 1.5, stroh: .8, stoff: .13, gras: 2, rinde: .8, parkett: 1.2, schiefer: .9, tapete: 1.6 };
 const HOEHE: Partial<Record<Muster, (x: number, y: number) => [number, number]>> = {   // x, y von 0 bis 1 -> [Helligkeit, Höhe]
   putz: (x, y) => { const f = wolken(x * 6, y * 6, 6), k = wolke(x * 90, y * 90, 90); return [.86 + f * .16 + k * .05, f * .5 + k * .5]; },
   brett: (x, y) => { const n = 6, b = Math.floor(x * n), u = x * n - b, r = rausch(b * 7 + 3), m = wolken(x * 48, y * 3 + r * 9, 0, 4), fuge = glatt(0, .07, u) * glatt(1, .93, u); return [(.72 + r * .2 + m * .16) * (.45 + .55 * fuge), fuge * .8 + m * .2]; },
@@ -37,6 +37,7 @@ const HOEHE: Partial<Record<Muster, (x: number, y: number) => [number, number]>>
   stoff: (x, y) => { const a = Math.sin(x * 50.27) * .5 + .5, b = Math.sin(y * 50.27) * .5 + .5; return [.86 + (a * b) * .16, a * b]; },
   gras: (x, y) => { const f = wolken(x * 5, y * 5, 5), k = wolke(x * 70, y * 70, 70), h = wolke(x * 140, y * 50, 140, 6); return [.7 + f * .22 + k * h * .3, k * h]; },
   rinde: (x, y) => { const m = wolken(x * 14, y * 4, 0, 8); return [.6 + m * .5, m]; },
+  tapete: (x, y) => { const u = (x * 4 + (Math.floor(y * 3) % 2) * .5) % 1 - .5, v = (y * 3) % 1 - .5, r = Math.hypot(u * 1.5, v * 1.05), w = Math.atan2(v, u), b = r < .2 + .13 * Math.abs(Math.cos(w * 3)) && r > .05 || Math.abs(r - .43) < .022; return [b ? .98 : .9, b ? 1 : .6]; },
   parkett: (x, y) => { const n = 6, z = Math.floor(y * n), v = y * n - z, xx = x * 1.5 + rausch(z) * 3, b = Math.floor(xx), u = xx - b, r = rausch(b * 5 + z * 13), m = wolken(x * 5 + r * 7, y * 60, 0, 9), k = glatt(0, .05, v) * glatt(1, .95, v) * glatt(0, .012, u); return [(.76 + r * .2 + m * .14) * (.6 + .4 * k), k * .9 + m * .1]; },
 };
 const texturen = new Map<string, THREE.Texture>();
