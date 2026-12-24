@@ -14,14 +14,14 @@ const WUCHS: Record<WuchsArt, Wuchs> = {
   apfel: { laub: 'laub', h: 1.5, r: .9, k: 7, min: .13, weit: 80, klotz: .14, farbe: ['#ffdbe6', '#6f9a42', '#b98a3a', '#9a8878'], saaten: 2, streu: .3 },
   birke: { laub: 'laub', h: 2.9, r: .95, k: 9, min: .13, weit: 108, klotz: .13, farbe: ['#9cc255', '#7dab48', '#dcb03c', '#a09070'], saaten: 2, streu: .3 },
   fichte: { laub: 'nadel', h: 3, r: 1, k: 9, min: .16, weit: 108, klotz: .22, farbe: ['#3f6e42', '#3c6a3f', '#3b653e', '#3b6248'], saaten: 2, streu: .3 },
-  buche: { laub: 'laub', h: 4.7, r: 1.9, k: 11, min: .13, weit: 108, klotz: .22, farbe: ['#96c44c', '#6ea23c', '#c9732e', '#8d7a68'], saaten: 3, streu: .26 },
-  weide: { laub: 'haenge', h: 3, r: 1.7, k: 10, min: .14, weit: 108, klotz: .32, farbe: ['#a9c25a', '#8caa52', '#c4b04a', '#a09468'], saaten: 2, streu: .22 },
+  buche: { laub: 'laub', h: 5.4, r: 1.9, k: 11, min: .13, weit: 108, klotz: .22, farbe: ['#96c44c', '#6ea23c', '#c9732e', '#8d7a68'], saaten: 3, streu: .26 },
+  weide: { laub: 'haenge', h: 3, r: 1.7, k: 10, min: .14, weit: 108, klotz: .32, farbe: ['#a9c85a', '#90b254', '#cdb84a', '#a09468'], saaten: 2, streu: .22 },
   busch: { laub: 'laub', h: 1, r: .7, k: 7, min: .16, weit: 60, klotz: .34, farbe: ['#86b04a', '#5c8c3a', '#b8743a', '#8a7a6a'], saaten: 2, streu: .4 },
   dickicht: { laub: 'laub', h: 1.7, r: 1.05, k: 10, min: .2, weit: 60, klotz: .74, farbe: ['#5f8f3a', '#44722f', '#a8622e', '#75665a'], saaten: 2, streu: .34 },
-  hecke: { laub: 'laub', h: .95, r: 1.4, k: 8, min: .2, weit: 26, klotz: .4, farbe: ['#84ae48', '#5f8c3a', '#a8883c', '#8a7a68'], saaten: 2, streu: .3 },
-  farn: { laub: 'farn', h: .5, r: .5, k: 8, min: .4, weit: 24, klotz: 0, farbe: ['#8cc04a', '#5f9a3a', '#b0803a', '#8a6a48'], saaten: 2, streu: .3 },
+  hecke: { laub: 'laub', h: .95, r: 1.4, k: 8, min: .2, weit: 48, klotz: .4, farbe: ['#84ae48', '#5f8c3a', '#a8883c', '#8a7a68'], saaten: 2, streu: .3 },
+  farn: { laub: 'farn', h: .5, r: .5, k: 10, min: .4, weit: 24, klotz: 0, farbe: ['#8cc04a', '#5f9a3a', '#b0803a', '#8a6a48'], saaten: 2, streu: .3 },
   schilf: { laub: 'schilf', h: 1.1, r: .5, k: 14, min: .34, weit: 62, klotz: 0, farbe: ['#9ab255', '#86a04a', '#c0a052', '#bda878'], saaten: 2, streu: .3 },
-  staude: { laub: 'halm', h: .7, r: .4, k: 9, min: .34, weit: 26, klotz: 0, farbe: ['#9cc05a', '#a8b058', '#c0a052', '#b8a880'], saaten: 2, streu: .3 },
+  staude: { laub: 'wild', h: .7, r: .4, k: 9, min: .34, weit: 26, klotz: 0, farbe: ['#eef6dc', '#f2f0dc', '#e8d2a0', '#d8c8a8'], saaten: 3, streu: .16 },
   pilz: { laub: 'laub', h: .2, r: .2, k: 9, min: 1, weit: 13, klotz: 0, farbe: ['#fff', '#fff', '#fff', '#fff'], saaten: 2, streu: 0 },
   stein: { laub: 'laub', h: .5, r: .5, k: 30, min: 1, weit: 40, klotz: 0, farbe: ['#a29c8e', '#a29c8e', '#9a9384', '#a8a8a8'], saaten: 3, streu: .24 },
 };
@@ -57,13 +57,13 @@ function wuchsForm(art: WuchsArt, saat: number): WuchsForm {
     ballen(l, { linde: 190, apfel: 95, birke: 120 }[art], { linde: .27, apfel: .2, birke: .19 }[art], kb, H); w.krone = K.fertig({ linde: 190, apfel: 95, birke: 120 }[art], 0);
   } else if (art === 'buche') {
     // Glatter grauer Stamm, die Krone erst über Reiterhöhe
-    const l = [...kugeln(9, 1.35, 2.75, 1.25, .78, .7), ...Array.from({ length: 5 }, (_, i) => { const a = i * 1.257 + saat; return [Math.cos(a) * 1.3, 2.45 + z(i + 60) * .3, Math.sin(a) * 1.3, .62, .5]; })], n = 210;
-    holz((f, grob) => { const x = (z(3) - .5) * .16, q = (z(4) - .5) * .16; f.rohr('putz', '#9b9f92', [[0, -.15, 0], [x * .3, .9, q * .3], [x, 2.1, q], [x * .6, 3.7, q * .5]], [.215, .15, .125, .04], grob ? 5 : 10); if (!grob) { wurzeln(f, '#8f9385', 'putz', .2, 6); for (let i = 0; i < 3; i++) { const a = z(i + 80) * 6.283; f.kugel('putz', '#7f8477', x * .3 + Math.cos(a) * .135, .7 + i * .42, q * .3 + Math.sin(a) * .135, .035, .045, 6); } } aeste(f, '#8f9486', 'putz', l.slice(4), 1.75, 1.1, .055, grob, kahl ? 10 : 8); });
-    ballen(l, n, .34, 2.1, 4.5); w.krone = K.fertig(n, 0);
+    const l = [...kugeln(9, 1.35, 3.5, 1.3, .8, .7), ...Array.from({ length: 5 }, (_, i) => { const a = i * 1.257 + saat; return [Math.cos(a) * 1.35, 3.2 + z(i + 60) * .35, Math.sin(a) * 1.35, .62, .45]; })], n = 210;
+    holz((f, grob) => { const x = (z(3) - .5) * .16, q = (z(4) - .5) * .16; f.rohr('glatt', '#8f9387', [[0, -.15, 0], [x * .3, .9, q * .3], [x, 2.7, q], [x * .6, 4.5, q * .5]], [.215, .15, .12, .035], grob ? 5 : 10); if (!grob) { wurzeln(f, '#858a7c', 'glatt', .2, 6); for (let i = 0; i < 9; i++) { const y = .1 + i * .28, a = z(i + 90) * 6.283, k = y / 2.7, q2 = .19 - .06 * k; f.kugel('glatt', i % 3 ? '#a2a697' : '#77895f', x * k + Math.cos(a) * (q2 - .062), y, q * k + Math.sin(a) * (q2 - .062), .078, .07 + z(i) * .1, 7); } for (let i = 0; i < 3; i++) { const a = z(i + 80) * 6.283; f.kugel('glatt', '#6f7468', x * .3 + Math.cos(a) * .135, .7 + i * .42, q * .3 + Math.sin(a) * .135, .035, .045, 6); } } aeste(f, '#868b7d', 'glatt', l.slice(4), 2.3, 1.3, .055, grob, kahl ? 10 : 8); });
+    ballen(l, n, .34, 2.7, 5.3); w.krone = K.fertig(n, 0);
   } else if (art === 'weide') {
     // Kopfweide: dicker kurzer Stamm, Ruten hängen fast bis zum Boden
     const l = kugeln(7, .8, 1.75, .75, .55, .8), n = 170; holz((f, grob) => { f.rohr('rinde', '#7a6a52', [[0, -.15, 0], [.06, .55, .02], [.02, 1.15, .05], [.08, 1.5, 0]], [.4, .27, .3, .16], grob ? 5 : 10); if (!grob) wurzeln(f, '#6d5e48', 'rinde', .34, 6); aeste(f, '#7f6f55', 'rinde', l, 1.0, .4, .1, grob, 7); });
-    for (let i = 0; i < n * 2; i++) { const t = (i % 17) / 17, a = i * 2.39996 + z(i) * .4, aussen = i % 4 > 0, R = aussen ? .85 + z(i + 3) * .7 : z(i + 3) * .8, y = aussen ? 1.75 - z(i + 8) * .75 - (R - .85) * .45 : 2.05 + z(i + 8) * .6, h = .42 + z(i + 9) * .22, b = .2, c = Math.cos(a), s = Math.sin(a), kipp = (z(i + 11) - .5) * .9, m: V3 = [c * R, y, s * R], hell = klemm(.62 + (y - .8) * .32 + (z(i + 12) - .5) * .2, .45, 1.3); K.karte(m, [-Math.sin(a + kipp) * b, 0, Math.cos(a + kipp) * b], [-c * h * .22, h, -s * h * .22], normV([c * .8, .55 + t * .2, s * .8]), [hell * .85, hell * 1.12], i / n, [1.02, 1, .95]); } w.krone = K.fertig(n, 0);
+    for (let i = 0; i < n * 2; i++) { const a = i * 2.39996 + z(i) * .4, lage = i % 5, c = Math.cos(a), s = Math.sin(a), kipp = (z(i + 11) - .5) * 1.1, ho = z(i + 8), oben = lage === 0, R = oben ? .25 + z(i + 3) * .75 : .75 + z(i + 3) * .72, h = (oben ? .34 : .4) + z(i + 9) * .18, y = oben ? 2.35 - R * .32 + ho * .16 : 2.0 - ho * .95 - (R - .75) * .4, neig = oben ? .95 : .55 - ho * .45, b = .24 + z(i + 13) * .08, m: V3 = [c * R, y, s * R], hell = klemm(.6 + (y - .9) * .34 + (z(i + 12) - .5) * .26, .42, 1.35); K.karte(m, [-Math.sin(a + kipp) * b, 0, Math.cos(a + kipp) * b], [-c * h * neig, h * (1 - neig * .3), -s * h * neig], normV([c * .75, .6 + (oben ? .5 : 0), s * .75]), [hell * .82, hell * 1.14], i / n, [1.04, 1, .92]); } w.krone = K.fertig(n, 0);
   } else if (art === 'fichte') {
     const H = 2.9, R = .84, kb = .4, st = 11, l: [number, number, number][] = []; holz((f, grob) => { f.rohr('rinde', '#5a4030', [[0, -.1, 0], [.02, .5, .01], [0, H * (grob ? .4 : .85), 0]], [.14, .1, .02], grob ? 4 : 8); });
     // Drei dunkle Kegel im Innern halten die Krone dicht, auch wenn nur wenige Zweige bleiben
@@ -79,9 +79,9 @@ function wuchsForm(art: WuchsArt, saat: number): WuchsForm {
   } else if (art === 'farn') {
     const n = 11; for (let i = 0; i < n * 2; i++) { const a = i * 2.39996 + saat, c = Math.cos(a), s = Math.sin(a), L = .3 + z(i) * .12, ne = .5 + z(i + 4) * .5 + (i > n ? .25 : 0), hx = Math.cos(ne), hy = Math.sin(ne), no = normV([c * .25, 1, s * .25]); K.karte([c * L * hx, L * hy + .02, s * L * hx], [-s * .16, 0, c * .16], [c * L * hx, L * hy, s * L * hx], no, [.6, 1.12], i / n); } w.krone = K.fertig(n, 0);
   } else if (art === 'schilf' || art === 'staude') {
-    const n = 5, S = art === 'schilf'; for (let i = 0; i < n * 2; i++) { const a = i * 2.39996 + saat, q = (i ? .1 + z(i) * .24 : 0), b = S ? .36 : .3, h = (S ? .56 : .34) * (.8 + z(i + 3) * .4), x = Math.cos(a) * q, y = Math.sin(a) * q, d = a + 1.3; K.karte([x, h - .03, y], [Math.cos(d) * b, 0, Math.sin(d) * b], [Math.cos(a) * h * .16, h, Math.sin(a) * h * .16], [0, 1, 0], [.62, 1.35], i / n); } w.krone = K.fertig(n, 0);
+    const n = 5, S = art === 'schilf'; for (let i = 0; i < n * 2; i++) { const a = i * 2.39996 + saat, q = (i ? .1 + z(i) * .24 : 0), b = S ? .36 : .3, h = (S ? .56 : .3) * (.8 + z(i + 3) * .4), x = Math.cos(a) * q, y = Math.sin(a) * q, d = a + 1.3; K.karte([x, h - .03, y], [Math.cos(d) * b, 0, Math.sin(d) * b], [Math.cos(a) * h * .16, h, Math.sin(a) * h * .16], [0, 1, 0], S ? [.62, 1.35] : [.8, 1.2], i / n); } w.krone = K.fertig(n, 0);
   } else if (art === 'pilz') holz(f => { for (let i = 0; i < 3 + saat; i++) { const a = i * 2.2, q = i * .055, x = Math.cos(a) * q, y = Math.sin(a) * q, g = .06 + z(i) * .06, rot = saat % 2 === 0; f.dreh('glatt', '#efe6d2', x, -.01, y, [[g * .3, 0], [g * .2, g * .9]], 6); f.dreh('glatt', rot ? '#c8302a' : '#a8743c', x, g * .8, y, [[g * .72, 0], [g * .66, g * .2], [g * .36, g * .46], [0, g * .54]], 9); if (rot) for (let k = 0; k < 5; k++) f.kugel('glatt', '#fff6e6', x + Math.cos(k * 1.3) * g * .42, g * 1.16 - (k % 2) * g * .06, y + Math.sin(k * 1.3) * g * .42, g * .09, g * .05, 4); } });
-  else { holz((f, grob) => { fels(f, 0, 0, .34 + saat * .05, '#ffffff'); if (saat > 0 && !grob) fels(f, .4, .16, .16, '#ffffff'); }); }
+  else holz((f, grob) => { stein3(f, 0, 0, 0, .34 + saat * .05, saat * 5 + 1, '#ffffff'); if (saat > 0 && !grob) { stein3(f, .42, 0, .16, .17, saat * 3 + 7, '#ffffff'); stein3(f, -.3, 0, .3, .1, saat + 11, '#ffffff'); } });
   wuchsFormen.set(key, w); return w;
 }
 const ggt = (a: number, b: number): number => b ? ggt(b, a % b) : a;
@@ -109,6 +109,8 @@ function bestandAlle(s: Spielstand): Pflanze[] {
   for (let i = 0; i < 74; i++) { const x = i < 40 ? 76 + i * .95 : -74 + (i - 40) * 4.4, u = rausch(i * 3 + 2) > .5 ? 1 : -1, z = flussZ(x) + u * (flussBreit(x) + .7 + rausch(i + 6) * 2.2); if (hofAbstand(x, z) < 9 || neuWegAbstand(x, z) < 1.3 || wegAbstand(x, z) < 3 || !istFrei(x, z, .4) || !platz(x, z, 2.1) || BRUECKEN.some(b => Math.abs(x - b.x) < 2.6)) continue; dazu({ x, z, art: rausch(i + 8) < .55 ? 'weide' : 'busch', g: .78 + rausch(i + 9) * .4 }); }
   dazu({ x: INSEL_ORT[0] - .55, z: INSEL_ORT[1] - .75, art: 'weide', g: 1.42 });
   DICKICHT.wald.forEach(([x, z, r], i) => { dazu({ x, z, art: 'dickicht', g: r / .8 * (.92 + rausch(i) * .2) }); });
+  // Hecken an den Feldern lösen in der Nähe ihre gemalten Reihen ab, im Pfarrgarten stehen sie gestutzt
+  for (const h of heckenListe(2.4)) l.push({ x: h.x, z: h.z, art: 'hecke', g: 1.12, dreh: h.dreh, reihe: 2 }); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283, d = a - 2.88; if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > .5) l.push({ x: GARTEN_ORT[0] + Math.cos(a) * 3.9, z: GARTEN_ORT[1] - Math.sin(a) * 3.9, art: 'hecke', g: .98, dreh: a + 1.571, y: hoehe(GARTEN_ORT[0] + Math.cos(a) * 3.9, GARTEN_ORT[1] - Math.sin(a) * 3.9) + .12 }); }
   for (const [x, z, d] of fernHoefe()) for (let i = 0; i < 6; i++) { const a = d + i * 1.05 + .6, r = 3.8 + rausch(i + x) * 1.3, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (neuWegAbstand(px, pz) > 1.6 && platz(px, pz, 1.6)) dazu({ x: px, z: pz, art: (['linde', 'apfel', 'busch', 'apfel', 'birke', 'busch'] as WuchsArt[])[i], g: .95 }); }
   return bestandListe = l;
 }
@@ -118,7 +120,7 @@ function kleinkram(cx: number, cz: number, b: number, voll: number): Pflanze[] {
     if (hofAbstand(x, z) < 2.5 || Math.abs(z - STRASSE_Z) < 1.05 || wegAbstand(x, z) < 1.1) continue; const weg = neuWegAbstand(x, z);
     if (fl < .75) { if (fl > -1.9 && fl < .5 && Math.abs(x + 3.3) > 2 && !FURTEN.some(([f, r]) => Math.abs(x - f) < r + .8) && !BRUECKEN.some(u => Math.abs(x - u.x) < u.b + .6) && ortAbstand([INSELFURT.x, INSELFURT.z], x, z) > 1.7) { const au = glatt(77, 86, x) * glatt(111, 103, x), band = wolken(x * .22, z * .22 + 5, 0, 9); if (fl > -(.5 + au * 1.3) && q < (au ? .75 : .42) && band > .44 - au * .1 && hoehe(x, z) > -.56) l.push({ x, z, art: 'schilf', g: g * (.8 + au * .35), y: Math.max(hoehe(x, z), FLUSS_Y - .16) }); else if (q > .9) l.push({ x, z, art: 'stein', g: .25 + g * .45 }); } continue; }
     if (weg < 1 || dorfAbstand(x, z) < 17 || schlossAbstand(x, z) < 6.5 || imAcker(x, z, -.1)) continue; const db = ortAbstand(WALD_ORT, x, z), dl = ortAbstand(LICHTUNG_ORT, x, z);
-    if (db < 20.5) { const f = wolken(x * .3 + 9, z * .3, 0, 4); if (dl < 3.6) { if (q < .22) l.push({ x, z, art: 'staude', g }); continue; } if (q < .16 + (f > .52 ? .4 : 0) || weg < 2 && q < .3) l.push({ x, z, art: 'farn', g: g * 1.05 }); else if (q > .965) l.push({ x, z, art: 'pilz', g: g * 1.2 }); else if (q > .945) l.push({ x, z, art: 'stein', g: .4 + g * .5 }); continue; }
+    if (db < 20.5) { const f = wolken(x * .3 + 9, z * .3, 0, 4);  if (dl < 3.6) { if (q < .22) l.push({ x, z, art: 'staude', g }); continue; } if (q < .16 + (f > .52 ? .4 : 0) || weg < 2 && q < .3) l.push({ x, z, art: 'farn', g: g * 1.05 }); else if (q > .965) l.push({ x, z, art: 'pilz', g: g * 1.2 }); else if (q > .945) l.push({ x, z, art: 'stein', g: .4 + g * .5 }); continue; }
     if (dl < 7 && q < .3) { l.push({ x, z, art: 'farn', g }); continue; } if (waldDichte(x, z) > .5 && freiesLand(x, z)) { if (q < .2) l.push({ x, z, art: 'farn', g }); else if (q > .985) l.push({ x, z, art: 'pilz', g }); else if (q > .965) l.push({ x, z, art: 'stein', g: .3 + g * .5 }); else if (q > .955 && istFrei(x, z)) l.push({ x, z, art: 'busch', g: g * .6 }); continue; }
     if (q < .05 + (weg < 2.2 || Math.abs(z - STRASSE_Z) < 2.4 ? .13 : 0)) l.push({ x, z, art: 'staude', g }); else if (q > .985) l.push({ x, z, art: 'stein', g: .25 + g * .4 }); } return l;
 }
@@ -176,5 +178,7 @@ class Bestand {
       const a = klemm(k * p.g / d, min, max); let b = EIMER.length - 1; while (b && EIMER[b] < a) b--; const id = nr * 8 + b; let m = this.eimer.get(id); if (!m) { m = new Eimer(wuchsForm(WUCHS_ARTEN[nr >> 2], nr & 3), JZ3 === 3 && W.laub === 'laub' && WUCHS_ARTEN[nr >> 2] !== 'hecke' ? 'zweig' : W.laub, b, this.gruppe, this.spiegel && W.h > .8); this.eimer.set(id, m); } m.dazu(p, a, w, sch && W.h > .15);
     }
   }
+  /** Baut alle Formen vor, damit beim ersten Ausritt nichts stockt. */
+  *vorrat(): Generator<void> { for (const a of WUCHS_ARTEN) for (let i = 0; i < WUCHS[a].saaten; i++) { wuchsForm(a, i); yield; } }
   leeren() { for (const m of this.eimer.values()) m.weg(); this.eimer.clear(); this.gruppe.parent?.remove(this.gruppe); }
 }
