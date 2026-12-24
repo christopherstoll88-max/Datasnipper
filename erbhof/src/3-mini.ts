@@ -3,7 +3,7 @@
 
 type G = CanvasRenderingContext2D;
 type MiniEnde = (guete: number) => void;
-interface Mini { titel: string; hilfe: string; knopf: string; ende: MiniEnde; bild(dt: number): void; hud(g: G, w: number, h: number): void; druck(x: number, y: number, neu: boolean): void; taste?(code: string): boolean; weg(): void }
+interface Mini { titel: string; hilfe: string; knopf: string; ende: MiniEnde; bild(dt: number): void; hud(g: G, w: number, h: number): void; druck(x: number, y: number, neu: boolean): void; los?(): void; taste?(code: string): boolean; tasteLos?(code: string): void; weg(): void }
 
 const rr = (g: G, x: number, y: number, w: number, h: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
 const kreis = (g: G, x: number, y: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -211,7 +211,7 @@ function miniFahren(p: Pferd, s: Spielstand, titel: string, ende: MiniEnde): Min
 /** Welches Minispiel gehört zu einer Handlung? null heißt: Fortschrittsbalken. */
 function miniFuer(s: Spielstand, h: Handlung, id: string, id2: string, ende: MiniEnde): Mini | null {
   const p = pferd(s, id), a = s.auftraege.find(q => q.id === id), bestes = (d: Disz) => [...s.pferde].filter(q => !istFohlen(q)).sort((x, y) => eignung(y, d) - eignung(x, d))[0];
-  if (h === 'putzen' && p) return miniPutzen(s, p, ende); if (h === 'ausritt' && p) return miniAusritt(p, s, ende, { wo: id2 || 'dorf', titel: `${STRECKEN[id2 || 'dorf']?.name || 'Ausritt'} mit ${p.name}` }); if (h === 'boden' && p) return miniBoden(s, p, ende);
+  if (h === 'putzen' && p) return miniPutzen(s, p, ende); if (h === 'ausritt' && p) return miniAusritt(p, s, ende, { wo: id2 || 'dorf', titel: `${STRECKEN[id2 || 'dorf']?.name || 'Ausritt'} mit ${p.name}` }); if (h === 'boden' && p) return miniBoden(s, p, ende); if (h as string === 'freiarbeit' && p) return miniFrei(s, p, ende);
   if (h === 'reise' && p) return miniAusritt(p, s, ende, { wo: id2, titel: `${STRECKEN[id2]?.name || 'Reise'} mit ${p.name}` }); if (h === 'kunst' && p) return miniDressur(p, s, `${LEKTIONEN[id2]?.name || 'Lektion'} mit ${p.name}`, ende, id2);
   if (h === 'auftrag' && a?.art === 'ausreiten') { const m = MARKTPFERDE[s.tag % MARKTPFERDE.length]; return miniAusritt({ ...s.pferde[0], id: 'nb', name: 'Nachbars ' + m[0], rasse: m[1], fell: m[3], maehne: m[4], groesse: m[5], halfter: '#2f6fb0', gene: undefined, zeichen: undefined }, s, ende, { wo: 'fluss' }); }
   if (h === 'turnier' && p) { const [, d] = id2.split('-') as [Ebene, Disz], t = `${DISZ[d].name} mit ${p.name}`; return d === 'springen' ? miniAusritt(p, s, ende, { parcours: t }) : d === 'gelaende' ? miniAusritt(p, s, ende, { wo: ['wald', 'ruine', 'fluss'][s.tag % 3], titel: t }) : d === 'dressur' ? miniDressur(p, s, t, ende) : d === 'fahren' ? miniFahren(p, s, t, ende) : null; }
