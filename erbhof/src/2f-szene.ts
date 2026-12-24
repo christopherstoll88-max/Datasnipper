@@ -133,7 +133,14 @@ class HofWelt {
     const bf = [JZ3, HOFBREITE, s.stufe > 3 || s.projekte.includes('allee'), g].join(); if (bf !== this.waldFuer) { this.waldFuer = bf; this.wald?.leeren(); this.wald = new Bestand(bestandAlle(s), g, q.spiegel > 0); this.sz.add(this.wald.gruppe); this.arbeit = this.arbeit.filter(a => a.art !== 'vorrat'); this.arbeit.push({ art: 'vorrat', lauf: this.wald.vorrat() }); }
     const wk = [JZ3, HOFBREITE].join(); if (wk !== this.weitFuer) { this.weitFuer = wk; this.arbeit = this.arbeit.filter(a => a.art !== 'weit'); this.arbeit.push({ art: 'weit', lauf: this.weit!.rechne() }); }
     const mk = [JZ3, g].join(); if (mk !== this.markenFuer) { this.markenFuer = mk; this.marken?.gruppe.parent?.remove(this.marken.gruppe); this.marken?.leeren(); this.marken = new Landmarken(g); this.sz.add(this.marken.gruppe); this.arbeit = this.arbeit.filter(a => a.art !== 'marken'); this.arbeit.push({ art: 'marken', lauf: this.marken.rechne() }); }
-    this.lampen = lampenAus(this.teile.land, this.teile.bau); this.kamine = kamineAus(this.teile.land, this.teile.bau); this.teiche = s.bauten.filter(b => b.art === 'teich' && b.ok && !b.arbeit).map(b => [b.x + b.w / 2, b.y + b.h / 2]);
+    this.alleLampen(); this.hofFern = false; this.kamine = kamineAus(this.teile.land, this.teile.bau); this.teiche = s.bauten.filter(b => b.art === 'teich' && b.ok && !b.arbeit).map(b => [b.x + b.w / 2, b.y + b.h / 2]);
+  }
+  private hofFern = false; private lampenMit = false;
+  private alleLampen() { this.lampenMit = !!this.marken?.fertig; this.lampen = lampenAus(this.teile.land, this.teile.bau, ...(this.lampenMit ? [this.marken!.gruppe] : [])); }
+  /** Von weit weg zeigt der Hof nur, was auch Schatten wirft: Mauern und Dächer, keine Kleinteile und keine Halme. */
+  private hofGrob(fern: boolean) {
+    if (fern === this.hofFern) return; this.hofFern = fern; this.teile.gras.visible = !fern;
+    this.teile.bau.traverse(o => { if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || !o.geometry.userData.schatten) return; const q = o.geometry.userData.schatten; o.onBeforeRender = fern ? () => { o.geometry.setDrawRange(q[1], q[2]); } : () => { }; o.onAfterRender = fern ? () => { o.geometry.setDrawRange(0, q[0]); } : () => { }; });
   }
   setze(art: string, x: number, y: number, w: number, h: number, ok: boolean, s: Spielstand, alt?: Bau) {
     const k = art + (alt?.id || ''); if (k !== this.geistKey) { if (this.geist) { this.sz.remove(this.geist); leere(this.geist); } this.geistKey = k; const f = new Form(); if (art === 'baum') this.geist = baeumeNetz([{ x: .5, z: .5, art: 'apfel', g: 1, y: 0 }]); else { BAUBILD[art]?.(f, w, h, { ...(alt || { id: 'x', art: art as Bauart, x: 0, y: 0, w, h, ok: true, arbeit: 0, mist: 0, reif: 3 }) }, s); this.geist = f.gruppe(false); } this.sz.add(this.geist); }
@@ -151,7 +158,7 @@ class HofWelt {
     let p = this.pferde.get(id); const kenn = [bild.rasse, bild.groesse].join(); if (p && p.name !== kenn) { this.sz.remove(p); this.pferde.delete(id); p = undefined; } const d = this.detail(id, 0); if (!p) { p = new PferdFigur({ ...bild, id }, d); p.name = kenn; if (fern) p.traverse(o => { o.castShadow = false; }); this.sz.add(p); this.pferde.set(id, p); } p.dichte(d); if (!fern) p.schatten(buehne.q.fern || (this.rang.get(id) ?? 0) < 3); p.visible = this.imBild(x, z);
     p.faerbe({ ...bild, id }, dreck, decke); p.sattel.visible = reiter; p.halfter.visible = !reiter && d !== 3; p.position.set(x, reitHoehe(x, z), z); p.rotation.y = blick; p.pose(pose, zeit); p.userData.da = true; return p;
   }
-  menschStelle(l: Leute, zeit: number): MenschFigur { const k = l.id + JSON.stringify(l.bild), d = this.detail(k, 1); let m = this.leute.get(k); if (!m) { m = new MenschFigur(l.bild, d); this.leute.set(k, m); this.sz.add(m); } m.dichte(d); m.schatten(d !== 3 || buehne.q.fern); m.visible = this.imBild(l.x, l.z); m.position.set(l.x, hoehe(l.x, l.z), l.z); m.rotation.y = l.blick; m.pose(l.haltung, l.phase, zeit); m.userData.da = true; return m; }
+  menschStelle(l: Leute, zeit: number): MenschFigur { const k = l.id + JSON.stringify(l.bild), d = this.detail(k, 1); let m = this.leute.get(k); if (!m) { m = new MenschFigur(l.bild, d); this.leute.set(k, m); this.sz.add(m); } m.dichte(d); m.schatten(d !== 3 || buehne.q.fern); m.visible = this.imBild(l.x, l.z); m.position.set(l.x, reitHoehe(l.x, l.z), l.z); m.rotation.y = l.blick; m.pose(l.haltung, l.phase, zeit); m.userData.da = true; return m; }
   /** Entfernt Figuren, die in diesem Bild nicht gestellt wurden. */
   raeumeAuf() { this.ordne(); for (const m of [this.pferde, this.leute] as Map<string, THREE.Object3D>[]) for (const [k, f] of m) { if (!f.userData.da) { f.parent?.remove(f); m.delete(k); } f.userData.da = false; } }
   kamera(zeit: number, wackel = 0) { const k = this.kam; this.ziel.set(k.x, .5, k.z); this.stelleKam(this.cam, k, wackel); void zeit; }
@@ -173,7 +180,7 @@ class HofWelt {
     const ende = t + ms; while (this.arbeit.length && performance.now() < ende) if (this.arbeit[0].lauf.next().done) this.arbeit.shift();
   }
   /** Sucht die Pflanzen für dieses Bild heraus. Der Schattenkreis kommt vom Licht. */
-  private pflanzen(c: THREE.PerspectiveCamera, x: number, z: number) { c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); const s = this.licht.sonne; this.wald?.stelle(c, x, z, this.nah, this.umDt, s.target.position.x, s.target.position.z, s.shadow.camera.right + 1); this.marken?.stelle(c.position, WETTERWERT.uZeit.value); }
+  private pflanzen(c: THREE.PerspectiveCamera, x: number, z: number) { c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); const s = this.licht.sonne; this.wald?.stelle(c, x, z, this.nah, this.umDt, s.target.position.x, s.target.position.z, s.shadow.camera.right + 1); this.marken?.stelle(c.position, WETTERWERT.uZeit.value, this.nah); if (this.marken?.fertig && !this.lampenMit) this.alleLampen(); this.hofGrob(this.nah && Math.hypot(x - klemm(x, 0, HOFBREITE), z - klemm(z, 0, 14)) > 34); }
   private umDt = .016; private umZeit = 0; private umDa = false; private nah = false; private rv = new THREE.Vector3();
   /** Zeichnet das Bild der Reitkamera. welt.cam steht schon am Pferd; x, z und blick sind die Lage des Pferds, fern der Abstand der Kamera zu ihm. */
   zeichneRitt(min: number, jz: number, wetter: Wetter3, o: { x: number; z: number; blick: number; fern: number }) {
