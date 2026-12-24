@@ -168,6 +168,10 @@ class HofWelt {
     this.natur.stelle(this.licht, jz, wetter, k.x, k.z, k.d, this.kamine, min);
     buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, tiefe: .28 * glatt(11.5, 6.5, k.d), fok: k.d, spiegel: this.wasserDa(c) });
   }
+  umgebung(_x: number, _z: number, _nah: boolean, _ms: number) { }
+  zeichneRitt(min: number, jz: number, wetter: Wetter3, o: { x: number; z: number; blick: number; fern: number }) {
+    const c = this.cam; this.ziel.set(o.x, .5, o.z); this.licht.stelle(min, jz, wetter, this.ziel, 14, buehne.q.schatten); this.licht.mit(c); this.teppiche.forEach((t, i) => { const f = i ? 3 : 5; t.stelle(o.x + Math.cos(o.blick) * f, o.z - Math.sin(o.blick) * f, this.karte2, jz, this.licht.durch, buehne.dicht, 6); }); this.natur.stelle(this.licht, jz, wetter, o.x, o.z, 12, this.kamine, min); this.kam.d = 12; buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, tiefe: .1, fok: 4, spiegel: this.wasserDa(c) });
+  }
   private wv = new THREE.Vector3();
   /** Höhe der Wasserfläche, die gerade im Bild ist. Ohne Wasser spart sich die Bühne den Spiegel. */
   private wasserDa(c: THREE.PerspectiveCamera): number | null {
