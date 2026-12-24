@@ -168,16 +168,21 @@ class Kamerafahrt {
   }
 }
 /** Kamera am Pferd. Folgt weich, bleibt über dem Boden und rückt vor Hauswänden näher. */
+/** Was eine Dorfperson gerade sagt. Alle ihre Sätze kommen der Reihe nach dran. */
+const dorfSatz = (id: string, n: number) => { const s = DORF_LEUTE_ORTE.find(o => o.id === id)?.satz; return s?.length ? s[n % s.length] : undefined; };
 class RittKamera {
-  art: KamArt = 'hinter'; yaw = 0; private y = 0; private auf = new THREE.Vector3(); private pos = new THREE.Vector3(); private frisch = true; private weit = 1; private seite = 1; private winkel = 0; private hoehe = 1.7; private abstand = 3.7;
+  art: KamArt = 'hinter'; yaw = 0; private y = 0; private auf = new THREE.Vector3(); private pos = new THREE.Vector3(); private frisch = true; private weit = 1; private um = 0; private ums = 0; private seite = 1; private winkel = 0; private hoehe = 1.7; private abstand = 3.7;
   neu() { this.frisch = true; }
   weiter() { this.art = this.art === 'hinter' ? 'neben' : this.art === 'neben' ? 'vor' : 'hinter'; }
   stelle(cam: THREE.PerspectiveCamera, r: Ritt, dt: number, hoch: boolean) {
     const k = (n: number) => this.frisch ? 1 : 1 - Math.exp(-dt * n), renn = klemm(r.v / GANG_V[4], 0, 1), w = this.art === 'hinter' ? 0 : this.art === 'neben' ? 1.45 * this.seite : Math.PI - .42 * this.seite; if (this.frisch) { this.yaw = r.blick; this.y = r.y; this.winkel = w; }
     this.yaw = winkel(this.yaw + winkel(r.blick - this.yaw) * k(this.art === 'hinter' ? 3.4 : 5)); this.winkel += (w - this.winkel) * k(4.2); this.y += (r.y - this.y) * k(5.5); const D = (this.art === 'hinter' ? hoch ? 4.1 : 3.7 : this.art === 'neben' ? hoch ? 4.3 : 3.6 : hoch ? 4.4 : 3.8) + renn * .55, H = this.art === 'hinter' ? 1.98 : this.art === 'neben' ? 1.25 : 1.3; this.abstand += (D - this.abstand) * k(4); this.hoehe += (H - this.hoehe) * k(4);
-    const a = this.yaw + this.winkel, rx = -Math.cos(a), rz = Math.sin(a), vorX = Math.cos(this.yaw), vorZ = -Math.sin(this.yaw); let frei = 1; for (let i = 2; i <= 10; i++) { const t = i / 10; if (!r.raster.frei(r.x + rx * this.abstand * t, r.z + rz * this.abstand * t, .18, true)) { frei = Math.max(.42, t - .12); break; } } this.weit += (frei - this.weit) * k(frei < this.weit ? 14 : 2.5);
-    const d = this.abstand * this.weit, px = r.x + rx * d, pz = r.z + rz * d, voraus = this.art === 'hinter' ? 2.3 + renn * .8 : this.art === 'neben' ? .5 : .1, bodenK = reitHoehe(px, pz); this.pos.set(px, Math.max(this.y + this.hoehe + (1 - this.weit) * 2.1, Math.max(bodenK, FLUSS_Y) + .6), pz);
-    this.auf.set(r.x + vorX * voraus, this.y + (this.art === 'hinter' ? hoch ? .98 : .92 : .78), r.z + vorZ * voraus); cam.position.copy(this.pos); cam.lookAt(this.auf); cam.fov = (hoch ? 54 : 42) + renn * 7; this.frisch = false;
+    const vorX = Math.cos(this.yaw), vorZ = -Math.sin(this.yaw), freiBis = (a: number) => { for (let i = 2; i <= 10; i++) { const t = i / 10; if (!r.raster.frei(r.x - Math.cos(a) * this.abstand * t, r.z + Math.sin(a) * this.abstand * t, .18, true)) return Math.max(.42, t - .12); } return 1; };
+    // Steht etwas dicht hinter dem Pferd, geht die Kamera zur freien Seite, statt steil nach oben zu kippen
+    const a0 = this.yaw + this.winkel; let um = 0; if (freiBis(a0) < .72) { let best = freiBis(a0) + .1; for (const q of [.45, .85, 1.25]) for (const v of [this.ums || 1, -(this.ums || 1)]) { const f = freiBis(a0 + q * v) - q * .12; if (f > best + .02) { best = f; um = q * v; } } } if (um) this.ums = Math.sign(um); this.um += (um - this.um) * k(um ? 4.5 : 1.6);
+    const a = a0 + this.um, rx = -Math.cos(a), rz = Math.sin(a), frei = freiBis(a); this.weit += (frei - this.weit) * k(frei < this.weit ? 14 : 2.5);
+    const eng = 1 - this.weit, d = this.abstand * this.weit, px = r.x + rx * d, pz = r.z + rz * d, voraus = this.art === 'hinter' ? 2.3 + renn * .8 : this.art === 'neben' ? .5 : .1, bodenK = reitHoehe(px, pz); this.pos.set(px, Math.max(this.y + this.hoehe + eng * .8, Math.max(bodenK, FLUSS_Y) + .6), pz);
+    this.auf.set(r.x + vorX * (voraus + eng * 1.5), this.y + (this.art === 'hinter' ? hoch ? .98 : .92 : .78) + eng * .3, r.z + vorZ * (voraus + eng * 1.5)); cam.position.copy(this.pos); cam.lookAt(this.auf); cam.fov = (hoch ? 54 : 42) + renn * 7; this.frisch = false;
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 }

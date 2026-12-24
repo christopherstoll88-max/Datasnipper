@@ -177,7 +177,7 @@ const wer = o.wer ? o.wer === 'tante' ? 'Großtante Adelheid' : o.wer === 'raben
     const q = 1 - Math.exp(-dt * (geht ? 3 : 2)); kam.x += (m.x - Math.sin(kam.yaw) * 1.2 - kam.x) * q; kam.z += (m.z - Math.cos(kam.yaw) * 1.2 - kam.z) * q; welt.kamera(zeit); fahrt.wende(welt.cam, dt, kam.x, 0, kam.z); welt.umgebung(kam.x, kam.z, false, 4); dorfWelt.schritt(kam.x, kam.z, zeit, dt, 4); welt.zeichne(s.min, jahreszeit(s), s.wetter);
     og.setTransform(ob, 0, 0, ob, 0, 0); og.clearRect(0, 0, buehne.b, buehne.h); belegt = []; const y0 = hoehe(m.x, m.z), schild = (x: number, y: number, z: number, n: string, t?: string) => { const [a, b, sicht] = welt.aufSchirm(x, y, z); if (!sicht || a < -40 || a > buehne.b + 40) return; blase(a, b, n, 'name'); if (t) blase(a, b - 22, t, 'rede'); };
     schild(m.x, y0 + 1.12, m.z, s.name, performance.now() < meinSatz.bis ? SAETZE[meinSatz.nr] : undefined); for (const g of gaeste) { const l = platzLeute.leute.get('g' + g.id), t = sprech.get(g.id), rede = t && t.bis > performance.now() ? t.t : undefined; if (l) schild(l.x, y0 + 1.12, l.z, g.name, rede); } for (const a of reiter) schild(a.x, a.y + 1.62, a.z, a.g.name);
-    for (const l of leute) { const d = Math.hypot(l.x - m.x, l.z - m.z); if (d < 9) { const u = Math.floor(zeit / 9 + l.id.length) % 4; schild(l.x, l.y + 1.1, l.z, MENSCHEN[l.id]?.name || '', u === 0 && d < 5 ? DORF_LEUTE_ORTE.find(o => o.id === l.id)?.satz[Math.floor(zeit / 36) % 2] : undefined); } }
+    for (const l of leute) { const d = Math.hypot(l.x - m.x, l.z - m.z); if (d < 9) { const u = Math.floor(zeit / 9 + l.id.length) % 4; schild(l.x, l.y + 1.1, l.z, MENSCHEN[l.id]?.name || '', u === 0 && d < 5 ? dorfSatz(l.id, Math.floor(zeit / 36)) : undefined); } }
   }
 
   // ---- Freies Reiten
