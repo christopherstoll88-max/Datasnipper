@@ -38,12 +38,12 @@ function fellStoff(): THREE.MeshStandardMaterial {
       if(z<.5||z>10.5&&z<11.5||z>17.5){
         float korn=fbm(r*14.+uSaat),mus=nse(r*vec3(6.,4.,6.)+3.),mk=0.;if(fern<.03&&z<.5){${muskelGLSL()}}
         float bh=smoothstep(.98,.72,r.y);float kfd=smoothstep(-.2,.12,ks)*smoothstep(-.36,-.1,kh);vec3 fd=mix(mix(vec3(-.86,-.5,0.),vec3(.62,-.785,0.),kfd),vec3(0.,-1.,0.),bh);fd=normalize(fd+vec3(.25*(mus-.5),0.,0.));gT=normalize(((dot(fd,dFdx(r)))*q1+(dot(fd,dFdy(r)))*q2)/qd+1e-6);
-        float nah=smoothstep(.005,.001,fern),fs=.5;if(nah>.01){vec2 f=kopf>.5?vec2(.62,-.785):bh>.5?vec2(0.,-1.):vec2(-.86,-.5);float q=dot(r.xy,vec2(-f.y,f.x))+.02*mus;fs=nse(vec3(q*330.,dot(r.xy,f)*30.,r.z*330.));}
+        float nah=smoothstep(.005,.001,fern),fs=.5;if(nah>.01){vec2 f=kopf>.5?vec2(.62,-.785):bh>.5?vec2(0.,-1.):vec2(-.86,-.5);float q=dot(r.xy,vec2(-f.y,f.x))+.02*mus;fs=mix(.5,nse(vec3(q*330.,dot(r.xy,f)*30.,r.z*330.)),smoothstep(.0,.16,abs(kopf-.5))*(kopf>.5?1.:smoothstep(.0,.16,abs(bh-.5))));}
         gHoch=mus*.012+korn*.002-mk*.004+(fs-.5)*.0005*nah*(1.+2.*uWinter);c*=.94+.12*mus;c*=.93+.14*korn;c*=1.+(fs-.5)*(.14+.1*uWinter)*nah;
         c=mix(c,c*c*1.05+c*.1,.22*smoothstep(1.05,.8,r.y)*step(abs(r.x),.4));c=mix(c,c*1.16+.012,smoothstep(1.02,.88,r.y)*smoothstep(.42,.2,abs(r.x))*.6);
         if(uMuster>2.5&&uMuster<3.5){vec2 k=zell(r*8.5+uSaat);float a=smoothstep(.12,.5,k.x)*smoothstep(.7,1.1,r.y)*smoothstep(1.0,.55,r.x);c=mix(c*1.12,c*.8,a*.85);c=mix(c,c*.55,smoothstep(.62,.35,r.y));}
         if(uPunkt>.01){float b=r.x>-.2?smoothstep(.66,.5,r.y+.05*korn):smoothstep(.74,.56,r.y+.06*korn);c=mix(c,uMaehne*1.1,b*uPunkt);c=mix(c,uMaehne*1.3,smoothstep(.44,.6,ks+.04*korn)*kopf*.7*uPunkt);if(z>17.5)c=mix(c,uMaehne*1.2,smoothstep(.55,1.,vHaar.y)*.8*uPunkt);}
-        float mu=smoothstep(.52,.63,ks+.03*korn)*kopf;c=mix(c,mix(c*.45,uHaut,.55),mu*.85*(1.-uPunkt*.5));
+        float mu=smoothstep(.5,.62,ks+.03*korn-.1*min(0.,kh+.05))*kopf;c=mix(c,mix(c*.45,uHaut,.55),mu*.85*(1.-uPunkt*.5));
         if(uMuster>3.5){c=mix(c,uMaehne*.9,smoothstep(.034,.014,abs(r.z)+.006*korn)*step(1.35,r.y)*step(r.x,.42));float st=smoothstep(.35,.7,sin(r.y*62.+korn*4.))*smoothstep(.78,.7,r.y)*smoothstep(.48,.56,r.y);c=mix(c,uMaehne,st*.55);c=mix(c,c*1.25+.04,smoothstep(1.,.88,r.y)*smoothstep(.4,.2,abs(r.x))*.7);}
         if(uMuster>.5&&uMuster<1.5){float f=fbm(r*vec3(2.3,1.9,1.6)+uSaat*3.);c=mix(c,weiss,smoothstep(.485,.505,f+.12*smoothstep(.75,.4,r.y)-.2*kopf+.012*(fs-.5)));}
         if(uMuster>1.5&&uMuster<2.5){vec2 k=zell(r*vec3(7.,7.5,7.)+uSaat);float f=smoothstep(.36,.3,k.x+.1*nse(r*20.));c=mix(weiss,uFell*.5,f*(1.-.5*kopf));c=mix(c,vec3(.3,.2,.19),mu*.6*nse(r*46.));}
@@ -57,20 +57,20 @@ function fellStoff(): THREE.MeshStandardMaterial {
         c*=1.-.3*clamp(mk,0.,1.);c*=mix(1.,.72,smoothstep(1.0,.84,r.y)*smoothstep(.5,.3,abs(r.x+.02))*.6);
         float gl=(1.-.75*uWinter)*(1.-.8*uFlaum)*(1.-.5*uGrau),lu=dot(c,vec3(.3,.6,.1)),sw=0.;
         if(uSchweiss>.01){float a=max(max(exp(-dot((r.xy-vec2(.72,1.5))*vec2(2.6,2.6),(r.xy-vec2(.72,1.5))*vec2(2.6,2.6))),exp(-dot((r.xy-vec2(.5,1.22))*vec2(4.,3.),(r.xy-vec2(.5,1.22))*vec2(4.,3.)))),max(exp(-dot((r.xy-vec2(.02,1.35))*vec2(3.2,4.),(r.xy-vec2(.02,1.35))*vec2(3.2,4.))),exp(-dot((r.xy-vec2(-.36,1.08))*vec2(5.,5.),(r.xy-vec2(-.36,1.08))*vec2(5.,5.)))));sw=smoothstep(1.02-uSchweiss*.85,1.3-uSchweiss*.85,a+.5*korn);c=mix(c,c*c*.7+c*.28,sw*.85);float sm=smoothstep(.75,1.,uSchweiss)*smoothstep(.5,.8,nse(r*vec3(120.,70.,120.)))*(exp(-pow((r.x-.36)*22.+(r.y-1.3)*3.,2.)-pow((r.y-1.32)*6.,2.))+exp(-pow((r.x+.7)*14.,2.)-pow((r.y-1.02)*9.,2.)));c=mix(c,vec3(.62,.6,.56),sm*.3);gl=mix(gl,1.7,sw);}
-        gAn=1.;gEx=mix(16.,34.,sw);float be=mix(1.,.45,bh)*(1.-2.4*kfd*(1.-kfd));gGl=(vec3(.011)+c*.02)*gl*be*mix(1.25,.35,smoothstep(.25,.7,lu));gGl2=(c*.13+.003)*gl*be;gGl*=.75+.5*fs*nah+.25*(1.-nah);gSpek=.5*gl;gRau=mix(.62,.46,sw);
+        gAn=1.;gEx=mix(16.,34.,sw);float be=mix(1.,.45,bh)*(1.-2.4*kfd*(1.-kfd));gGl=(vec3(.014)+c*.05)*gl*be*mix(1.25,.35,smoothstep(.25,.7,lu));gGl2=(c*.2+.004)*gl*be;gGl*=.75+.5*fs*nah+.25*(1.-nah);gSpek=.5*gl;gRau=mix(.62,.46,sw);
         if(uDreck>.01){float f=fbm(r*6.+uSaat)+.18*smoothstep(1.1,.2,r.y),w=smoothstep(.68-uDreck*.3,.9-uDreck*.3,f+.08*(korn-.5))*(.75+.25*smoothstep(.35,.6,nse(r*60.))),st=uDreck*(.25+.35*smoothstep(1.2,1.6,r.y))*(.5+korn);c=mix(c,vec3(.36,.29,.21),st*.45);c=mix(c,vec3(.2,.135,.08)*(.75+korn*.6),w*.8);gRau=mix(gRau,.95,w);gSchein*=1.-w;gSpek*=1.-w;gGl*=(1.-w)*(1.-st*.8);gGl2*=(1.-w)*(1.-st*.6);}
-        if(z>10.5&&z<11.5){float ra=smoothstep(.55,.95,vHaar.y);c=mix(c*.8,uHaut*.3,.12+.25*uPunkt+.6*ra);c*=.8+.4*nse(r*120.);gGl*=.4;gGl2*=.4;gHoch=.0015*sin(vHaar.y*14.);}
+        if(z>10.5&&z<11.5){float ra=smoothstep(.88,1.,vHaar.y);c=mix(c*(1.-.18*smoothstep(.2,.8,vHaar.y)),uHaut*.3,.1*uPunkt*smoothstep(.2,.6,vHaar.y)+.8*ra);c*=.8+.4*nse(r*120.);gGl*=.4;gGl2*=.4;gHoch=.0015*sin(vHaar.y*14.);}
         if(z>17.5&&!gl_FrontFacing){c=mix(c*.55,vec3(.24,.17,.15),.4)*(.55+.45*vHaar.y);float hb=smoothstep(.45,.7,nse(vec3(vHaar.x*60.,vHaar.y*7.,1.)));c=mix(c,uFell*.8+.05,hb*.5);gGl=gGl2=vec3(0.);gSpek=.1;gSchein=.2;}
         c*=hell;
       }else if(z<1.5||z>11.5&&z<12.5||z>16.5&&z<17.5){
         float u=vHaar.x,t=vHaar.y,id=vHaar.z,l=vHaar.w,fu=fwidth(u),nah=smoothstep(.0035,.0012,fu),nah2=smoothstep(.0011,.0004,fu);vec3 g=vec3(id*37.+uSaat,0.,0.);u+=.004*sin(l*21.+id*30.)*t;
-        u+=.012*(nse(vec3(u*22.,l*5.,id*9.))-.5)*t;float bu=nse(vec3(u*38.,t*1.4,3.)+g),st=mix(.5,nse(vec3(u*150.,t*2.2,7.)+g),nah),fe=nah2>.02?mix(.5,nse(vec3(u*480.,t*3.,1.)+g),nah2):.5,str=smoothstep(.22,.78,st)*.6+smoothstep(.22,.78,fe)*.4,la=nse(vec3(u*11.,5.,1.)+g),sp=mix(-.05,1.02,smoothstep(.4,1.02,t+.9*(.5-la)*(1.-t)));
+        u+=.012*(nse(vec3(u*22.,l*5.,id*9.))-.5)*t;float bu=nse(vec3(u*64.,t*1.1,3.)+g),st=mix(.5,nse(vec3(u*150.,t*2.2,7.)+g),nah),fe=nah2>.02?mix(.5,nse(vec3(u*480.,t*3.,1.)+g),nah2):.5,str=smoothstep(.22,.78,st)*.6+smoothstep(.22,.78,fe)*.4,la=nse(vec3(u*11.,5.,1.)+g),sp=mix(-.05,1.02,smoothstep(.4,1.02,t+.9*(.5-la)*(1.-t)));
         if(t>.02){float fa=.34*smoothstep(.45,.95,t)*nah,w=smoothstep(.2,.8,bu)*(.6-fa)+smoothstep(.25,.75,st)*.4+smoothstep(.25,.75,fe)*fa-sp;if(z>11.5&&z<12.5)w+=.12;if(w<0.)discard;}
         c=z>11.5&&z<12.5?mix(uFell,uMaehne,uPunkt*smoothstep(.7,.5,r.y)):uMaehne;if(z>16.5)c=mix(vec3(.78,.7,.55),uFell*1.15,.3);
         if(z>11.5&&z<12.5){float be=r.x>-.2?(r.z>0.?uBeine.x:uBeine.y):(r.z>0.?uBeine.z:uBeine.w);if(uMuster>.5&&uMuster<1.5&&be<.05)be=.2;if(be>.05&&r.y<.5)c=mix(c,weiss,smoothstep(.1+be*.42+.2,.1+be*.42+.1,r.y));}
         if(uMuster>.5&&uMuster<1.5&&z<1.5)c=mix(c,weiss,smoothstep(.49,.52,fbm(vec3(r.x*2.3,1.6*1.9,.1)+uSaat*3.)));
         if(uMuster>1.5&&uMuster<2.5)c=mix(c,weiss*.9,.35*bu);
-        float tief=mix(.5,1.,smoothstep(.2,.75,bu))*mix(.62,1.14,str);c*=hell*tief*mix(.78,1.,smoothstep(0.,.12,t));c=mix(c,c*vec3(1.25,1.12,1.)+.01,.35*smoothstep(.5,1.,t));c=mix(c,vec3(dot(c,vec3(.4,.45,.15))),uGrau*.35);
+        float tief=mix(.74,1.,smoothstep(.2,.75,bu))*mix(.7,1.12,str);c*=hell*tief*mix(.78,1.,smoothstep(0.,.12,t));c=mix(c,c*vec3(1.25,1.12,1.)+.01,.35*smoothstep(.5,1.,t));c=mix(c,vec3(dot(c,vec3(.4,.45,.15))),uGrau*.35);
         vec2 dt=vec2(dFdx(vHaar.y),dFdy(vHaar.y));gT=normalize((dt.x*q1+dt.y*q2)/qd+1e-6);gAn=1.;gEx=46.;float lu=dot(c,vec3(.3,.6,.1));gGl=(vec3(.012)+c*.05)*(.25+1.1*str)*mix(1.,.4,smoothstep(.2,.7,lu))*(1.-.5*uWinter);gGl2=(c*.24+.004)*(.5+bu)*(1.-.4*uWinter);gHoch=(str-.5)*.003+bu*.006;gRau=.6;gSpek=.45;gSchein=.7;
         if(z>11.5&&z<12.5){gGl*=.35;gGl2*=.5;if(vArt.w>0.)c*=mix(.42,.74,smoothstep(.1,.5,lu))*mix(1.,.45,smoothstep(.55,.9,u));}if(z>16.5){gGl*=.3;}if(uFlaum>.1){gGl*=.25;}
         if(uDreck>.3)c=mix(c,vec3(.17,.105,.055),(uDreck-.3)*smoothstep(.4,.9,t)*bu);
