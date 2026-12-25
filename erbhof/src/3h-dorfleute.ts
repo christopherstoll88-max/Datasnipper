@@ -9,7 +9,7 @@ interface DorfFigur { id: string; x: number; z: number; y: number; innen: string
 /** Welcher Platz der Stube zu p1 bis p4 gehört: [im Sitzen, im Stehen]. */
 const STUBENPLATZ: Record<string, [string, string][]> = {
   gasthaus: [['theke', 'theke'], ['stamm1', 'tresen'], ['tisch1', 'mitte'], ['stamm2', 'mitte']], schule: [['tafel', 'tafel'], ['zimmer', 'karte'], ['pult1', 'fernrohr'], ['pult4', 'karte']], schmiede: [['amboss', 'amboss'], ['trog', 'trog'], ['werkbank', 'werkbank'], ['tor', 'tor']],
-  kirche: [['orgel', 'orgel'], ['chor1', 'chor1'], ['chor2', 'chor2'], ['bank2', 'altar']], laden: [['theke', 'theke'], ['kaffee', 'kunde'], ['sessel', 'schlange'], ['kuchen', 'ofen']], bahnhof: [],
+  kirche: [['orgel', 'orgel'], ['chor1', 'chor1'], ['chor2', 'chor2'], ['bank2', 'altar']], laden: [['theke', 'theke'], ['kaffee', 'kunde'], ['sessel', 'schlange'], ['kuchen', 'ofen']], bahnhof: [['telegraf', 'schalter'], ['kammer', 'gepaeck'], ['bank2', 'kunde'], ['bank1', 'ofen']],
 };
 const SITZT = new Set<string>(['sitzt', 'tisch', 'trinkt', 'liest']), STUBENTUER: Record<string, string> = { gasthaus: 'gasthof', schule: 'schule', schmiede: 'schmiede', laden: 'baecker' }, HAUSTUER = new Set(['post', 'schule', 'schmiede', 'muehlgasse', 'linden', 'obst', 'arzt']);
 const DORFSTELLE: Record<string, () => DorfStelle> = (() => {
@@ -31,9 +31,9 @@ function dorfStelle(ort: string, stuben: readonly StubenOrt[]): DorfStelle {
 }
 function stubenStelle(S: StubenOrt, platz: string, haltung: string): DorfStelle & { y: number } { const i = +platz[1] - 1, n = STUBENPLATZ[S.id]?.[i]?.[SITZT.has(haltung) ? 0 : 1], q = S.plaetze.find(k => k.id === n) || S.plaetze[i % S.plaetze.length]; return { x: q.x, z: q.z, blick: q.blick, y: q.y + (SITZT.has(haltung) ? .28 : 0) }; }
 
-/** Bänke gibt es erst ab dem zweiten Dorfausbau, die Bühne ab dem zwölften. Vorher steht man dort, und niemand redet davon. */
+/** Bänke gibt es erst ab dem zweiten Dorfausbau, den Bahnhof ab dem zehnten, die Bühne ab dem zwölften. Vorher steht man dort, und niemand redet davon. */
 const ohneBank = (l: LeuteLage) => dorfStufe < 2 && l.art === 'platz' && l.ort.startsWith('bank'), satzPasst = (x: string) => dorfStufe > 1 || !/diese[r]? Bank/i.test(x);
-const dorfWoHier = (l: LeuteLage): string => ohneBank(l) ? dorfWo(l).replace('auf der Bank ', '') : l.ort === 'buehne' && l.art === 'platz' && dorfStufe < 12 ? 'auf dem Dorfplatz' : dorfWo(l);
+const dorfWoHier = (l: LeuteLage): string => ohneBank(l) ? dorfWo(l).replace('auf der Bank ', '') : l.ort === 'buehne' && l.art === 'platz' && dorfStufe < 12 ? 'auf dem Dorfplatz' : l.ort === 'bahnhof' && l.art === 'stube' && dorfStufe < 10 ? 'am Gleis' : dorfWo(l);
 /** soll: wohin die Figur gerade will. Wechselt das, geht sie dorthin, statt zu springen. */
 const dorfGang = new Map<string, Laeufer & { soll: string }>();
 /** Zeigt alle, die gerade im Dorf sind. offen ist die Stube, in die man hineinsieht. Nimmt die Uhrzeit, wie sie ist: Wer unterwegs ist, geht zu Ende, auch wenn die Uhr steht. */
