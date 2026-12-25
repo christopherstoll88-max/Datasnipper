@@ -63,6 +63,7 @@ function kBodenArt(x: number, z: number): Bodenart {
 function kBewuchs(x: number, z: number, y = kHoehe(x, z)): [number, number] {
   const u = x - KU, q = z - kLin(x); if (q < 14 || u > 790) return [0, 0]; const n = kHuegel(x * .1 + 3, z * .1), m = kWolken(x * .23, z * .23), wiese = u < 74 || u > 735 ? weich(17, 24, q) * weich(3, 0, u > 735 && q < 22 ? 4 : 0) : weich(66, 72, q);
   let frei = weich(.7, 2, Math.abs(q - duenenweg(u))); if (q < 44) for (const g of DUENENGASSEN) if (Math.abs(u - g) < 4) frei = Math.min(frei, weich(.8, 2.4, Math.abs(u - g))); if (u < 74) { frei = Math.min(frei, weich(9.5, 11, Math.hypot((x - KSTATION[0]) * .8, z - 49))); if (q < 40 && u < 34) frei = 0; if (Math.abs(u - 60) < 8) for (let i = 1; i < 4; i++) frei = Math.min(frei, weich(.95, 1.9, strecke(x, z, ...KUESTENWEGE[0].p[i], ...KUESTENWEGE[0].p[i + 1])));
+    const hf = KUESTENWEGE.find(w => w.id === 'khafen')!.p; if (u < 52) for (let i = 1; i < hf.length; i++) frei = Math.min(frei, weich(1.35, 2.2, strecke(x, z, ...hf[i - 1], ...hf[i])));
     if (x < KPRELL[0] + 2 && Math.abs(z - KPRELL[1]) < 34) for (let s = 0; s < KG_L; s += 8) { const a = kGleis(s), b = kGleis(s + 8); frei = Math.min(frei, weich(.75, 1.5, strecke(x, z, a[0], a[2], b[0], b[2]))); } }
   if (Math.hypot(x - TURM_ORT[0], z - TURM_ORT[1]) < 7) frei = 0; if (SEE_TIEF(x, z)) frei = 0; const halm = klemm(weich(1.15, 2, y) * .95 + weich(.42, .6, n) * .7, 0, 1) * weich(.3, .52, m * .6 + n * .4) * weich(15, 22, q) * (1 - wiese); return [Math.max(halm, wiese * .8) * frei, wiese];
 }

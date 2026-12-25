@@ -1,5 +1,5 @@
 // Fahrplan für 24 Monate. Aus dieser Datei entstehen die Seite und das Dokument (bauen.mjs).
-export const STAND = '25.12.2026', VERSION = 7;
+export const STAND = '25.12.2026', VERSION = 8;
 
 export const SCHRITTE = [
   { nr: 1, art: 'Bild', zeit: 'Januar 2027', titel: 'Das Tal im neuen Licht', sym: 'sonne',
@@ -52,7 +52,9 @@ export const SCHRITTE = [
   { nr: 9, art: 'Bild', zeit: 'Januar 2028', titel: 'Die Küste', sym: 'karte',
     ziel: 'Die Kleinbahn fährt weiter als bisher: Am Ende der Strecke liegt das Meer.',
     inhalt: ['Neue Region mit Strand, Dünen, Leuchtturm, Fischerhafen und Watt', 'Ebbe und Flut verändern, wo man reiten kann', 'Wellen, Gischt an den Pferdebeinen, nasser Sand mit Spuren', 'Möwen, Robben, Strandhafer und Sturmhimmel', 'Bahnhof mit Pferdewagen als Verbindung zum Tal'],
-    fertig: ['Die Region lädt auf dem Handy in höchstens drei Sekunden', 'Ein Ritt am Wasser entlang dauert vom Bahnhof zum Leuchtturm mindestens zwei Minuten', 'Zwei Höfe treffen sich am Strand'], braucht: [1, 2] },
+    fertig: ['Die Region lädt auf dem Handy in höchstens drei Sekunden', 'Ein Ritt am Wasser entlang dauert vom Bahnhof zum Leuchtturm mindestens zwei Minuten', 'Zwei Höfe treffen sich am Strand'], braucht: [1, 2],
+    erledigt: '25.12.2026', geprueft: [[true, 'Auf einem vierfach gebremsten Rechner steht die Küste nach 2,3 Sekunden'], [true, 'Im schnellsten Tempo dauert der Ritt bei Flut 3 Minuten 4 und bei Ebbe 3 Minuten 19'], [true, 'Rechner und Handy am selben Server: Beide Reiterinnen sind am Strand und sehen einander']],
+    bilder: [['saum', 'Ausritt am Wassersaum'], ['handy', 'Ebbe, Dünen und Karte am Handy'], ['bahnhof', 'Bahnhof Möwenhörn mit Pferdewagen'], ['hafen', 'Fischerhafen'], ['robben', 'Robben auf der Sandbank'], ['duenen', 'Dünen mit Strandhafer'], ['turm', 'Leuchtturm'], ['sturm', 'Gewitter über dem Strand']] },
   { nr: 10, art: 'Spiel', zeit: 'Februar und März 2028', titel: 'Wanderritte', sym: 'koffer',
     ziel: 'Mit gepackten Satteltaschen mehrere Tage unterwegs sein.',
     inhalt: ['Route auf der Karte planen, Taschen packen, Wetter abwägen', 'Entscheidungen unterwegs: Furt oder Umweg, weiter oder rasten', 'Am Abend Lager mit Feuer, Pferdepflege und einer Geschichte', 'Sechs Touren, jede verläuft durch Wetter und Begegnungen anders', 'Gemeinsame Tour: Bis zu vier Höfe reiten je eine Etappe', 'Kapitel 11, „Die Fähre kommt nicht“'],
@@ -111,17 +113,17 @@ export const PROBEN = [
 
 export const GRAFIK = [
   ['Licht und Himmel', 'Tages- und Jahreszeiten sind klar verschieden, dazu Gewitter mit Blitz und Böen, Nebel im Flusstal und das Lichterfest; Feuerwerk fehlt', '15'],
-  ['Wasser und Wiese', 'Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen', '9'],
+  ['Wasser und Wiese', 'Das Wasser spiegelt, die Wiesen sind dicht und blühen, am Meer laufen Wellen mit Gischt auf und die Flut verdeckt das Watt', 'fertig'],
   ['Pferde', 'Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht, Fohlen in fünf Größen; Zuschauer und große Vorführungen fehlen', '15'],
   ['Menschen', 'Eigene Gesichter mit sieben Mienen, zwölf Frisuren, Kleidung mit Falten, richtiger Sitz; Publikum und Kostüme fehlen', '15'],
-  ['Landschaft', 'Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen', '9, 11'],
+  ['Landschaft', 'Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet, am Ende der Bahnstrecke die Küste; das Moor fehlt', '11'],
   ['Winter', 'Raureif am Morgen, Schnee auf Bäumen und Zäunen, Eiszapfen, Huf- und Schlittenspuren, Pferde unter Decken', 'fertig'],
   ['Gebäude', 'Schloss und sechs Häuser im Dorf sind von innen zu sehen; weitere Baustile für den eigenen Hof fehlen', '13'],
   ['Klang', 'Hufschlag je Boden, Schnauben, Vögel, Wind, Regen und ein Musikthema; Stimmen und weitere Musik fehlen', 'in jedem Schritt'],
 ];
 
 export const BESTAND = [
-  ['Kapitel', '10', '12'], ['Talwochen', '8', '104'], ['Pferderassen', '21', '45'], ['Gebiete zum Reiten', 'das ganze Tal mit Dorf, Buchenwald und Flussauen', 'dazu Küste und Moor'], ['Neue Spielprinzipien', '4', '8'], ['Bauten und Dekorationen', '63', '103'], ['Tierarten neben den Pferden', '5', '37'],
+  ['Kapitel', '10', '12'], ['Talwochen', '8', '104'], ['Pferderassen', '21', '45'], ['Gebiete zum Reiten', 'das ganze Tal mit Dorf, Buchenwald und Flussauen, dazu die Küste', 'dazu das Moor'], ['Neue Spielprinzipien', '4', '8'], ['Bauten und Dekorationen', '63', '103'], ['Tierarten neben den Pferden', '9', '39'],
 ];
 
 export const GRUENDE = [
