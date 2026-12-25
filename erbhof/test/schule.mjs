@@ -1,8 +1,8 @@
-// Prüft die Fohlenschule. Teile: regeln, spiele. Ohne Angabe laufen beide.
+// Prüft die Fohlenschule. Teile: regeln, spiele, kapitel. Ohne Angabe laufen alle.
 import assert from 'node:assert'; import fs from 'node:fs'; import { raum } from './bot.mjs';
 const teil = process.argv[2] || 'alle';
 
-if (teil !== 'spiele') console.log(raum({ assert })(`(() => {
+if (teil === 'alle' || teil === 'regeln') console.log(raum({ assert })(`(() => {
   const m = (z, ...x) => fuehreAus(z, x), ja = (z, ...x) => { const r = m(z, ...x); assert(!r.f, JSON.stringify(x) + ' ' + r.f); return r; }, nein = (z, ...x) => { for (let i = 0; i < 4; i++) m(z, 'zeit', 0); const a = standSumme({ ...z, saat: 0, meldung: '' }), r = m(z, ...x); assert(r.f, 'angenommen: ' + JSON.stringify(x)); assert.equal(standSumme({ ...z, saat: 0, meldung: '' }), a, 'Stand geändert: ' + JSON.stringify(x)); return r.f; };
   const hof = () => { const z = neuesSpiel('Test', '#5a3a22', '#eebf9b'); z.saat = 7; z.tut = TUT_ENDE; z.stufe = 2; z.ansehen = 120; z.heu = 60; z.taler = 5000; for (let i = 0; i < 3; i++) z.bauten.push({ ...z.bauten.find(b => b.art === 'stall'), id: 'b9' + i, x: 20 + i * 4, ok: true, arbeit: undefined }); return z; };
   const fohl = (z, o = {}) => { const f = fohlen(z, { stute: 'p1', vater: { name: 'Vater', gene: gen(1, 1, 0, 0), anlage: werte(70, 70, 70, 70, 70), groesse: 1, rasse: 'Deutsches Reitpferd', preis: 0, ahne: { name: 'Vater', farbe: 'Brauner' } } }); return Object.assign(f, o); };
@@ -55,7 +55,7 @@ if (teil !== 'spiele') console.log(raum({ assert })(`(() => {
 })()`));
 
 // Die sechs Spiele ohne Bilder: Wer hinsieht, schafft sie gut. Wer nichts tut, wild tippt oder nur drückt, nicht.
-if (teil !== 'regeln') {
+if (teil === 'alle' || teil === 'spiele') {
   const q = fs.readFileSync(new URL('../build/3h-schule.js', import.meta.url), 'utf8').replace(/"use strict";/g, ''), spiele = new Function(`const klemm=(v,a=0,b=100)=>Math.max(a,Math.min(b,v)),glatt=(a,b,x)=>{const t=klemm((x-a)/(b-a),0,1);return t*t*(3-2*t)};${q.slice(0, q.indexOf('function miniSchule'))};return SCHULSPIELE`)();
   /** Ein Mensch sieht alles mit Verzug: Er entscheidet nach dem, was vor zoegern Sekunden zu sehen war, wer träge ist, dazu noch ungleichmäßig. */
   const KANN = [
@@ -70,3 +70,30 @@ if (teil !== 'regeln') {
     } console.log(namen[i].padEnd(11), z.join(', ')); }
   assert(mitte >= 4, 'Zwischen gut und schlecht ist nichts'); assert.equal(falsch.length, 0, '\n' + falsch.join('\n')); console.log('Alle sechs Spiele lassen sich gut und schlecht spielen.');
 }
+
+// Kapitel 10. angeschlossen: Die Hauptsitzung hat Szenenfolge, Laden und Verkaufssperre eingebaut
+const angeschlossen = fs.readFileSync(new URL('../src/1-model.ts', import.meta.url), 'utf8').includes('winterSzene(s)');
+if (teil === 'alle' || teil === 'kapitel') console.log(raum({ assert, angeschlossen })(`(() => {
+  const m = (z, ...x) => fuehreAus(z, x), ja = (z, ...x) => { const r = m(z, ...x); assert(!r.f, JSON.stringify(x) + ' ' + r.f); return r; };
+  const hof = (voll = 0) => { const z = neuesSpiel('Test', '#5a3a22', '#eebf9b'); z.saat = 11; z.tut = TUT_ENDE; z.stufe = 9; z.tag = 300; z.kapTag = 280; z.ansehen = 500; z.heu = 60; z.taler = 5000; for (const k of KAPITELSZENEN) z.gesehen.push('k' + k[0] + '_' + k[1]); z.umschlag = { teil: UMSCHLAG.length, neu: false, basis: 0, ab: z.tag };
+    if (!voll) z.bauten.push({ ...z.bauten.find(b => b.art === 'stall'), id: 'b90', x: 20, ok: true, arbeit: undefined }); while (z.pferde.length < boxen(z) - (voll ? 0 : 1)) z.pferde.push(neuesPferd(z)); return z; };
+  const dran = z => { for (let n = 0, x; (x = naechsteSzene(z)) && x.id[0] !== 'w' && n++ < 20;) ja(z, 'szene', x.id); return winterSzene(z); }, lies = z => { const l = []; for (let x; (x = dran(z));) { assert(!/[–—{}]/.test(x.titel + x.text + x.antworten.join('')), x.titel); assert(x.text.length > 240 && x.text.length < 470, x.titel + ': ' + x.text.length); if (angeschlossen) assert.equal(naechsteSzene(z)?.id, x.id); ja(z, 'szene', x.id); assert(m(z, 'szene', x.id).f, 'doppelt gelesen'); l.push(+x.id[1]); } return l; };
+  const nacht = z => { z.min = 1200; ja(z, 'schlaf'); if (z.ereignis) m(z, 'ereignis', 0); z.heu = 60; for (const p of z.pferde) { Object.assign(p.bed, bed(90, 90, 90, 50, 80, 95)); p.hufe = 90; } };
+
+  { const z = hof(); z.umschlag.teil--; for (let i = 0; i < 4; i++) { assert(!dran(z), 'zu früh'); z.tag++; } assert(m(z, 'szene', 'w0').f && m(z, 'szene', 'w3').f); }
+  // Der ganze Weg: lesen, üben, schlafen. Auch schlecht gespielt kommt das Ende
+  const weg = g => { const z = hof(); assert.equal(lies(z).length, 0); nacht(z); assert.equal(lies(z).length, 0); nacht(z); const start = z.tag, folge = lies(z); assert.deepEqual([...folge], [0]); assert.equal(lies(z).length, 0); assert(/Box ist frei/.test(winterAufgabe(z).text)); const jeTag = [];
+    while (z.winter.teil < WINTER.length - 1) { assert(z.tag - start < 16, 'hängt bei ' + z.winter.teil); nacht(z); const n = folge.length; folge.push(...lies(z)); const p = winterKind(z); assert(p && istFohlen(p) || p?.schule); for (let k = 0; k < 2 && !p.schule.talent; k++) { ja(z, 'schule', p.id, schulStufe(p), 'sanft', g); folge.push(...lies(z)); } jeTag.push(folge.length - n); if (z.winter.teil < 6) assert(winterAufgabe(z).text); }
+    assert.deepEqual([...folge], [0, 1, 2, 3, 4, 5, 6]); assert(Math.max(...jeTag) <= 2, 'zu viel auf einmal: ' + jeTag); assert.equal(winterSzene(z), undefined); assert.equal(winterAufgabe(z), null); assert(winterZiel(z)[0].ok); const p = winterKind(z); return { tage: z.tag - start + 1, p, z }; };
+  const wege = [0, .5, 1].map(weg); for (const w of wege) assert(w.tage <= 12, 'dauert ' + w.tage);
+  // Das Fohlen steht neben Rosalie, sie hilft mit, und niemand verliert sein Pferd
+  { const z = hof(), da = z.pferde.map(p => p.id); nacht(z); nacht(z); lies(z); nacht(z); lies(z); const p = winterKind(z); assert(p.name === 'Krokus' && p.fohlen === 10); assert.equal(schulHelfer(z, p).mutter?.id, 'p1'); for (const id of da) assert(pferd(z, id)); assert(z.pferde.length <= boxen(z)); assert(boxBau(z)[z.pferde.indexOf(p)]);
+    ja(z, 'tauf', p.id, 'Flocke'); assert.equal(winterText(z, '{p} und {r}'), 'Flocke und Rosalie'); if (angeschlossen) { assert(m(z, 'verkauf', p.id).f); assert(m(z, 'anbieten', p.id, 500).f); assert(pferd(z, p.id)); }
+    const y = ladeStand(JSON.stringify(z)); assert(y); assert.deepEqual(JSON.parse(JSON.stringify(y.winter)), JSON.parse(JSON.stringify(z.winter))); assert.equal(pferd(y, p.id).schule.amme, 'p1');
+    // Ein beschädigter Stand ohne das Fohlen läuft trotzdem bis zum Ende
+    y.pferde = y.pferde.filter(q => q.id !== p.id); assert.deepEqual([...lies(y)], [2, 3, 4, 5, 6]);
+    for (const [w, soll] of [['x', undefined], [{ teil: 'a', ab: 1 }, undefined], [{ teil: 99, ab: 3, p: '<b>' }, { teil: 6, ab: 3 }], [null, undefined]]) { const k = winterLaden({ winter: w }); assert.deepEqual(JSON.parse(JSON.stringify(k)).winter, soll); } }
+  // Ohne freie Box wartet Dr. Aydin, nach zwei Tagen gibt es einen Rat
+  { const z = hof(1); nacht(z); nacht(z); assert.deepEqual([...lies(z)], [0]); for (let i = 0; i < 4; i++) nacht(z); assert.equal(lies(z).length, 0); assert(winterAufgabe(z).tipp && winterAufgabe(z).ist === 0); z.bauten.push({ ...z.bauten.find(b => b.art === 'stall'), id: 'b91', x: 20, ok: true, arbeit: undefined }); assert.deepEqual([...lies(z)], [1]); }
+  return 'Kapitel 10: sieben Teile, Tage bei Güte 0/.5/1: ' + wege.map(w => w.tage).join('/') + ', Ende mit ' + TALENTE[wege[2].p.schule.talent].name + (angeschlossen ? '' : ' (ohne Verkaufssperre, die kommt mit den Anschlüssen)');
+})()`));

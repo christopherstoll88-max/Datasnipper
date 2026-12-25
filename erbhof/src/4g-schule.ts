@@ -43,3 +43,8 @@ function schulFest(s: Spielstand, p: Pferd, w: unknown, zeige: (o: { wer?: strin
   const q = w as { talent?: TalentId } | undefined; if (!q?.talent) return; const t = TALENTE[q.talent];
   zeige({ titel: `${p.name} hat ausgelernt`, html: `<div class="held weide">${pferdImg(p, 'freiganz')}<div><b>${t.name}</b><p>${p.name} ist ${p.charakter} geworden.</p></div></div><p>${t.info} Alle sechs Hufeisen glänzen. ${p.fohlen ? 'Morgen früh ist die Kinderbox zu klein.' : ''}</p>`, knoepfe: [['Gut gemacht', () => { }]] });
 }
+/** Kapitel 10 in den Zielen und bei den Geschichten. */
+function winterKarte(s: Spielstand): string {
+  const a = winterAufgabe(s); if (!a) return ''; const u = winterStand(s), t = WINTER[u.teil], p = winterKind(s);
+  return `<ul class="kat"><li>${kopfImg(t.wer)}<div><b>Kapitel 10: ${KAPITEL[10]}</b><p>Teil ${u.teil + 1} von ${WINTER.length}</p><p><b>${a.text}</b></p>${a.soll > 1 ? fort(a.ist, a.soll) : ''}${a.tipp ? `<p class="gut">${a.tipp}</p>` : ''}${p && inSchule(p) ? knopf(`schule:${p.id}`, 'Zur Schultafel', '', null, 'gelbk') : ''}</div></li></ul>`;
+}
