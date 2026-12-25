@@ -39,7 +39,7 @@ function landKloetze(s: Spielstand): Klotz[] {
 /** Wegweiser an den Abzweigen: Standort und wohin die Bretter zeigen. */
 const WEGWEISER: { x: number; z: number; bretter: [string, number][] }[] = [
   { x: 57.6, z: 13.1, bretter: [['Dorf', 1.1], ['Erbhof', 3.14]] }, { x: -9.4, z: 13.0, bretter: [['Schloss', 1.55], ['Buchenwald', 2.0], ['Erbhof', 0]] }, { x: -54.5, z: 13.0, bretter: [['Steg', 1.6], ['Erbhof', 0]] },
-  { x: 25.6, z: 16.3, bretter: [['Alte Warte', -1.5], ['Erbhof', 2.9]] }, { x: 67.7, z: 1.2, bretter: [['Auen', -.5], ['Dorf', 1.571], ['Erbhof', -2.1]] }, { x: 64.5, z: -9.2, bretter: [['Schloss', 2.95], ['Dorf', 1.571]] }, { x: 67.7, z: -9.4, bretter: [['Schilfpfad', -.1]] },
+  { x: 25.5, z: 17.5, bretter: [['Alte Warte', -1.5], ['Erbhof', 2.9]] }, { x: 67.7, z: 1.2, bretter: [['Auen', -.5], ['Dorf', 1.571], ['Erbhof', -2.1]] }, { x: 64.5, z: -9.2, bretter: [['Schloss', 2.95], ['Dorf', 1.571]] }, { x: 67.7, z: -9.4, bretter: [['Schilfpfad', -.1]] },
   { x: -8.6, z: -9.0, bretter: [['Schloss', 1.2], ['Buchenwald', 2.7]] }, { x: -37.4, z: -25.6, bretter: [['Waldrunde', 2.7], ['Schloss', -.5]] }, { x: 112.4, z: 12.9, bretter: [['Auen', 2.3], ['Dorf', 3.14]] },
 ];
 interface Zaun3 { x: number; z: number; l: number; dreh: number }
@@ -52,7 +52,7 @@ let zaunCache: Zaun3[] | null = null;
 function zaunListe(): Zaun3[] {
   if (zaunCache) return zaunCache; const l: Zaun3[] = zaunCache = [], frei = (x: number, z: number) => hofAbstand(x, z) > 8 && dorfAbstand(x, z) > 19 && ortAbstand(WALD_ORT, x, z) > 22 && neuWegAbstand(x, z) > 1 && Math.abs(z - STRASSE_Z) > 1.3 && wegAbstand(x, z) > 2.5 && Math.abs(z - flussZ(x)) > flussBreit(x) + 1.4 && ortAbstand(WARTE_ORT, x, z) > 9 && istFrei(x, z, .5) && !WEGWEISER.some(w => Math.hypot(w.x - x, w.z - z) < 1.6) && Math.abs(hoehe(x + .8, z) - hoehe(x - .8, z)) < .9;
   const lauf = (p: Ort[], ab: number, von: number, bis: number) => { let s = 0; for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L; for (let k = Math.max(0, Math.ceil((von - s) / 1.6)); (k + 1) * 1.6 < L && s + (k + 1) * 1.6 < bis; k++) { const t = (k + .5) * 1.6 / L, x = misch(ax, bx, t) + nx * ab, z = misch(az, bz, t) + nz * ab; if (frei(x, z)) l.push({ x, z, l: 1.6, dreh: Math.atan2(-(bz - az), bx - ax) }); } s += L; } };
-  const weg = (id: string) => WEGE.find(w => w.id === id)!.p; lauf(weg('strasse'), -1.55, 27, 46); lauf(weg('strasse'), 1.6, 58, 66); lauf(weg('strasse'), 1.55, 118, 131); lauf(weg('strasse'), -1.6, 146, 160); lauf(weg('strasse'), 1.6, 172, 186); lauf(weg('furt'), 1.35, 1.5, 9); lauf(weg('dorf'), -1.7, 2, 11); lauf(weg('auen'), -1.5, 3, 15); lauf(weg('ufer'), 1.5, 22, 33); lauf(weg('warte'), 1.45, 3, 12); lauf(weg('steg'), -1.4, 2, 11); return l;
+  const weg = (id: string) => WEGE.find(w => w.id === id)!.p; lauf(weg('strasse'), -1.55, 27, 46); lauf(weg('strasse'), 1.55, 118, 131); lauf(weg('strasse'), -1.6, 146, 160); lauf(weg('strasse'), 1.6, 172, 186); lauf(weg('furt'), 1.35, 1.5, 9); lauf(weg('dorf'), -1.7, 2, 11); lauf(weg('auen'), -1.5, 3, 15); lauf(weg('ufer'), 1.5, 22, 33); lauf(weg('warte'), 1.45, 3, 12); lauf(weg('steg'), -1.4, 2, 11); return l;
 }
 
 // ---------------------------------------------------------------- Bilder der Hindernisse und Orte
