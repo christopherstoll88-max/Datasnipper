@@ -42,7 +42,7 @@ function hoehe(x: number, z: number): number {
   const dd = Math.hypot(x - DORF_ORT[0], z - DORF_ORT[1]), dw = Math.hypot(x - WARTE_ORT[0], z - WARTE_ORT[1]); if (dd < 30) h = misch(DORF_Y, h, glatt(18, 30, dd)); if (dw < 17) h += 4.6 * glatt(17, 6, dw);
   // Umfriedete Orte liegen auf einer kleinen Terrasse
   for (const [ox, oz, oh] of TERRASSEN) { const d = Math.hypot(x - ox, z - oz); if (d < 10) h = misch(oh, h, glatt(5, 10, d)); }
-  h = wegBett(x, z, h, f - fb);
+  h = gleisBett(x, z, wegBett(x, z, h, f - fb));
   for (const g of GRAEBEN) { const gx = x - g.x, gz = z - g.z; if (Math.abs(gx) > g.b || Math.abs(gz) > g.b) continue; const q = Math.abs(gx * g.c - gz * g.s); if (q < GRABEN_R) h -= .52 * (.5 + .5 * Math.cos(q / GRABEN_R * Math.PI)) * glatt(g.b / 2 + .6, g.b / 2 - .6, Math.abs(gx * g.s + gz * g.c)); }
   if (f < fb + .3) { let bett = fb > 2.6 ? misch(-.75, -.5, glatt(2.6, 4, fb)) : -.75; for (const [fx, b] of FURTEN) if (Math.abs(x - fx) < b + 1.2) bett = misch(-.42, bett, glatt(b, b + 1.2, Math.abs(x - fx))); h = misch(bett, h, glatt(.7, 2.6, f * 2.6 / (fb + .3)));
     const di = Math.hypot(x - INSEL_ORT[0], z - INSEL_ORT[1]); if (di < 5.4) { const fu = INSELFURT, c = Math.cos(fu.dreh), s = Math.sin(fu.dreh), quer = Math.abs((x - fu.x) * s + (z - fu.z) * c), tief = misch(-.52, -.95, Math.min(1, glatt(.7, 1.5, quer) + glatt(INSEL_ORT[1] + .6, INSEL_ORT[1] - .6, z))); h = Math.min(h, misch(tief, h, glatt(4.2, 5.4, di))); h = misch(.12, h, glatt(1.7, 2.9, di)); } }
