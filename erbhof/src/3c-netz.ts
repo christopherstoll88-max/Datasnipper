@@ -6,7 +6,7 @@
 /** Ein anderer Hof, der gerade unterwegs ist, in Weltkoordinaten. t ist die Uhr des Absenders in ms, nur ihre Abstände zählen. */
 interface PlatzGast { id: string; name: string; bild: Karte['bild']; pferd: Karte['pferde'][number] | null; x: number; z: number; blick: number; gang: Gangart; reitet: boolean; satz: number; seit: number; t?: number }
 interface Konto { id: string; name: string; notfall?: string }
-type Neu = { name: string; haar: string; haut: string; pw?: string };
+type Neu = { name: string; haar: string; haut: string; figur?: Partial<FigurWahl> & { jacke?: string }; pw?: string };
 interface Netz {
   art: 'server' | 'artifact' | 'lokal'; ich: string; testshop: boolean; lage: 'gut' | 'wartet' | 'weg'; post: Brief[]; tal: Tal; konto: boolean;
   /** Der Server hat einen anderen Stand als dieses Gerät. */
@@ -102,7 +102,7 @@ class Mitreiter {
 class LokalNetz implements Netz {
   art: Netz['art'] = 'lokal'; ich = 'ich'; testshop = true; lage: Netz['lage'] = 'weg'; post: Brief[] = []; tal: Tal = LEERES_TAL; konto = false; beiErsatz: Netz['beiErsatz'] = () => { }; beiPost = () => { }; beiTal = () => { }; beiPlatz: Netz['beiPlatz'] = () => { }; protected neues = 0;
   async lade(): Promise<Spielstand | null> { const t = speicher.hol(KEY); return t ? ladeStand(t) : null; }
-  async neu(n: Neu): ReturnType<Netz['neu']> { const s = neuesSpiel(n.name, n.haar, n.haut); speicher.setz(KEY, JSON.stringify(s)); return { stand: s }; }
+  async neu(n: Neu): ReturnType<Netz['neu']> { const s = neuesSpiel(n.name, n.haar, n.haut, n.figur); speicher.setz(KEY, JSON.stringify(s)); return { stand: s }; }
   async anmelden(_n: string, _p: string, _c?: string): Promise<{ fehler?: string; notfall?: string }> { return { fehler: 'Hier gibt es keine Konten.' }; }
   abmelden() { }
   nimm(_b: Befehl, _s: Spielstand) { this.neues++; }
@@ -195,7 +195,7 @@ class ArtifactNetz extends LokalNetz {
     try { const m = JSON.parse(speicher.hol(KEY + '_netz') || 'null') as { ich: string; nr: number; spiel: string; seit?: number; stand: Spielstand } | null; if (m?.ich === this.ich && m.spiel === this.spiel && (m.seit || 0) === this.seit && m.nr > this.nr) { const l = ladeStand(JSON.stringify(m.stand)); if (l) { s = l; this.nr = m.nr; } } } catch { /* Spiegel unlesbar: der Stand aus der Datenbank gilt */ }
     if (!s && !d) { const alt = await super.lade(); if (alt) { s = alt; this.spiel = zufallsId(); this.neues++; } } return s;
   }
-  async neu(n: Neu): ReturnType<Netz['neu']> { const s = neuesSpiel(n.name, n.haar, n.haut); this.spiel = zufallsId(); this.nr = 0; this.neues = 1; this.verdraengt = false; await this.raus(s, true); return { stand: s }; }
+  async neu(n: Neu): ReturnType<Netz['neu']> { const s = neuesSpiel(n.name, n.haar, n.haut, n.figur); this.spiel = zufallsId(); this.nr = 0; this.neues = 1; this.verdraengt = false; await this.raus(s, true); return { stand: s }; }
   nimm(b: Befehl, s: Spielstand) {
     this.neues++; if (b[0] === 'gruss') { this.gruesse.push({ id: zufallsId(), an: b[1] as string, art: b[2] as string, von: s.name }); if (this.gruesse.length > 40) this.gruesse.shift(); void this.db.doc('gruesse/' + this.ich).set({ l: this.gruesse }).catch(() => { }); }
     if (b[0] === 'zurueck' || b[0] === 'anbieten') this.karteAlt = '';

@@ -107,7 +107,7 @@ let platzNeu = false, platzNr = 0; setInterval(() => {
 const nurText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '', farbe = (c, d) => /^#[0-9a-f]{6}$/i.test(c) ? c : d;
 const anmeldung = id => { const m = randomBytes(32).toString('base64url'); Q.sitzungNeu.run(hash(m), id, jetzt()); return m; };
 const pruefePw = pw => { if (typeof pw !== 'string' || pw.length < 8 || pw.length > 200) throw new Nein(400, 'Das Passwort braucht mindestens 8 Zeichen.'); return pw; };
-const neuerHof = (id, name, d) => { const o = { id, s: ladeStand(JSON.stringify(neuesSpiel(name, farbe(d.haar, '#8a4b24'), farbe(d.haut, '#eebf9b')))), nr: 0, lauf: null, guthaben: GUTHABEN_START, uhr: jetzt(), benutzt: jetzt() }; offen.set(id, o); sichere(o); return o; };
+const neuerHof = (id, name, d) => { const o = { id, s: ladeStand(JSON.stringify(neuesSpiel(name, farbe(d.haar, '#8a4b24'), farbe(d.haut, '#eebf9b'), d.figur && typeof d.figur === 'object' ? d.figur : undefined))), nr: 0, lauf: null, guthaben: GUTHABEN_START, uhr: jetzt(), benutzt: jetzt() }; offen.set(id, o); sichere(o); return o; };
 const wege = {
   'GET da': () => ({ spiel: 'erbhof', testshop: TESTSHOP, hoefe: karten.size }),
   'POST konto': async (d, _k, ip) => {

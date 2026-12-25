@@ -1,0 +1,23 @@
+// Klickt die ganze Auswahl der eigenen Figur an: erst beim Anlegen des Hofs, dann im Menü. Schmalstes Handy, 360 mal 640.
+import { auf } from './lauf.mjs'; let schlecht = 0, gut = 0; const pruef = (n, ok, was = '') => { if (ok) gut++; else schlecht++; if (!ok || was) console.log(`${ok ? 'gut     ' : 'SCHLECHT'} ${n}${was ? ': ' + was : ''}`); };
+const a = await auf({ datei: true, handy: true, w: 360, h: 640, grafik: 'niedrig', spar: 60 }), { p } = a;
+try {
+  await p.waitForSelector('#name', { timeout: 60000 });
+  const klick = k => p.evaluate(k => { const b = [...document.querySelectorAll('[data-a]')].find(q => q.dataset.a === k); if (!b) return 'fehlt'; if (b.disabled) return 'gesperrt'; b.click(); return ''; }, k), an = k => p.evaluate(k => [...document.querySelectorAll('[data-a]')].find(q => q.dataset.a === k)?.getAttribute('aria-pressed') === 'true', k);
+  /** Alle Kacheln und Farben eines Fachs drücken, jede muss danach als gewählt dastehen. Dazu Größe zum Antippen und kein Querlauf. */
+  const fach = async (f, wo) => {
+    const g = await klick('wahl:figurfach:' + f); await p.waitForTimeout(60); const l = await p.evaluate(w => [...document.querySelectorAll(`${w} [data-a^="figur:"],${w} [data-a^="hut:"],${w} [data-a^="farbe:jacke"]`)].filter(b => !b.disabled).map(b => { const r = b.getBoundingClientRect(); return [b.dataset.a, r.width, r.height, b.getAttribute('aria-label') || b.innerText]; }), wo);
+    const klein = l.filter(x => x[1] < 34 || x[2] < 40), stumm = l.filter(x => !x[3]); let aus = []; for (const [k] of l) { const r = await klick(k); if (r || !await an(k)) aus.push(k + ' ' + r); }
+    const quer = await p.evaluate(w => { const e = document.querySelector(w); return e.scrollWidth - e.clientWidth; }, wo); pruef(`${wo} ${f}`, !g && l.length > 1 && !aus.length && !klein.length && !stumm.length && quer <= 1, `${l.length} Knöpfe${aus.length ? ', ohne Wirkung ' + aus : ''}${klein.length ? ', zu klein ' + klein.map(x => x.slice(0, 3).join(' ')) : ''}${quer > 1 ? ', läuft quer ' + quer : ''}`);
+  };
+  await p.fill('#name', 'Greta'); pruef('Würfeln', !await klick('figur:zufall')); pruef('Auswahl geht auf', !await klick('start:figur')); await p.waitForTimeout(200);
+  for (const f of ['haare', 'gesicht', 'oben', 'unten', 'groesse']) await fach(f, '.figurwahl'); await klick('wahl:figurfach:haare'); await klick('figur:frisur:bob'); await klick('figur:haar:#b8502a'); await klick('wahl:figurfach:oben'); await klick('figur:oben:hoodie'); await klick('figur:jacke:#e0559a');
+  pruef('Knopf bleibt im Bild', await p.evaluate(() => { const r = document.querySelector('#startform>.gelbk').getBoundingClientRect(); return r.bottom <= innerHeight && r.top > 0; })); for (let i = 0; i < 8; i++) await klick(`wahl:figurdreh:${(i + 1) % 8}`);
+  await klick('start:neu'); pruef('Name bleibt stehen', await p.inputValue('#name') === 'Greta'); await p.evaluate(() => document.querySelector('#startform>.gelbk').click()); await p.waitForFunction(() => document.body.classList.contains('spielt'), null, { timeout: 20000 }); await p.waitForTimeout(600);
+  const lies = () => p.evaluate(() => JSON.parse(localStorage.getItem('erbhof_v1'))); let s = await lies(); pruef('Der Hof beginnt mit dieser Figur', s?.figur?.frisur === 'bob' && s.figur.oben === 'hoodie' && s.haar === '#b8502a' && s.jacke === '#e0559a' && s.hat.length === 3, JSON.stringify(s?.figur));
+  // Nach der Einführung im Menü
+  await a.zu(); s.tut = 99; s.gold = 3; s.huete = ['stroh', 'krone']; s.tag = 3; const b = await auf({ datei: true, handy: true, w: 360, h: 640, grafik: 'niedrig', spar: 60, stand: JSON.stringify(s) }); a.zu = b.zu; const q = b.p; await q.waitForSelector('[data-a="weiter"]', { timeout: 60000 }); await q.evaluate(() => document.querySelector('[data-a="weiter"]').click()); await q.waitForTimeout(800);
+  for (let i = 0; i < 8; i++) if (await q.evaluate(() => { const d = document.querySelector('#dialog'); if (d.hidden) return false; d.querySelector('[data-d]').click(); return true; })) await q.waitForTimeout(200);
+  p.evaluate = q.evaluate.bind(q); p.waitForTimeout = q.waitForTimeout.bind(q); await klick('blatt:menue'); await q.waitForTimeout(200); for (const f of ['haare', 'gesicht', 'oben', 'unten', 'groesse', 'hut']) await fach(f, '#blatt .rumpf');
+  a.fehler.push(...b.fehler);
+} catch (e) { schlecht++; console.log('ABBRUCH', e.message.slice(0, 300)); } if (a.fehler.length) { schlecht++; console.log(a.fehler.slice(0, 5).join('\n')); } await a.zu(); console.log(schlecht ? schlecht + ' Fehler' : `Figurblatt in Ordnung, ${gut} Prüfungen`); process.exit(schlecht ? 1 : 0);
