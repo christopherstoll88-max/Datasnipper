@@ -8,19 +8,26 @@ const WELTLICHT = {
   uWK: { value: null as THREE.Texture | null }, uWZ: { value: new THREE.Vector2() }, uWS: { value: 0 },
   /** Wind: Richtung x und z, Stärke mit Böen (Sturm über 1), zurückgelegter Weg. Geschrieben wird er in 2n-wind. */
   uWind: { value: new THREE.Vector4(.92, .38, .2, 0) },
+  /** Nebel im Flusstal: Stärke, Weg der Schwaden, dazu y der Wasserfläche. Geschrieben wird er in 2n-wind. */
+  uSchw: { value: new THREE.Vector3(0, 0, -.3) },
 };
 /** Derselbe Wert unter dem Namen des Wetters, damit ihn auch Stoffe finden, die nur WETTERWERT einbinden. */
 Object.assign(WETTERWERT, { uWind: WELTLICHT.uWind });
 /** boeBei: wie stark die Bö gerade an dieser Stelle drückt, 0 bis 1. Böen laufen mit dem Wind durchs Tal. windLokal: Windrichtung im Raum einer gedrehten Pflanze. */
 const WIND_GLSL = 'uniform vec4 uWind;float boeBei(vec2 p){float a=dot(p,uWind.xy)-uWind.w,b=dot(p,vec2(-uWind.y,uWind.x));return clamp((.5+.5*sin(a*.23+sin(b*.14+uWind.w*.02)*1.7))*(.62+.38*sin(a*.07+b*.05+2.))+.12*sin(a*.9+b*.4),0.,1.);}\n#ifdef USE_INSTANCING\nvec3 windLokal(){vec3 l=(vec4(uWind.x,0.,uWind.y,0.)*instanceMatrix).xyz;return l/max(length(l),.001);}\n#else\nvec3 windLokal(){return vec3(uWind.x,0.,uWind.y);}\n#endif\n';
-const WELT_GLSL = `uniform vec4 uLP[${LAMPEN_ZAHL}];uniform vec3 uLF[${LAMPEN_ZAHL}];uniform float uLN,uDunst,uDunstA;uniform vec3 uSV,uSN,uDunstF;uniform sampler2D uWK;uniform vec2 uWZ;uniform float uWS;`;
+/** Nebel über dem Fluss: vom Boden aus, über dem Wasser am dichtesten, in Schwaden. Der Sehstrahl wird auf den Streifen um den Fluss gekürzt und dort an fünf Stellen befragt. Liefert, wie viel er verdeckt. */
+const TAL_GLSL = `uniform vec3 uSchw;float talNebel(vec3 a,vec3 b){vec3 r=b-a;float za=a.z+5.-a.x*.03,zr=r.z-r.x*.03,t0=0.,t1=1.;if(abs(zr)>.001){float u=(-19.-za)/zr,v=(19.-za)/zr;t0=clamp(min(u,v),0.,1.);t1=clamp(max(u,v),0.,1.);}else if(abs(za)>19.)return 0.;
+ float yr=r.y,yo=uSchw.z+5.5;if(a.y>yo){if(yr>=0.)return 0.;t0=max(t0,(yo-a.y)/yr);}if(t1<=t0)return 0.;float l=min((t1-t0)*length(r),90.),s=0.;t1=t0+l/length(r);
+ for(int i=0;i<5;i++){vec3 p=a+r*mix(t0,t1,(float(i)+.5)*.2);float d=p.z+5.-sin(p.x*.13+1.)*1.6-p.x*.03,h=max(p.y-uSchw.z,0.),n=sin(p.x*.31-uSchw.y*.6+sin(p.z*.37+uSchw.y*.23)*1.9)*sin(p.z*.43-p.x*.17+1.7)+.5*sin(p.x*.83-uSchw.y+p.z*.6+p.y*1.3);s+=(exp(-d*d*.028-h*.95)+.3*exp(-d*d*.007-h*1.5))*max(.62+.42*n,.06);}
+ return 1.-exp(-s*.2*l*.3*uSchw.x);}`;
+const WELT_GLSL = `uniform vec4 uLP[${LAMPEN_ZAHL}];uniform vec3 uLF[${LAMPEN_ZAHL}];uniform float uLN,uDunst,uDunstA;uniform vec3 uSV,uSN,uDunstF;uniform sampler2D uWK;uniform vec2 uWZ;uniform float uWS;` + TAL_GLSL;
 /** Wolkenschatten: das Sonnenlicht wird schwächer, wo eine Wolke darüber zieht. */
 const SCHATTEN_GLSL = THREE.ShaderChunk.lights_fragment_begin.replace('IncidentLight directLight;', 'IncidentLight directLight;float wsch=1.;if(uWS>0.){vec2 wq=(cameraPosition+(-vViewPosition)*mat3(viewMatrix)).xz;wsch=1.-uWS*smoothstep(.5,.66,texture2D(uWK,wq*.0098+uWZ).a);}').split('getDirectionalLightInfo( directionalLight, directLight );').join('getDirectionalLightInfo( directionalLight, directLight );directLight.color*=wsch;');
 const LAMPEN_GLSL = `if(uLN>0.){vec3 lg=vec3(0.);for(int i=0;i<${LAMPEN_ZAHL};i++){vec3 ld=uLP[i].xyz+vViewPosition;float lq=dot(ld,ld),la=max(0.,1.-lq/(uLP[i].w*uLP[i].w));if(la>0.)lg+=uLF[i]*la*la/(.85+lq)*max(dot(normal,ld)*inversesqrt(lq)*.72+.28,0.);}reflectedLight.directDiffuse+=lg*uLN*diffuseColor.rgb;}`;
 /** Ferne in der Farbe des Himmels, vor der Sonne wärmer, dazu Dunst, der am Boden liegt. */
 const DUNST_GLSL = `#ifdef USE_FOG
  {vec3 wv=-vViewPosition;float wd=length(wv),wy=dot(viewMatrix[1].xyz,wv-viewMatrix[3].xyz),wf=smoothstep(fogNear,fogFar,vFogDepth);float du=uDunst*(1.-exp(-max(wd-uDunstA,0.)*.045))*exp(-max(wy+.3,0.)*.5);
- vec3 wc=mix(fogColor,uSN,pow(max(dot(wv/wd,uSV),0.),5.)*.55);gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,wc,wf),uDunstF,clamp(du,0.,.9));}
+ vec3 wc=mix(fogColor,uSN,pow(max(dot(wv/wd,uSV),0.),5.)*.55);gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,wc,wf),uDunstF,clamp(du,0.,.9));if(uSchw.x>.01){vec3 tc=mix(uDunstF,uSN,pow(max(dot(wv/wd,uSV),0.),4.)*.4);gl_FragColor.rgb=mix(gl_FragColor.rgb,tc,talNebel(cameraPosition,cameraPosition+wv*mat3(viewMatrix))*.94);}}
 #endif`;
 /** Fahnen: Ecken mit u ab 1000 (Vorderseite) oder 2000 (Rückseite) hängen am Mast, der Rest von u ist ihr Abstand davon. Bei Flaute hängen sie, im Wind stehen sie und schlagen. Siehe fahnenUv. */
 const FAHNEN_GLSL = `if(uv.x>=1000.){float se=uv.x>=2000.?-1.:1.,fd=mod(uv.x,1000.);vec3 fr=normalize(cross(vec3(0.,1.,0.),objectNormal))*se,ma=transformed-fr*fd,mw=(modelMatrix*vec4(ma.x,0.,ma.z,1.)).xyz,wl=normalize((vec4(uWind.x,0.,uWind.y,0.)*modelMatrix).xyz);float kr=uWind.z*(.55+.75*boeBei(mw.xz)),ha=mix(1.25,.05,smoothstep(.02,.55,kr)),ph=fd*8.-uZeit*(4.+7.*min(kr,1.5))+mw.x*3.;vec3 qu=cross(wl,vec3(0.,1.,0.));transformed=ma+wl*fd*cos(ha)-vec3(0.,fd*sin(ha),0.)+(qu*sin(ph)+vec3(0.,.35*sin(ph*.7+1.),0.))*fd*(.1+.1*min(kr,1.2));
@@ -73,8 +80,8 @@ const wasserStoffe = new Map<string, THREE.ShaderMaterial>();
 /** Fluss mit Strömung, Tiefe und Schaum am Ufer; Teich mit stehenden Wellen. Beide spiegeln, was darüber liegt. */
 function wasserStoff(art: 'fluss' | 'teich'): THREE.ShaderMaterial {
   let m = wasserStoffe.get(art); if (m) return m; const fluss = art === 'fluss';
-  m = new THREE.ShaderMaterial({ transparent: fluss, uniforms: { ...SPIEGEL, ...WETTERWERT }, vertexShader: (fluss ? 'attribute float tiefe;varying float vT;' : 'varying float vR;') + 'varying vec3 p;void main(){' + (fluss ? 'vT=tiefe;' : 'vR=min(uv.y*1e3,1.);') + 'vec4 q=modelMatrix*vec4(position,1.);p=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
-    fragmentShader: `${fluss ? 'varying float vT;' : '/* 0 am Rand, 1 in der Mitte: f.dreh legt die Höhe der flachen Scheibe in uv ab */varying float vR;'}varying vec3 p;uniform sampler2D uSp;uniform mat4 uSpM;uniform float uSpAn,uSpY,uZeit,uSchnee,uNass,uHell,uNebN,uNebW;uniform vec3 uSo,uSoF,uOb,uUn,uNebF;${FLACH_GLSL}${EIS_GLSL}
+  m = new THREE.ShaderMaterial({ transparent: fluss, uniforms: { ...SPIEGEL, ...WETTERWERT, uSchw: WELTLICHT.uSchw, uDunstF: WELTLICHT.uDunstF }, vertexShader: (fluss ? 'attribute float tiefe;varying float vT;' : 'varying float vR;') + 'varying vec3 p;void main(){' + (fluss ? 'vT=tiefe;' : 'vR=min(uv.y*1e3,1.);') + 'vec4 q=modelMatrix*vec4(position,1.);p=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
+    fragmentShader: `${fluss ? 'varying float vT;' : '/* 0 am Rand, 1 in der Mitte: f.dreh legt die Höhe der flachen Scheibe in uv ab */varying float vR;'}varying vec3 p;uniform sampler2D uSp;uniform mat4 uSpM;uniform float uSpAn,uSpY,uZeit,uSchnee,uNass,uHell,uNebN,uNebW;uniform vec3 uSo,uSoF,uOb,uUn,uNebF,uDunstF;${TAL_GLSL}${FLACH_GLSL}${EIS_GLSL}
     float hh(vec2 q){float T=uZeit;return ${fluss ? 'ns2(q*vec2(1.1,2.6)+vec2(-T*.5,T*.2))*.6+ns2(q*vec2(3.1,6.)+vec2(-T*1.1,-T*.3))*.28+ns2(q*vec2(9.,14.)+vec2(-T*1.7,T*.5))*.12' : 'ns2(q*2.2+vec2(T*.22,-T*.17))*.5+ns2(q*5.+vec2(-T*.3,T*.26))*.3+ns2(q*13.+vec2(T*.5,T*.4))*.2'};}
     void main(){vec2 q=p.xz;float e=.03,h=hh(q),k=${fluss ? '.10' : '.055'}*(1.+uNass*.8)*(1.-uSchnee*.85)/(1.+max(0.,length(cameraPosition-p)-9.)*.055);vec3 n=normalize(vec3((h-hh(q+vec2(e,0.)))/e*k,1.,(h-hh(q+vec2(0.,e)))/e*k)),v=normalize(cameraPosition-p);
     ${fluss ? 'float ti=smoothstep(.12,.44,vT+(ns2(q*2.)-.5)*.1),wt=vT+(ns2(q*1.3)-.5)*.05+sin(uZeit*.8+q.x*1.7+ns2(q)*5.)*.012*(1.-uSchnee);' : 'float ti=.7,ab=0.;'}
@@ -85,7 +92,7 @@ function wasserStoff(art: 'fluss' | 'teich'): THREE.ShaderMaterial {
       // Der Fluss friert vom Ufer her zu, in der Strömung und an der Furt bleibt eine Rinne offen
       ? 'float fu=smoothstep(5.5,2.5,abs(p.x+10.)),st=smoothstep(74.,86.,p.x)*smoothstep(112.,104.,p.x),kante=vT+(ns2(q*vec2(1.1,1.6))-.5)*.16+(ns2(q*5.)-.5)*.05;float dick=mix(mix(.24,.08,fu),2.,st);eis=uSchnee*smoothstep(dick+.012,dick-.012,kante);c=mix(c,vec3(.9,.95,.98)*uHell,uSchnee*smoothstep(.03,.0,abs(kante-dick-.006))*.8*na);if(eis>0.)c=mix(c,eisFarbe(q,hi,1.-smoothstep(.05,.3,vT),na)*uHell,eis*.96);'
       : 'eis=uSchnee;c=mix(c,eisFarbe(q*1.5,hi,smoothstep(.36,.0,vR),na)*vec3(.72,.77,.85)*uHell,eis*.97);'}}
-    float d=length(cameraPosition-p);c=mix(c,uNebF,smoothstep(uNebN,uNebW,d));gl_FragColor=vec4(c,${fluss ? 'clamp(max(smoothstep(.0,.045,wt)*.42+smoothstep(.03,.3,wt)*.56,max(li*.8*nah,eis*smoothstep(0.,.03,wt))),0.,1.)' : '1.'});
+    float d=length(cameraPosition-p);c=mix(c,uNebF,smoothstep(uNebN,uNebW,d));if(uSchw.x>.01)c=mix(c,uDunstF,talNebel(cameraPosition,p)*.94);gl_FragColor=vec4(c,${fluss ? 'clamp(max(smoothstep(.0,.045,wt)*.42+smoothstep(.03,.3,wt)*.56,max(li*.8*nah,eis*smoothstep(0.,.03,wt))),0.,1.)' : '1.'});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }` }); m.name = 'wasser' + art; wasserStoffe.set(art, m); return m;

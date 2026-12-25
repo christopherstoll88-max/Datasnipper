@@ -7,6 +7,8 @@ class Wind {
   k = .22; private zeit = 0; private lot = new THREE.Vector3(WINDZUG.y, 0, -WINDZUG.x); private q = new THREE.Quaternion(); private eins = new THREE.Quaternion();
   /** Böen: lange Atemzüge, darauf kurze Stöße. Im Sturm reißt es dazwischen fast ab. */
   static boe(t: number, k: number): number { const lang = .5 + .5 * Math.sin(t * .31 + Math.sin(t * .13) * 2.3), kurz = .5 + .5 * Math.sin(t * 1.07 + Math.sin(t * .41) * 1.9); return misch(.82, .5, klemm(k, 0, 1)) + (.34 + .34 * k) * lang * lang + .22 * kurz * lang; }
+  /** Nebel im Flusstal: im Frühling und Herbst von der Dämmerung bis in den Vormittag, bei Regen dünner, im Sturm keiner. Am Nebeltag liegt er den ganzen Tag. */
+  nebel(jz: number, wetter: Wetter3, min: number): void { const A = SONNE_AUF[jz], t = glatt(A - 110, A - 20, min) * (1 - glatt(A + 95, A + 215, min)), u = WELTLICHT.uSchw.value; u.x = Math.max([.72, .1, .8, 0][jz] * t * { sonne: 1, wolken: .85, regen: .4, gewitter: 0, schnee: .5, nebel: 1.2 }[wetter], wetter === 'nebel' ? .6 : 0); u.y = WETTERWERT.uZeit.value * .16 + WELTLICHT.uWind.value.w * .05; }
   schritt(l: Licht, wetter: Wetter3): number {
     const t = WETTERWERT.uZeit.value, dt = klemm(t - this.zeit, 0, .1), w = WELTLICHT.uWind.value; this.zeit = t; const ziel = WINDKRAFT[wetter]; this.k += (ziel - this.k) * (dt ? 1 - Math.exp(-dt * .8) : 1); const s = this.k * Wind.boe(t, this.k); w.set(WINDZUG.x, WINDZUG.y, s, w.w + (1.4 + 13 * s) * dt);
     // Regen und Flocken treibt es schräg
