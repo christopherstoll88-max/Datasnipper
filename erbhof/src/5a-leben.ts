@@ -50,6 +50,7 @@ const liegtGerade = (q: Weidepferd) => q.ruhe === 'liegen' || q.ruhe === 'waelze
 /** Wer liegt, steht erst ordentlich auf. Liefert true, solange das dauert. */
 function aufstehen(q: Weidepferd): boolean { if (!liegtGerade(q)) return false; if (q.ruhe === 'waelzen') { if (q.tut > 10.4) return true; if (q.tut < 2) return false; q.ruhe = 'liegen'; q.tut = 9; q.dauer = 11.6; } else if (q.tut < 1.4 && q.dauer > 3) return false; else q.dauer = Math.min(q.dauer, q.tut + 2.6); return true; }
 
+const OHR = new THREE.Vector3();
 class Hofleben {
   ich = laeufer(6.5, 12.5); herde = new Map<string, Weidepferd>(); private box = new Map<string, Weidepferd>(); private team = new Map<string, Laeufer>(); private tiere = new Map<string, Laeufer & { f: TierFigur; tut: number }>(); private bahn: THREE.Group | null = null; private zahl = 0;
   constructor(public w: HofWelt) { }
@@ -72,7 +73,9 @@ class Hofleben {
     const t = boxTueren(s); s.pferde.filter(p => p.ort === 'stall').forEach((p, i) => {
       if (!t[i] || p.id === o.ohne) return; let q = this.box.get(p.id); if (!q) this.box.set(p.id, q = weidepferd(0, 0, 0, '')); const z = t[i][1] - .27 * gr(p), st = stimmungVon(p, { min: s.min, wetter: s.wetter === 'gewitter' ? 'gewitter' : 'wolken', nah: o.ohne ? 9 : Math.hypot(this.ich.x - t[i][0], this.ich.z - z) });
       if (!o.ruhe && (q.tut += dt) > q.dauer || o.halt === p.id && q.ruhe) { q.zuletzt = q.ruhe; q.ruhe = o.halt === p.id ? undefined : ruheWahl(p, st, { min: s.min, wetter: 'wolken', jz: 3, box: true, zuletzt: q.zuletzt }); const [c, d] = q.ruhe ? RUHE_DAUER[q.ruhe] : [3, 8]; q.tut = 0; q.dauer = c + Math.random() * (d - c); }
-      w.pferdStelle(p.id, pferdBild(p), t[i][0], z, -Math.PI / 2, { gang: 'steht', phase: 0, ruhe: q.ruhe, tut: q.tut, rest: q.dauer - q.tut, seit: q.ruhe ? 0 : Math.sin(zeit * .24 + i * 2) * .45, kopf: q.ruhe === 'schauen' || q.ruhe === 'flehmen' ? -.34 : -.1, stimmung: st, zu: o.ohne ? undefined : [this.ich.x, this.ich.z] }, zeit, klemm(1 - p.bed.sauber / 55, 0, 1), false, undefined, true);
+      const f = w.pferdStelle(p.id, pferdBild(p), t[i][0], z - q.z, -Math.PI / 2, { gang: 'steht', phase: 0, ruhe: q.ruhe, tut: q.tut, rest: q.dauer - q.tut, seit: q.ruhe ? 0 : Math.sin(zeit * .24 + i * 2) * .45, kopf: q.ruhe === 'schauen' || q.ruhe === 'flehmen' ? -.34 : -.1, stimmung: st, zu: o.ohne ? undefined : [this.ich.x, this.ich.z] }, zeit, klemm(1 - p.bed.sauber / 55, 0, 1), false, undefined, true);
+      // Unter dem schrägen Dach ist vorn weniger Platz: Große Pferde stehen etwas tiefer im Stroh (das verdeckt die untere Türhälfte) und so weit hinten, dass die Ohren frei bleiben
+      if (f.knochen[22]) { const tief = klemm((gr(p) - .9) * .7, 0, .15); f.position.y -= tief; let eng = -9; for (const o of [21, 22]) { f.knochen[o].updateWorldMatrix(true, false); OHR.set(0, .17, 0).applyMatrix4(f.knochen[o].matrixWorld); eng = Math.max(eng, OHR.y - f.position.y - tief - 1.31 + (OHR.z - t[i][1]) * 1.14); } const neu = q.z === 0; q.z = Math.max(1e-6, q.z + klemm(eng / 1.14 + (eng < 0 ? .03 : 0), -1, 1) * (neu ? 1 : 1 - Math.exp(-dt * (eng > 0 ? 9 : .8)))); }
     });
     // Menschen
     if (!o.ohne) w.menschStelle({ id: 'ich', bild: o.bild, x: this.ich.x, z: this.ich.z, blick: this.ich.blick, haltung: this.ich.ziel.length ? 'geht' : o.haltung, phase: this.ich.ziel.length ? this.ich.phase : zeit }, zeit);
