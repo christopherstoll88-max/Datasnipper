@@ -1,0 +1,31 @@
+// Nach und nach: Jede Neuheit wird einmal erklärt, geht erst danach auf und lässt sich über den Zeiger ausprobieren.
+// Aufruf: neues.mjs regeln | neues.mjs <hoch|quer> <teil>/<teile> [id,id…]   Bilder der Lernszenen mit BILDER=<ordner>
+import { raum } from './bot.mjs'; const [, , art = 'regeln', stueck = '1/1', nur = ''] = process.argv; let schlecht = 0;
+const pruef = (n, ok, was = '') => { if (!ok) schlecht++; console.log(`${ok ? 'gut     ' : 'SCHLECHT'} ${n}${was !== '' ? ': ' + was : ''}`); };
+/** Ein ganzes Spiel aus Befehlen. Kurz bevor eine Neuheit erklärt wird, wird der Stand festgehalten. */
+const spiel = (g, saat, tage) => JSON.parse(raum({ g, saat, tage })(`(()=>{const s=neuStart('Kim','#5a3a22','#eebf9b');s.saat=saat*7919;const L=[],p=spieler(s,g,{minAmTag:20,vorNeu:(id,stand)=>L.push([id,stand])});while(s.tag<tage)p.tag();return JSON.stringify({L,lern:p.nat.lern,offen:Object.keys(s.neues.offen),alle:NEUHEITEN.map(q=>[q.id,q.titel,q.name]),kann:s.neues.kann,stufe:s.stufe})})()`));
+if (art === 'regeln') {
+  // folgt
+} else {
+  const { auf } = await import('./lauf.mjs'), fs = await import('node:fs'), hoch = art === 'hoch', [teil, teile] = stueck.split('/').map(Number), { L, alle } = spiel(.6, 7, 100);
+  const a = await auf({ datei: true, innen: true, w: hoch ? 390 : 1280, h: hoch ? 780 : 720, handy: hoch, grafik: process.env.GUETE || 'niedrig', raff: 60, spar: 30 }), { p, fehler } = a, E = q => p.evaluate(q => window.__(q), q); p.setDefaultTimeout(20000); await p.waitForSelector('#name'); await p.evaluate(() => localStorage.setItem('erbhof_rittneu', '1')); await E(`Object.defineProperty(netz,'art',{get:()=>window.lokal?'lokal':'server'});netz.holeTal=async()=>{};netz.hof=async()=>null;netz.tal.woche=1;window.lokal=1`);
+  const kursritt = () => liste.length && akt === 'parcours'; let akt = ''; const bilder = process.env.BILDER, bild = async n => { if (!bilder) return; await p.evaluate(() => { window.alles = 1; }); await p.waitForTimeout(450); await p.screenshot({ path: `${bilder}/${n}.png` }); await p.evaluate(() => { window.alles = 0; }); };
+  const liste = nur ? L.filter(x => nur.split(',').includes(x[0])) : L.filter((_, i) => i % teile === teil - 1);
+  for (const [id, stand] of liste) {
+    await E(`window.lokal=!NEU_VON['${id}'].online`);
+    const titel = alle.find(x => x[0] === id)[1], weg = []; await p.evaluate(q => { window.standNeu = q; }, stand); await E(`dialog=false;naechste.length=0;$('dialog').hidden=true;for(const k in wahl)if(!['rate','toene','musik'].includes(k))delete wahl[k];{let q=ladeStand(window.standNeu);const dran=naechsteNeuheit(q)?.id;for(const p of q.pferde)Object.assign(p.bed,{futter:70,wasser:70,sauber:70,bewegung:50,laune:80,gesund:95,ruhe:80});if(naechsteNeuheit(q)?.id!==dran)q=ladeStand(window.standNeu);start(q)}`); let erklaert = false, fertig = false, alt = ''; akt = id; let still = 0, n = 0;
+    for (let i = 0; i < 160 && !fertig; i++) {
+      const z = await E(`(()=>{const d=document.querySelector('#dialog:not([hidden]) h2');if(d)return{art:'dialog',t:d.innerText.replace(/\\s+/g,' ')};if(mini)return{art:'mini',t:$('minititel').innerText};if(s.neues.kann.includes('${id}')&&!('${id}' in s.neues.offen))return{art:'fertig'};if(jobs.length)return{art:'job',t:jobs[0].h+jobs[0].phase};if(modus!=='hof')return{art:'modus',t:modus};const e=document.querySelector('.zeig');if(e)return{art:'zeig',t:e.dataset.a};const q=zeigtAuf(s,zeigt);return{art:'frei',t:(q?.welt||'')+'|'+(blatt?blatt.art+(blatt.id||'')+':'+(wahl[blatt.art]||''):''),welt:q?.welt}})()`), k = z.art + ' ' + (z.t || ''); if (k === alt) still++; else { still = 0; if (z.art !== 'job') weg.push(k); } alt = k;
+      if (z.art === 'fertig') { fertig = true; break; }
+      if (z.art === 'dialog') { if (z.t === titel) { erklaert = true; const m = await p.evaluate(() => { const d = document.querySelector('#dialog'), b = d.querySelector('[data-d]').getBoundingClientRect(), i = d.querySelector('.inhalt'); return { unten: Math.round(innerHeight - b.bottom), rollt: i.scrollHeight - i.clientHeight, figur: Math.round(d.querySelector('.figur')?.getBoundingClientRect().height || 0) }; }); if (m.unten < 0) pruef(`${id}: Knopf im Bild`, false, m.unten); if (bilder) console.log(id, JSON.stringify(m)); await bild(`${String(L.findIndex(x => x[0] === id)).padStart(2, '0')}_${id}_0`); } await p.evaluate(() => document.querySelector('#dialog [data-d]').click()); }
+      else if (z.art === 'mini') await p.evaluate(() => document.querySelector('#miniweg').click());
+      else if (z.art === 'zeig') { if (still && still < 4) { await p.waitForTimeout(120); continue; } if (erklaert && n < 5) await bild(`${String(L.findIndex(x => x[0] === id)).padStart(2, '0')}_${id}_${++n}`); await p.evaluate(() => document.querySelector('.zeig')?.click()); }
+      else if (z.art === 'modus') { if (z.t === 'ritt' && id === 'funde' && still === 0) await E(`{const f=fundeHeute(s)[0],o=FUNDORTE[f.revier][f.nr];ritt.x=o.x;ritt.z=o.z;ritt.y=reitHoehe(o.x,o.z)}`); else if (z.t === 'platz' && id === 'leute' && still === 1) { await bild('leute_platz'); await E(`{const l=Object.keys(MENSCHEN).find(x=>!ansprechHindernis(s,x));tu('ansprechen',l)}`); } else if (z.t === 'ritt' && kursritt()) await E(`{const n=s.woche.n||1;gib('parcoursritt','w'+n,vorreiterSpur(wochenParcours(n),{v:3.6}));aktion('kursaus')}`); else if (still === 12 || !['funde','leute','parcours'].includes(id) && still === 0) await E(`{const b=document.createElement('button');b.dataset.a=modus==='ritt'?'heimreiten':'heim';document.body.append(b);b.click();b.remove()}`); }
+      else if (z.art === 'frei' && z.welt && !z.t.endsWith(z.welt + ':') && still < 2) { if (erklaert && n < 5) await bild(`${String(L.findIndex(x => x[0] === id)).padStart(2, '0')}_${id}_${++n}`); await E(`oeffne({art:s.bauten.some(q=>q.id==='${z.welt}')?'bau':'pferd',id:'${z.welt}'})`); }
+      else if (still > 30) break; await p.waitForTimeout(90);
+    }
+    pruef(`${id}`, erklaert && fertig, erklaert && fertig ? weg.length + ' Schritte' : weg.slice(-9).join(' > '));
+  }
+  pruef('Keine Fehler auf der Seite', !fehler.length, fehler.slice(0, 3).join(' | ')); await a.zu();
+}
+console.log(schlecht ? `${schlecht} schlecht` : 'Alles gut'); process.exit(schlecht ? 1 : 0);
