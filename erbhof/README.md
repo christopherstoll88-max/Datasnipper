@@ -26,6 +26,23 @@ Der Server entscheidet: Er rechnet jedes Befehlspaket nach und weist ab, was nic
 
 `src/1i-ritt.ts` enthält Fundorte, Hindernisse und die Befehle `aufsitzen`, `absitzen`, `fund` und `hufeisen`, `src/3e-ritt.ts` die Bewegung: vier Gänge, ein Lenkwert von −1 bis 1, feste Körper in einem Raster (`Klotzraster`). Hof, Landschaft und Dorf liefern ihre Körper selbst (`hofKloetze`, `landKloetze`, `dorfKloetze`), gezeichnet wird alles in einer Szene ohne Ladepause. Die Grenze von 400.000 Dreiecken (Mittel) und 150.000 (Niedrig) hält ein Mengenregler in `2f-szene.ts` ein, der vor dem Zeichnen zählt.
 
+## Küste
+
+Die Küste liegt im selben Koordinatennetz wie das Tal, ab x = 500 (`KU`). `kOrt(u, q)` rechnet aus Strecke am Strand (u, von Westen nach Osten) und Abstand zur Wasserlinie (q, landeinwärts positiv) den Ort aus.
+
+- `src/1o2-kueste.ts`: Lage, Gezeiten (`tideHoehe`, `tiden`, `flutNr`), Fahrplan der Kleinbahn, Strandgut, Leute und die Befehle `bahn`, `strandgut` und `leuchtturm`. `s.ritt.wo === 'kueste'` heißt: gerade am Meer
+- `src/2o-kueste.ts`: Höhen, Küstenkarte, Meer, nasser Sand. `KuestenWelt.rechne()` baut die Region in Häppchen, während der Zug fährt. `seeStelle` stellt den Wasserstand auf die Spieluhr
+- `src/2o2-kuestenbau.ts`: Bahnhof, Zug, Hafen, Buhnen, Wrack, Leuchtturm. `src/2o3-kuestentiere.ts`: Möwen, Robben, Strandläufer, Schafe, Strandhafer, Gischt am Huf. `src/2o4-strandgut.ts`: zwölf Fundstücke
+- `src/4i-kueste.ts`: Fahrkarte, Gezeitentafel, Strandgutkasten, Karte der Küste, Dampfwand
+- `node test/kueste.mjs [laden|ritt|leben|zwei]` prüft Ladezeit, Rittdauer bei Ebbe und Flut, einen ganzen Ausflug und zwei Höfe am Strand
+- `node werkzeug/kueste.mjs <ziel> <hoch|quer> <min> "u,q,blick"` fotografiert einzelne Stellen
+
+## Flackern finden
+
+- `node werkzeug/flackern.mjs <ziel> <hof|tal|see> <min> "x,z,blick"`: bewegt die Kamera in winzigen Schritten und färbt Bildpunkte ein, die dabei hin und her springen
+- `node werkzeug/tiefe.mjs`: findet Flächen, die zu dicht aufeinander liegen. `node werkzeug/spruenge.mjs`: findet Bilder, in denen beim Reiten plötzlich etwas auftaucht
+- Regeln: Laub und Halme über `alphaToCoverage` statt Punktraster, nichts dünner als ein Bildpunkt in seiner Sichtweite, Schattenkante ohne Zufallsmuster (`2a-form.ts`)
+
 ## Parcours
 
 Ein Parcours ist eine Liste aus Hindernissen mit Ort, Drehung (Schritte zu 15 Grad), Stufe und Farbe (`src/1l-parcours.ts`). Gewertet wird allein nach der Spur des Ritts, zehn Punkte je Sekunde und die Absprünge. Browser und Server rechnen mit `laufWerten` dasselbe, der Server prüft dazu die vergangene Zeit. `node werkzeug/parcours.mjs [nr] --schreib` erzeugt die zwölf Vorbilder neu.

@@ -175,7 +175,7 @@ class HofWelt {
   }
   menschStelle(l: Leute, zeit: number): MenschFigur { const k = l.id + JSON.stringify(l.bild), d = this.detail(k, 1, l.x, l.z, this.leute.get(k)?.fein); let m = this.leute.get(k); if (!m) { m = new MenschFigur(l.bild, d); this.leute.set(k, m); this.sz.add(m); } m.dichte(d); m.schatten(d !== 3 || buehne.q.fern); m.visible = this.imBild(l.x, l.z); this.weiche(m, l, zeit); const r = this.reiter; m.miene = { art: l.miene || 'ruhig', st: 1 }; m.spricht = l.spricht || 0; m.blickZu = l.blickZu || (r && Math.hypot(r.x - l.x, r.z - l.z) < 5 ? [r.x, reitHoehe(r.x, r.z) + 1.1, r.z] : null); m.pose(l.haltung, l.phase, zeit); m.userData.da = true; return m; }
   /** Pferd, dem die Leute Platz machen, solange geritten wird. */
-  reiter: { x: number; z: number; blick: number } | null = null;
+  reiter: { x: number; z: number; blick: number; v?: number } | null = null;
   private weiche(m: MenschFigur, l: Leute, zeit: number) {
     const u = m.userData as { weg?: [number, number]; uhr?: number }, r = this.reiter; let a = u.weg || [0, 0], zx = 0, zz = 0, b = l.blick; const dt = klemm(zeit - (u.uhr ?? zeit), 0, .1); u.uhr = zeit;
     if (r) { const dx = l.x - r.x, dz = l.z - r.z, c = Math.cos(r.blick), s = -Math.sin(r.blick), vor = dx * c + dz * s, quer = dz * c - dx * s; if (vor > -1.1 && vor < 2.4 && Math.abs(quer) < .95) { const w = ((quer < 0 ? -1 : 1) * .95 - quer) * glatt(2.4, 1.3, vor); zx = -s * w; zz = c * w; } }
@@ -235,7 +235,7 @@ class HofWelt {
     if (!this.umDa) this.umgebung(o.x, o.z, true, 3); this.umDa = false; const fl = this.fluegel; if (fl) fl.rotation.z = -WETTERWERT.uZeit.value * .45;
     const c = this.cam, g = buehne.guete, v = this.rv; c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); c.getWorldDirection(v); v.y = 0; v.normalize(); const px = c.position.x, pz = c.position.z, L = g === 'niedrig' ? 13 : g === 'mittel' ? 17 : 22, y = reitHoehe(o.x, o.z);
     this.ziel.set(px + v.x * L * .72, y + .5, pz + v.z * L * .72); this.licht.stelle(min, jz, wetter, this.ziel, L, buehne.q.schatten); this.licht.nieder.position.set(px, y, pz); this.licht.flocken.position.set(px, y, pz); this.licht.mit(c); lampenNah(this.amMeer ? this.kueste!.lampen : this.mitDorf(), o.x + v.x * 3, o.z + v.z * 3); SICHTFREI.uRitt.value.set(o.x, y + .85, o.z, 1); this.pflanzen(c, o.x, o.z); const sp = this.wasserDa(c); this.regle(buehne.q.grenze * .965, sp !== null); if (this.blickAlt.dot(v) < .94) buehne.schattenNeu(); this.blickAlt.copy(v);
-    if (this.amMeer) this.kueste!.stelle(px, pz, v.x, v.z, jz, this.licht.durch); else this.teppiche.forEach((t, i) => { const a = i === 1 ? 30 : i ? 13 : 9.4; t.stelle(px + v.x * a, pz + v.z * a, this.karte2, jz, this.licht.durch, buehne.dicht, 8); });
+    if (this.amMeer) this.kueste!.stelle(px, pz, v.x, v.z, jz, this.licht.durch, { cam: c.position, reiter: { x: o.x, y, z: o.z, v: this.reiter?.v ?? 0 }, min, wetter }); else this.teppiche.forEach((t, i) => { const a = i === 1 ? 30 : i ? 13 : 9.4; t.stelle(px + v.x * a, pz + v.z * a, this.karte2, jz, this.licht.durch, buehne.dicht, 8); });
     this.natur.stelle(this.licht, jz, wetter, px + v.x * 7, pz + v.z * 7, 9, this.amMeer ? this.kueste!.kamine : this.rauch(), min, this.amMeer); if (this.amMeer) WELTLICHT.uSchw.value.x = 0;
     buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, fok: o.fern, spiegel: sp });
   }

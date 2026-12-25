@@ -4,7 +4,7 @@
 const FAHRPLAN: [number, number][] = [[428, 444], [572, 588], [732, 748], [880, 900], [1084, 1100]];
 const bahnZeit = (min: number) => `${Math.floor(min / 60)}.${String(min % 60).padStart(2, '0')}`;
 /** So viele Minuten braucht der Zug vom Osttunnel bis zum Halt und vom Halt bis in den Westtunnel. */
-const BAHN_EIN = 16, BAHN_AUS = 20, BAHN_HALT = 16.4, ZUG_ABSTAND = [0, 2.12, 4.2];
+const BAHN_EIN = 16, BAHN_AUS = 20, BAHN_HALT = 16.4, ZUG_ABSTAND = [0, 2.12, 4.2, 6.42];
 interface BahnStand { /** Zug zu sehen? */ da: boolean; was: 'kommt' | 'steht' | 'geht' | ''; /** Strecke der Lok ab dem Osttunnel */ s: number; /** 0 bis 1 */ dampf: number; /** Pfiff vor der Einfahrt und vor der Abfahrt */ pfiff: boolean; esse: V3; wagen: { x: number; y: number; z: number; blick: number; neigung: number }[] }
 /** Wo die Kleinbahn zu dieser Spielminute ist. Hängt nur von der Minute ab, Bruchteile erlaubt. */
 function bahnStand(min: number): BahnStand {
@@ -128,7 +128,7 @@ class BahnFahrt {
     // Jede Wolke entsteht zu einer festen Minute und steigt von dort auf, wo die Esse damals war
     const n = this.dampf.length, T = n > 9 ? .26 : .5, hell = 1 - WELTLICHT.uLN.value * .62; this.dampf.forEach((d, i) => { const k = Math.floor(this.uhr / T) - i, t = k * T, alt = (this.uhr - t) / (n * T), q = bahnStand(t); d.visible = q.da && alt < 1 && (q.dampf > .3 || k % 3 === 0); if (!d.visible) return; const w = rausch(k * 3.1); d.position.set(q.esse[0] + alt * (.5 + w * .5), q.esse[1] + .06 + alt * (1.3 + w * .5), q.esse[2] + alt * .3); d.scale.setScalar((.3 + alt * 1.25 * (.7 + w * .5)) * (.5 + q.dampf * .55)); const m = d.material; m.rotation = w * 6 + alt; m.opacity = Math.min(1, alt * 9) * (1 - alt) ** 1.3 * (.25 + q.dampf * .6); m.color.setRGB(hell, hell, hell * 1.03); });
   }
-  private teil(): void { const f = FEIN; FEIN = buehne.q.fein; try { this.zug!.add(...kleinbahn(this.zug!.children.length).children); } finally { FEIN = f; } }
+  private teil(): void { const f = FEIN; FEIN = buehne.q.fein; try { const n = this.zug!.children.length; if (n < 3) this.zug!.add(...kleinbahn(n).children); else this.zug!.add(pferdewagen()); } finally { FEIN = f; } }
   weg(): void { if (this.zug) { this.sz.remove(this.zug); leere(this.zug); this.zug = null; } for (const d of this.dampf) { this.sz.remove(d); d.material.dispose(); } this.dampf = []; this.da = false; }
 }
 function dampfMalen(): THREE.CanvasTexture { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 13 : 0, x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r, v = g.createRadialGradient(x, y, 0, x, y, 17); v.addColorStop(0, 'rgba(255,255,255,.5)'); v.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = v; g.fillRect(0, 0, 64, 64); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }

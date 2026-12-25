@@ -29,11 +29,15 @@ function fahrkartenBlatt(s: Spielstand, wahl: Record<string, string>): BlattHtml
 const KK = { b: 1536, h: 384, x0: 0, z0: 0, m: 1 };
 /** Landkarte der Küste. Das Land steht fest, das Wasser wird nach dem Stand der Tide darübergelegt. */
 class Strandkarte {
-  c = document.createElement('canvas'); private g: CanvasRenderingContext2D; private bild: ImageData; private land: Uint8ClampedArray; private hoch: Float32Array; private y = 9; private zeile = 0; private soll = 9;
-  constructor(k: Kuestenkarte) {
-    const { b, h } = KK; KK.x0 = k.mx - k.gx / 2; KK.z0 = k.mz - k.gz / 2; KK.m = b / k.gx; this.c.width = b; this.c.height = h; this.g = this.c.getContext('2d')!; this.bild = this.g.createImageData(b, h); this.land = new Uint8ClampedArray(b * h * 3); this.hoch = new Float32Array(b * h);
+  c = document.createElement('canvas'); private g: CanvasRenderingContext2D; private bild: ImageData; private land: Uint8ClampedArray; private hoch: Float32Array; private y = 9; private zeile = 0; get da() { return this.y < 9; } private soll = 9;
+  constructor() {
+    const { b, h } = KK; this.c.width = b; this.c.height = h; this.g = this.c.getContext('2d')!; this.bild = this.g.createImageData(b, h); this.land = new Uint8ClampedArray(b * h * 3); this.hoch = new Float32Array(b * h);
+  }
+  /** Malt das Land aus der Küstenkarte, in Häppchen. */
+  *bau(k: Kuestenkarte): Generator<void> {
+    const { b, h } = KK; KK.x0 = k.mx - k.gx / 2; KK.z0 = k.mz - k.gz / 2; KK.m = b / k.gx;
     const { A, B, hoehe: q } = k, jz = JZ3, mal = (o: number, f: number[], l: number) => { this.land[o] = f[0] * l; this.land[o + 1] = f[1] * l; this.land[o + 2] = f[2] * l; }, SAND = jz === 3 ? [240, 238, 232] : [248, 224, 166], NASS = [222, 188, 132], GRAS = [[190, 208, 116], [186, 200, 110], [214, 190, 112], [226, 230, 222]][jz], WIESE = [[166, 212, 92], [168, 210, 88], [200, 194, 104], [236, 242, 242]][jz], WEG = [201, 178, 150];
-    for (let j = 0; j < h; j++) for (let i = 0; i < b; i++) { const u = klemm((i + .5) / b * A - .5, 0, A - 1.01), v = klemm((j + .5) / h * B - .5, 0, B - 1.01), a = u | 0, c = v | 0, s = u - a, t = v - c, n = c * A + a, y = (q[n] * (1 - s) + q[n + 1] * s) * (1 - t) + (q[n + A] * (1 - s) + q[n + A + 1] * s) * t, w = k.bewuchs[n], o = j * b + i, hell = klemm(1 + (q[n + 1] - q[n]) * .34 + (q[n + A] - q[n]) * .3, .72, 1.16); this.hoch[o] = y; const p = k.art[n]; if (p < -.4) mal(o * 3, WEG, hell); else if (y < .12) { const f = klemm((.12 - y) / .5, 0, 1); mal(o * 3, SAND.map((z, r) => z + (NASS[r] - z) * f), hell); } else { const g = p > .4 ? WIESE : GRAS, f = klemm(w * 1.25, 0, 1); const sued = weich(.72, .84, j / h), F = Math.max(f, sued); mal(o * 3, SAND.map((z, r) => z + (g[r] + (WIESE[r] - g[r]) * sued - z) * F), hell + (1 - hell) * sued); } }
+    for (let j = 0; j < h; j++) { if (j % 48 === 47) yield; const sued = weich(.72, .84, j / h); for (let i = 0; i < b; i++) { const u = klemm((i + .5) / b * A - .5, 0, A - 1.01), v = klemm((j + .5) / h * B - .5, 0, B - 1.01), a = u | 0, c = v | 0, s = u - a, t = v - c, n = c * A + a, y = (q[n] * (1 - s) + q[n + 1] * s) * (1 - t) + (q[n + A] * (1 - s) + q[n + A + 1] * s) * t, w = k.bewuchs[n], o = j * b + i, hell = klemm(1 + (q[n + 1] - q[n]) * .34 + (q[n + A] - q[n]) * .3, .72, 1.16); this.hoch[o] = y; const p = k.art[n]; if (p < -.4) mal(o * 3, WEG, hell); else if (y < .12) { const f = klemm((.12 - y) / .5, 0, 1); for (let r = 0; r < 3; r++) this.land[o * 3 + r] = (SAND[r] + (NASS[r] - SAND[r]) * f) * hell; } else { const g = p > .4 ? WIESE : GRAS, F = Math.max(klemm(w * 1.25, 0, 1), sued), l = hell + (1 - hell) * sued; for (let r = 0; r < 3; r++) this.land[o * 3 + r] = (SAND[r] + (g[r] + (WIESE[r] - g[r]) * sued - SAND[r]) * F) * l; } } }
   }
   /** Schreibt das Wasser in Streifen nach, damit kein Bild stockt. */
   schritt(see: number, zeilen = 64) {
@@ -45,7 +49,7 @@ class Strandkarte {
 let strandkarte: Strandkarte | null = null, strandkarteFuer: Kuestenkarte | null = null;
 /** Karte passend zur gerade gebauten Küste, sonst null. */
 function strandkarteHol(): Strandkarte | null { return strandkarte; }
-function strandkarteBau(k: Kuestenkarte): Strandkarte { if (!strandkarte || strandkarteFuer !== k) { strandkarte = new Strandkarte(k); strandkarteFuer = k; strandkarte.schritt(SEE.y, 9999); } return strandkarte; }
+function* strandkarteBau(k: Kuestenkarte): Generator<void> { if (strandkarte && strandkarteFuer === k) return; const n = new Strandkarte(); yield* n.bau(k); yield; do { n.schritt(SEE.y, 48); yield; } while (!n.da); strandkarte = n; strandkarteFuer = k; }
 /** Orte auf der Karte: Symbol, Ort, Größe in Einheiten, kleinste Größe in Bildpunkten, Name. */
 const KKORTE: [string, number, number, number, number, string][] = [['bahn', KSTATION[0], KSTATION[1] + 4, 24, 30, 'Bahnhof'], ['leuchtturm', TURM_ORT[0], TURM_ORT[1] - 4, 30, 40, 'Leuchtturm'], ['muschel', ...kOrt(330, -10), 17, 24, 'Wrack'], ['fernglas', ...kOrt(PLATE.u, PLATE.q), 20, 26, 'Robben']];
 
