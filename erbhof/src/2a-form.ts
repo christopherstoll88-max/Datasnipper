@@ -42,15 +42,16 @@ const HOEHE: Partial<Record<Muster, (x: number, y: number) => [number, number]>>
   parkett: (x, y) => { const n = 6, z = Math.floor(y * n), v = y * n - z, xx = x * 1.5 + rausch(z) * 3, b = Math.floor(xx), u = xx - b, r = rausch(b * 5 + z * 13), m = wolken(x * 5 + r * 7, y * 60, 0, 9), k = glatt(0, .05, v) * glatt(1, .95, v) * glatt(0, .012, u); return [(.76 + r * .2 + m * .14) * (.6 + .4 * k), k * .9 + m * .1]; },
 };
 const texturen = new Map<string, THREE.Texture>();
-function textur(m: Muster, was: 'farbe' | 'relief'): THREE.Texture | null {
-  const f = HOEHE[m]; if (!f) return null; const key = m + was; let t = texturen.get(key); if (t) return t;
+function textur(m: Muster, was: 'farbe' | 'relief'): THREE.Texture | null { if (!HOEHE[m]) return null; for (const _ of texturMalen(m)); return texturen.get(m + was)!; }
+/** Malt das Muster in Häppchen, damit das Bild dabei nicht stockt. Danach hat textur es fertig. */
+function* texturMalen(m: Muster): Generator<void> {
+  const f = HOEHE[m]; if (!f || texturen.has(m + 'relief')) return;
   const N = m === 'stoff' ? 64 : 256, h = new Float32Array(N * N), farb = document.createElement('canvas'), rel = document.createElement('canvas'); farb.width = farb.height = rel.width = rel.height = N;
   const g = farb.getContext('2d')!, r = rel.getContext('2d')!, a = g.createImageData(N, N), b = r.createImageData(N, N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const [l, z] = f(x / N, 1 - y / N), i = y * N + x, v = klemm(l, 0, 1) * 255; h[i] = z; a.data[i * 4] = a.data[i * 4 + 1] = a.data[i * 4 + 2] = v; a.data[i * 4 + 3] = 255; }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const q = (i: number, j: number) => h[((j + N) % N) * N + (i + N) % N], dx = (q(x - 1, y) - q(x + 1, y)) * 2.2, dy = (q(x, y + 1) - q(x, y - 1)) * 2.2, l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4; b.data[i] = (dx / l * .5 + .5) * 255; b.data[i + 1] = (dy / l * .5 + .5) * 255; b.data[i + 2] = (1 / l * .5 + .5) * 255; b.data[i + 3] = 255; }
-  g.putImageData(a, 0, 0); r.putImageData(b, 0, 0);
+  for (let y = 0; y < N; y++) { if (y % 12 === 11) yield; for (let x = 0; x < N; x++) { const [l, z] = f(x / N, 1 - y / N), i = y * N + x, v = klemm(l, 0, 1) * 255; h[i] = z; a.data[i * 4] = a.data[i * 4 + 1] = a.data[i * 4 + 2] = v; a.data[i * 4 + 3] = 255; } }
+  for (let y = 0; y < N; y++) { if (y % 24 === 23) yield; for (let x = 0; x < N; x++) { const q = (i: number, j: number) => h[((j + N) % N) * N + (i + N) % N], dx = (q(x - 1, y) - q(x + 1, y)) * 2.2, dy = (q(x, y + 1) - q(x, y - 1)) * 2.2, l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4; b.data[i] = (dx / l * .5 + .5) * 255; b.data[i + 1] = (dy / l * .5 + .5) * 255; b.data[i + 2] = (1 / l * .5 + .5) * 255; b.data[i + 3] = 255; } }
+  yield; g.putImageData(a, 0, 0); r.putImageData(b, 0, 0);
   for (const [k, c] of [['farbe', farb], ['relief', rel]] as [string, HTMLCanvasElement][]) { const q = new THREE.CanvasTexture(c); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.anisotropy = 4; if (k === 'farbe') q.colorSpace = THREE.SRGBColorSpace; texturen.set(m + k, q); }
-  return texturen.get(key)!;
 }
 const stoffe = new Map<string, THREE.Material>();
 /** Liegt Schnee, werden alle nach oben zeigenden Flächen weiß; Nässe macht sie dunkel und glänzend. */
