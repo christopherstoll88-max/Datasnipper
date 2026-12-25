@@ -1,6 +1,6 @@
 // Zwei Geräte und ein selbst gebauter Parcours: A reitet ihn und gibt ihn frei, B findet ihn, reitet gegen A, beide sehen beide Zeiten. Eine gefälschte Zeit kommt nicht in die Rangliste.
 // Aufruf: kurszwei.mjs [server|artefakt]. server: zwei Konten am echten Server. artefakt: zwei Personen an der nachgebauten Datenbank der gehosteten Seite.
-import { auf, neueSeite, hier } from './lauf.mjs'; import { spieler, eintritt, druck, text } from './zwei.mjs'; import { raum } from './bot.mjs'; import { lager, regelbruch, amt, nachbau } from './nachbau.mjs';
+import { auf, neueSeite, hier, webseite } from './lauf.mjs'; import { spieler, eintritt, druck, text } from './zwei.mjs'; import { raum } from './bot.mjs'; import { lager, regelbruch, amt, nachbau } from './nachbau.mjs';
 const art = process.argv[2] === 'artefakt' ? 'artefakt' : 'server', port = +(process.env.PORT0 || 18980), url = `http://127.0.0.1:${port}/`, o = { grafik: 'niedrig', raff: 100, spar: 200 }, a = await auf({ port, w: 800, h: 450, datei: art === 'artefakt', ...o }), { br } = a, t0 = Date.now(), uhr = () => `nach ${((Date.now() - t0) / 1000).toFixed(0)} s`; let schlecht = 0;
 const pruef = (n, ok, was = '') => { if (!ok) schlecht++; console.log(`${ok ? 'gut     ' : 'SCHLECHT'} ${n}${was !== '' ? ': ' + was : ''}`); }, warte = (p, f, x = null, ms = 25000) => p.waitForFunction(f, x, { timeout: ms, polling: 100 });
 const ENTWURF = `{...JSON.parse(JSON.stringify(VORBILDER[0])),name:'Annas Runde',h:VORBILDER[0].h.slice(0,4)}`, STILL = [['erbhof_rittneu', '1'], ['erbhof_reitbrief', '1'], ['erbhof_kursneu', '1']], TAGE = art === 'server' ? 27 : 6; // Mit dem Server beginnt der Hof wie im Spiel: Parcours und Parcoursbau werden erst in der vierten Woche erklärt
@@ -18,7 +18,7 @@ let p, q; try {
   if (art === 'server') { const [sa, sb] = await Promise.all([spieler(url)('Anna', TAGE, 3, `mit(s,['parcoursmerken',0,${ENTWURF}]);${RUHE}`), spieler(url)('Bela', TAGE, 5, RUHE)]); console.log('gespielt', uhr()); p = await seite(640, 360); await eintritt(url)(p, [...sa, ...STILL]); q = await seite(360, 640); await eintritt(url)(q, [...sb, ...STILL]); }
   else {
     const spiel = (n, saat, noch = '') => raum({})(`(()=>{const s=neuesSpiel('${n}','#5a3a22','#eebf9b');s.saat=${saat};const p=spieler(s,.7);for(let i=0;i<${TAGE};i++)p.tag();${noch}return JSON.stringify(s)})()`);
-    const ein = async (ich, stand, w, h) => { const x = await seite(w, h, { stand }); await x.exposeFunction('__amt', amt(ich)); await x.addInitScript(nachbau, ich); await eintritt('file://' + hier + 'dist/index.html')(x, STILL); return x; };
+    const ein = async (ich, stand, w, h) => { const x = await seite(w, h, { stand }); await x.exposeFunction('__amt', amt(ich)); await x.addInitScript(nachbau, ich); await eintritt(await webseite(hier + 'dist/index.html'))(x, STILL); return x; };
     p = await ein('u-anna', spiel('Anna', 3, `fuehreAus(s,['parcoursmerken',0,${ENTWURF}]);`), 640, 360); q = await ein('u-bela', spiel('Bela', 5), 360, 640); await warte(q, () => netz.tal.hoefe.length > 0);
   }
   pruef('Beide sind auf ihrem Hof', await p.evaluate(() => netz.art) === (art === 'server' ? 'server' : 'artifact'), uhr());

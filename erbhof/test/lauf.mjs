@@ -1,10 +1,12 @@
 // Gemeinsamer Anlauf der Oberflächentests: startet den Server mit eigener Datenablage und öffnet eine Seite.
 // innen: eine Kopie der Seite öffnen, in der window.__('…') an die Werte der Spielschleife herankommt (nur mit datei).
 // raff: Spielzeit je Bild in ms, spar: die Welt nur in jedem n-ten Bild zeichnen, Porträts immer. Beides macht Tests ohne Grafikkarte schnell.
-import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const vor = ([g, st, k, raff, spar]) => { if (spar) { const z = setInterval(() => { try { if (buehne?.r) { clearInterval(z); const o = buehne.zeige.bind(buehne); let n = 0; buehne.zeige = (...q) => { if (window.alles || n++ % spar === 0) o(...q); }; } } catch { } }, 5); } if (raff) { const r = window.requestAnimationFrame.bind(window); let u = 0; window.requestAnimationFrame = f => r(() => { u += raff; f(u); }); } if (k) { const r = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => setTimeout(() => r(f), k); } if (g) localStorage.setItem('erbhof_grafik', g); if (st) localStorage.setItem('erbhof_v1', st); };
 export const hier = new URL('..', import.meta.url).pathname, ablage = process.env.ABLAGE || path.join(os.tmpdir(), 'erbhof-test'); fs.mkdirSync(ablage, { recursive: true });
+/** Gibt eine Datei unter einer Webadresse aus. Als lokale Datei geöffnet, verliert der Prüfbrowser beim Neuladen oft den Speicher der Seite. */
+export const webseite = blatt => new Promise(r => { const sv = http.createServer((q, a) => { if (q.url !== '/') { a.writeHead(404).end(); return; } a.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); fs.createReadStream(blatt).pipe(a); }); sv.listen(0, '127.0.0.1', () => { sv.unref(); r(`http://127.0.0.1:${sv.address().port}/`); }); });
 export const neueSeite = async (ctx, url, o, fehler = []) => { const p = await ctx.newPage(); p.setDefaultNavigationTimeout(90000); p.on('pageerror', e => fehler.push('SEITE ' + (e.stack || e.message).slice(0, 400))); await p.addInitScript(vor, [o.grafik || 'niedrig', o.stand || null, 0, o.raff || 0, o.spar || 0]); if (url) await p.goto(url); return p; };
 export async function auf({ port = 18950, w = 1280, h = 760, handy = false, grafik = 'mittel', stand = null, datei = false, takt = 0, raff = 0, spar = 0, innen = false } = {}) {
   let blatt = hier + 'dist/index.html'; if (innen) { const q = fs.readFileSync(blatt, 'utf8'), m = 'const wahl={};'; if (q.split(m).length !== 2) throw Error('Die Stelle für den Zugang von innen fehlt.'); blatt = path.join(ablage, `innen_${process.pid}.html`); fs.writeFileSync(blatt, q.replace(m, m + 'window.__=q=>eval(q);')); process.on('exit', () => fs.rmSync(blatt, { force: true })); }
@@ -15,5 +17,5 @@ export async function auf({ port = 18950, w = 1280, h = 760, handy = false, graf
 
   if (process.env.STRENG) await p.addInitScript(fs.readFileSync(hier + 'test/streng.js', 'utf8')); // rechnet wie eine echte Grafikkarte und sucht ungültige Bildpunkte
   await p.addInitScript(vor, [grafik, stand, takt, raff, spar]);
-  await p.goto(datei ? 'file://' + blatt : `http://127.0.0.1:${port}/`); return { p, br, ctx, fehler, zu: async () => { await br.close(); srv?.kill(); } };
+  await p.goto(datei ? await webseite(blatt) : `http://127.0.0.1:${port}/`); return { p, br, ctx, fehler, zu: async () => { await br.close(); srv?.kill(); } };
 }

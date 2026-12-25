@@ -1,8 +1,8 @@
 // Prüft die gehostete Seite mit nachgebauter Datenbank und nachgebautem Raum: zwei Personen, Speichern, Tal, Besuch, Gruß, Dorfplatz, gemeinsames Reiten, zweites Gerät.
 // Mit „reiten“, „woche“, „geraete“ oder „neuanfang“ läuft nur dieser Teil, ohne Zusatz alles.
-import { auf, neueSeite, ablage as S, hier } from './lauf.mjs'; import fs from 'node:fs'; import assert from 'node:assert'; import { lager, funk, regelbruch, amt, nachbau } from './nachbau.mjs';
+import { auf, neueSeite, ablage as S, hier, webseite } from './lauf.mjs'; import fs from 'node:fs'; import assert from 'node:assert'; import { lager, funk, regelbruch, amt, nachbau } from './nachbau.mjs';
 const teil = process.argv[2] || '';
-const a = await auf({ datei: true, w: 900, h: 600 }), { br } = a, url = 'file://' + hier + 'dist/index.html', t0 = Date.now(), t = () => ((Date.now() - t0) / 1000).toFixed(0); await a.p.close();
+const a = await auf({ datei: true, w: 900, h: 600 }), { br } = a, url = await webseite(hier + 'dist/index.html'), t0 = Date.now(), t = () => ((Date.now() - t0) / 1000).toFixed(0); await a.p.close();
 const ein = async (ich, stand) => { const c = await br.newContext({ viewport: { width: 900, height: 600 } }), p = await neueSeite(c, '', { raff: 40, spar: 40, stand }, a.fehler); await p.exposeFunction('__amt', amt(ich)); await p.addInitScript(nachbau, ich); await p.goto(url); return p; };
 const druck = (p, q) => p.evaluate(q => { const b = document.createElement('button'); b.dataset.a = q; document.body.append(b); b.click(); b.remove(); }, q), text = (p, q) => p.evaluate(q => document.querySelector(q)?.innerText.replace(/\n+/g, ' / ') || '', q), zu = async p => { for (let i = 0; i < 5; i++) { await p.waitForTimeout(150); await p.evaluate(() => { const d = document.querySelector('#dialog'); if (!d.hidden) d.querySelector('[data-d]').click(); }); } };
 const stand = n => fs.readFileSync(`${S}/stand${n}.json`, 'utf8'); try {
