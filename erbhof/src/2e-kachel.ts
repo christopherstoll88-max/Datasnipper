@@ -12,16 +12,19 @@ const RASTER_VOLL = KACHEL_N * KACHEL_N * 6;
 /** Bodenfarbe an einer Stelle, sRGB von 0 bis 255. Dieselbe wie landFarbe(). */
 function landFarbe3(x: number, z: number, aus: number[]): void { const f = (grasWolken(x * .22, z * .22) - .5) * .34, n = parseInt(JZ_GRAS[JZ3].slice(1), 16); for (let k = 0; k < 3; k++) { const v = n >> 16 - k * 8 & 255; aus[k] = f < 0 ? v * (1 + f) : v + (255 - v) * f; } }
 
+/** Welches Land die Kacheln decken: Ecke, Zahl der größten Kacheln und der Stoff dafür. */
+interface Landstrich { x0: number; z0: number; wx: number; wz: number; stoff: (karten: BodenWerte, fein: boolean, kachel: Record<string, THREE.IUniform>) => THREE.MeshStandardMaterial }
+const TALLAND: Landstrich = { x0: LAND_X0, z0: LAND_Z0, wx: WURZELN, wz: WURZELN, stoff: (k, f, u) => bodenStoff(k, f, u) };
 class Gelaende {
   gruppe = new THREE.Group(); private alle = new Map<number, Kachel>(); private offen: { k: Kachel; d: number }[] = []; private bau: KachelBau | null = null; private takt = 0; private r: number[]; private stoffe: THREE.MeshStandardMaterial[][]; private u: { uFok: { value: THREE.Vector2 }; uMo: { value: THREE.Vector3 }[] }; private da = false; private min = 0;
-  constructor(private q: GueteMass, private g: Guete, karten: BodenWerte) {
+  constructor(private q: GueteMass, private g: Guete, karten: BodenWerte, private L: Landstrich = TALLAND) {
     this.u = { uFok: { value: new THREE.Vector2(1e6, 0) }, uMo: Array.from({ length: KACHEL_STUFEN }, () => ({ value: new THREE.Vector3(1e9, 0, 0) })) }; this.r = reichweiten(g, false);
-    this.stoffe = [q.fein > 0, ...(q.spiegel ? [false] : [])].map(fein => Array.from({ length: KACHEL_STUFEN }, (_, l) => bodenStoff(karten, fein, { uFok: this.u.uFok, uMo: this.u.uMo[l] })));
+    this.stoffe = [q.fein > 0, ...(q.spiegel ? [false] : [])].map(fein => Array.from({ length: KACHEL_STUFEN }, (_, l) => L.stoff(karten, fein, { uFok: this.u.uFok, uMo: this.u.uMo[l] })));
   }
   /** Neue Bodenkarten einsetzen, ohne die Netze anzufassen. */
   karten(w: BodenWerte) { for (const m of this.stoffe.flat()) { const u = m.userData.werte; u.uTal.value = w.tal.bild; u.uTM.value = w.tal.ort; u.uHof.value = w.hof.bild; u.uHM.value = w.hof.ort; u.uFeld.value = w.feld; } }
   private hol(l: number, i: number, j: number): Kachel { const n = l * 4e6 + (j + 1000) * 2000 + i + 1000; let k = this.alle.get(n); if (!k) { k = { l, i, j, netz: null, spiegel: null, y0: 0, y1: 0, zuletzt: 0 }; this.alle.set(n, k); } return k; }
-  private abstand(l: number, i: number, j: number, x: number, z: number): number { const b = KACHEL_M * KACHEL_N * 2 ** l, x0 = LAND_X0 + i * b, z0 = LAND_Z0 + j * b; return Math.hypot(Math.max(x0 - x, 0, x - x0 - b), Math.max(z0 - z, 0, z - z0 - b)); }
+  private abstand(l: number, i: number, j: number, x: number, z: number): number { const b = KACHEL_M * KACHEL_N * 2 ** l, x0 = this.L.x0 + i * b, z0 = this.L.z0 + j * b; return Math.hypot(Math.max(x0 - x, 0, x - x0 - b), Math.max(z0 - z, 0, z - z0 - b)); }
   /** Stellt alles auf den Blickpunkt ein. ms begrenzt die Arbeit an neuen Kacheln, 0 rechnet alles sofort fertig. */
   stelle(x: number, z: number, nah: boolean, ms: number, dt = .016) {
     const t0 = performance.now(), f = this.u.uFok.value, dx = x - f.x, dz = z - f.y, d = Math.hypot(dx, dz), sofort = !this.da || d > 60; this.takt++;
@@ -29,7 +32,7 @@ class Gelaende {
     if (sofort) f.set(x, z); else { const w = Math.min(1, 30 * dt / Math.max(d, 1e-6)); f.set(f.x + dx * w, f.y + dz * w); }
     const R = reichweiten(this.g, nah); this.r = this.r.map((v, l) => sofort ? R[l] : v + klemm(R[l] - v, -30 * dt, 30 * dt)); this.min = this.r.findIndex(v => v > .5);
     this.r.forEach((e, l) => { const b = l ? this.r[l - 1] + KACHEL_M * KACHEL_N * 2 ** l * 1.4143 : e * .5, a = Math.min(b, e - 1.5); this.u.uMo[l].value.set(a, 1 / Math.max(.5, e - a), KACHEL_M * 2 ** l); });
-    this.offen.length = 0; const wz: [Kachel, number][] = []; for (let j = 0; j < WURZELN; j++) for (let i = 0; i < WURZELN; i++) wz.push([this.hol(4, i, j), this.abstand(4, i, j, f.x, f.y)]);
+    this.offen.length = 0; const wz: [Kachel, number][] = []; for (let j = 0; j < this.L.wz; j++) for (let i = 0; i < this.L.wx; i++) wz.push([this.hol(4, i, j), this.abstand(4, i, j, f.x, f.y)]);
     const waehle = () => { for (const k of this.alle.values()) { if (k.netz) k.netz.visible = false; if (k.spiegel) k.spiegel.visible = false; } this.offen.length = 0; for (const [k] of wz) this.zeig(k, f.x, f.y); };
     waehle(); if (sofort || ms <= 0) { let n = 0; while (this.offen.length && n++ < 9) { for (const o of this.offen.slice()) if (!o.k.netz) this.baue(o.k, 1e9); waehle(); } this.da = true; }
     else { this.offen.sort((a, b) => a.d - b.d); const ende = t0 + ms; if (this.bau) this.weiter(ende); for (const o of this.offen) { if (performance.now() >= ende) break; if (!o.k.netz && this.bau?.k !== o.k) this.baue(o.k, ende); } }
@@ -45,7 +48,7 @@ class Gelaende {
   private baue(k: Kachel, ende: number) { this.bau = { k, zeile: 0, h: new Float32Array((KACHEL_N + 5) ** 2) }; this.weiter(ende); }
   /** Rechnet zeilenweise weiter, bis die Zeit um ist. */
   private weiter(ende: number) {
-    const b = this.bau!, { k, h } = b, N = KACHEL_N, W = N + 5, e = KACHEL_M * 2 ** k.l, x0 = LAND_X0 + k.i * e * N, z0 = LAND_Z0 + k.j * e * N;
+    const b = this.bau!, { k, h } = b, N = KACHEL_N, W = N + 5, e = KACHEL_M * 2 ** k.l, x0 = this.L.x0 + k.i * e * N, z0 = this.L.z0 + k.j * e * N;
     for (; b.zeile < W; b.zeile++) { if (performance.now() >= ende) return; for (let i = 0; i < W; i++) h[b.zeile * W + i] = hoehe(x0 + (i - 2) * e, z0 + (b.zeile - 2) * e); }
     // Je Punkt: Höhe und Neigung hier und am nächstgröberen Punkt, zu dem er wandert
     const n = (N + 1) ** 2, p = new Float32Array(n * 3), yg = new Float32Array(n), na = new Int8Array(n * 4), fa = new Uint8Array(n * 4), fb = new Uint8Array(n * 4), H = (i: number, j: number) => h[(j + 2) * W + i + 2], c = [0, 0, 0]; let y0 = 1e9, y1 = -1e9;

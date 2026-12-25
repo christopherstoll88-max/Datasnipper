@@ -25,7 +25,7 @@ class Klotzraster {
 const LEER_KLOTZ: Klotz[] = [];
 
 /** Alle Reitwege mit der Allee, für die leise Hilfe beim Lenken. */
-const REITWEGE = () => [...WEGE, { id: 'allee', name: 'Allee', art: 'kies' as Bodenart, b: 1.2, p: ALLEE as Ort[] }];
+const REITWEGE = () => [...WEGE, ...KUESTENWEGE, { id: 'allee', name: 'Allee', art: 'kies' as Bodenart, b: 1.2, p: ALLEE as Ort[] }];
 const winkel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Tempo je Gang in Einheiten je Sekunde (eine Einheit sind knapp zwei Meter). */
@@ -88,7 +88,7 @@ class Ritt {
     const sinn = this.leit ? 0 : this.eigensinn(dt, Math.abs(lenk) >= .06); let soll = klemm(lenk, -1, 1); const vx = Math.cos(this.blick), vz = -Math.sin(this.blick); if (Math.abs(soll) < .06) { soll = 0; if (this.gang > 0) soll = this.leit ? this.leit() : sinn || this.wegHilfe(); }
     if (this.v > .6 && Math.abs(soll) < .55) { const w = .9 + this.v * .34; if (!this.raster.frei(this.x + vx * w, this.z + vz * w, REIT_R) && !this.huerdeVoraus(w)) for (const a of [.35, .7]) { const g = [a, -a].map(q => q * (this.umT > 0 ? -this.um : soll > 0 ? -1 : 1)).find(q => this.raster.frei(this.x + Math.cos(this.blick + q) * w, this.z - Math.sin(this.blick + q) * w, REIT_R + .06)); if (g) { this.um = -Math.sign(g); this.umT = .22; break; } } }
     this.umT -= dt; if (this.umT > 0 && Math.abs(lenk) < .55 && this.gang > 0) soll = klemm(Math.abs(lenk) < .06 ? this.um * .8 : soll + this.um * .8, -1, 1);
-    const G = TAL_GRENZE, rx = this.x < G.x0 + 8 ? 1 : this.x > G.x1 - 8 ? -1 : 0, rz = this.z < G.z0 + 8 ? 1 : this.z > G.z1 - 8 ? -1 : 0; if ((rx || rz) && this.gang > 0 && vx * rx + vz * rz < .15) { const d = winkel(richtung(rx || vx * .2, rz || vz * .2) - this.blick); soll = -Math.sign(d || 1); this.sage('rand', undefined, 12); }
+    const G = grenzeBei(this.x), rx = this.x < G.x0 + 8 ? 1 : this.x > G.x1 - 8 ? -1 : 0, rz = this.z < G.z0 + 8 ? 1 : this.z > G.z1 - 8 ? -1 : 0; if ((rx || rz) && this.gang > 0 && vx * rx + vz * rz < .15) { const d = winkel(richtung(rx || vx * .2, rz || vz * .2) - this.blick); soll = -Math.sign(d || 1); this.sage('rand', undefined, 12); }
     this.lenkt += (soll - this.lenkt) * Math.min(1, dt * 9); if (!this.sprung) this.blick = winkel(this.blick - this.lenkt * dt * (this.v < .5 ? 1.9 : this.wendig * misch(1.95, .82, klemm(this.v / GANG_V[4], 0, 1))));
     // Tempo
     const berg = klemm(this.steigung, -.6, 1), ziel = GANG_V[this.gang] * flott * (tief > .05 ? klemm(1 - tief * 1.7, .35, 1) : 1) * (berg > 0 ? 1 - berg * .4 : 1); if (this.zurueck > 0) { this.zurueck -= dt; this.v = -.75 * this.weiter; if (this.zurueck <= 0) this.weiter = 1; } else { if (this.v < 0) this.v = 0; if (!this.sprung) this.v += klemm(ziel - this.v, -dt * (this.gang ? 5 : 7.5), dt * (3.1 + this.p.wert.tempo * .012)); }
@@ -179,7 +179,7 @@ class RittKamera {
     // Steht etwas dicht hinter dem Pferd, geht die Kamera zur freien Seite, statt steil nach oben zu kippen
     const a0 = this.yaw + this.winkel; let um = 0; if (freiBis(a0) < .72) { let best = freiBis(a0) + .1; for (const q of [.45, .85, 1.25]) for (const v of [this.ums || 1, -(this.ums || 1)]) { const f = freiBis(a0 + q * v) - q * .12; if (f > best + .02) { best = f; um = q * v; } } } if (um) this.ums = Math.sign(um); this.um += (um - this.um) * k(um ? 4.5 : 1.6);
     const a = a0 + this.um, rx = -Math.cos(a), rz = Math.sin(a), frei = freiBis(a); this.weit += (frei - this.weit) * k(frei < this.weit ? 14 : 2.5);
-    const eng = 1 - this.weit, d = this.abstand * this.weit, px = r.x + rx * d, pz = r.z + rz * d, voraus = this.art === 'hinter' ? 2.3 + renn * .8 : this.art === 'neben' ? .5 : .1, bodenK = reitHoehe(px, pz); this.pos.set(px, Math.max(this.y + this.hoehe + eng * .8, Math.max(bodenK, FLUSS_Y) + .6), pz);
+    const eng = 1 - this.weit, d = this.abstand * this.weit, px = r.x + rx * d, pz = r.z + rz * d, voraus = this.art === 'hinter' ? 2.3 + renn * .8 : this.art === 'neben' ? .5 : .1, bodenK = reitHoehe(px, pz); this.pos.set(px, Math.max(this.y + this.hoehe + eng * .8, Math.max(bodenK, px > 300 ? SEE.y : FLUSS_Y) + .6), pz);
     this.auf.set(r.x + vorX * (voraus + eng * 1.5), this.y + (this.art === 'hinter' ? hoch ? .98 : .92 : .78) + eng * .3, r.z + vorZ * (voraus + eng * 1.5)); cam.position.copy(this.pos); cam.lookAt(this.auf); cam.fov = (hoch ? 54 : 42) + renn * 7; this.frisch = false;
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }

@@ -314,5 +314,5 @@ const ALLEE_PREIS = 2000;
 function ergaenze(s: Spielstand): Spielstand {
   const neu = { personal: [], bewerber: [], einsteller: [], schleifen: [], traechtig: [], raeume: [], zuchtbuch: [], projekte: [], aufgaben: [], punkte: 0, starts: 0, feste: {}, ergebnis: null, meldung: '', decke: '#f5f0e4', ...dauerNeu(s) };
   const sauber = (v: unknown): unknown => typeof v === 'string' ? v.replace(/[<>&"]/g, '') : Array.isArray(v) ? v.map(sauber) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, sauber(w)])) : v;
-  return neuesLaden(winterLaden(schuleLaden(dorfLaden(parcoursLaden(wesenLaden(rittLaden(nachruestung({ ...neu, ...(sauber(s) as Spielstand), figur: figurSauber(s.figur) })), !Array.isArray(s.zeug)))))));
+  return neuesLaden(kuesteLaden(winterLaden(schuleLaden(dorfLaden(parcoursLaden(wesenLaden(rittLaden(nachruestung({ ...neu, ...(sauber(s) as Spielstand), figur: figurSauber(s.figur) })), !Array.isArray(s.zeug))))))));
 }

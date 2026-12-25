@@ -195,21 +195,30 @@ class HofWelt {
       const mx = (l + r) / 2, my = (o + u) / 2 - (1 - oben - unten), sx = mx * d * .445 * buehne.b / buehne.h, sz = -my * d * 1.05; x += Math.cos(yaw) * sx + Math.sin(yaw) * sz; z += -Math.sin(yaw) * sx + Math.cos(yaw) * sz; ok = r - l < 2 * rand && o - u < 2 * (unten - oben); } return { x, z, ok }; };
     let best = { x: 7, z: 8.4, d: dMax }; for (let n = 1; n <= liste.length; n++) { let da = false; for (let d = 17; d <= dMax; d += .5) { const p = passt(n, d); if (p.ok) { best = { x: p.x, z: p.z, d }; da = true; break; } } if (!da) break; } return best;
   }
+  /** Die Küste liegt in derselben Bühne. Immer nur eine der beiden Gegenden ist zu sehen, sie teilen sich Licht, Figuren und Dreiecke. */
+  kueste: KuestenWelt | null = null; amMeer = false; private talDa: [THREE.Object3D, boolean][] = [];
+  /** Sorgt dafür, dass die Küste zur Güte und Jahreszeit passt. Liefert die Arbeit, die noch zu tun ist. */
+  kuesteBereit(): Generator<void> | null { if (this.kueste && !this.kueste.passt(buehne.guete)) { this.kueste.weg(); this.kueste = null; } if (this.kueste?.fertig) return null; if (!this.kueste) { this.kueste = new KuestenWelt(buehne.guete); this.kueste.gruppe.visible = this.amMeer; this.sz.add(this.kueste.gruppe); this.kueste.lauf = this.kueste.rechne(); } return this.kueste.lauf; }
+  /** Wechselt zwischen Tal und Küste. */
+  ansMeer(an: boolean) {
+    if (an === this.amMeer) return; this.amMeer = an; if (an) { const l = [...Object.values(this.teile), this.boden?.gruppe, this.wald?.gruppe, this.marken?.gruppe, ...this.teppiche.map(t => t.netz)].filter((o): o is THREE.Object3D => !!o); this.talDa = l.map(o => [o, o.visible]); for (const o of l) o.visible = false; } else { for (const [o, v] of this.talDa) o.visible = v; this.talDa = []; }
+    if (this.kueste) this.kueste.gruppe.visible = an; this.licht.bergAn = !an; buehne.schattenNeu(); if (!an) this.umZeit = 0;
+  }
   /** Punkt, um den die Landschaft fein sein muss, in jedem Bild. nah heißt Reitkamera, ms ist die Rechenzeit, die neue Teile kosten dürfen. */
   umgebung(x: number, z: number, nah: boolean, ms: number) {
-    const t = performance.now(), dt = klemm((t - this.umZeit) / 1000, 0, .1); this.umZeit = t; this.umDt = dt; this.umDa = true; if (!this.boden) return; this.nah = nah;
+    const t = performance.now(), dt = klemm((t - this.umZeit) / 1000, 0, .1); this.umZeit = t; this.umDt = dt; this.umDa = true; if (this.amMeer) { this.nah = nah; const k = this.kueste; if (k) k.land.stelle(x, z, true, Math.max(.3, ms), dt); return; } if (!this.boden) return; this.nah = nah;
     this.boden.stelle(nah ? x : HOFBREITE / 2, nah ? z : 5, nah, Math.max(.3, ms), dt);
     // Was übrig bleibt, geht in die großen Karten und die fernen Orte
     const ende = t + ms; while (this.arbeit.length && performance.now() < ende) if (this.arbeit[0].lauf.next().done) this.arbeit.shift();
   }
   /** Sucht die Pflanzen für dieses Bild heraus. Der Schattenkreis kommt vom Licht. */
-  private pflanzen(c: THREE.PerspectiveCamera, x: number, z: number) { c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); const s = this.licht.sonne; this.wald?.stelle(c, x, z, this.nah, this.umDt, s.target.position.x, s.target.position.z, s.shadow.camera.right + 1); this.marken?.stelle(c.position, WETTERWERT.uZeit.value, this.nah); if (this.marken?.fertig && !this.lampenMit) this.alleLampen(); this.hofGrob(this.nah && Math.hypot(x - klemm(x, 0, HOFBREITE), z - klemm(z, 0, 14)) > (buehne.guete === 'hoch' ? 38 : buehne.guete === 'mittel' ? 26 : 16) - (this.hofFern ? 2 : 0)); }
+  private pflanzen(c: THREE.PerspectiveCamera, x: number, z: number) { c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); if (this.amMeer) return; const s = this.licht.sonne; this.wald?.stelle(c, x, z, this.nah, this.umDt, s.target.position.x, s.target.position.z, s.shadow.camera.right + 1); this.marken?.stelle(c.position, WETTERWERT.uZeit.value, this.nah); if (this.marken?.fertig && !this.lampenMit) this.alleLampen(); this.hofGrob(this.nah && Math.hypot(x - klemm(x, 0, HOFBREITE), z - klemm(z, 0, 14)) > (buehne.guete === 'hoch' ? 38 : buehne.guete === 'mittel' ? 26 : 16) - (this.hofFern ? 2 : 0)); }
   private umDt = .016; private umZeit = 0; private umDa = false; private nah = false; private rv = new THREE.Vector3();
   /** Die Lage der Schatten gehört zu dem Bild, in dem sie gezeichnet wurden. Beim Zählen darf sie sich nicht ändern, sonst springen alle Schatten, sobald sich die Kamera bewegt. */
   private bildF = new THREE.Frustum(); private sm = new THREE.Matrix4();
   /** Zählt vor dem Zeichnen, was außer Halmen und Bäumen in Bild, Schatten und Spiegel liegt. Der Schatten zählt immer mit, auch wenn er in diesem Bild nicht neu gezeichnet wird. */
   private zaehle(c: THREE.PerspectiveCamera, spiegel: boolean): number {
-    const f = this.bildF.setFromProjectionMatrix(this.bm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), l = this.licht.sonne; l.updateMatrixWorld(); l.target.updateMatrixWorld(); this.sm.copy(l.shadow.matrix); l.shadow.updateMatrices(l); l.shadow.matrix.copy(this.sm); const sf = l.shadow.getFrustum(), aus = new Set<THREE.Object3D>(this.teppiche.map(t => t.netz)); if (this.wald) aus.add(this.wald.gruppe); let n = 0;
+    const f = this.bildF.setFromProjectionMatrix(this.bm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), l = this.licht.sonne; l.updateMatrixWorld(); l.target.updateMatrixWorld(); this.sm.copy(l.shadow.matrix); l.shadow.updateMatrices(l); l.shadow.matrix.copy(this.sm); const sf = l.shadow.getFrustum(), aus = new Set<THREE.Object3D>((this.amMeer ? this.kueste!.halme : this.teppiche).map(t => t.netz)); if (this.wald) aus.add(this.wald.gruppe); let n = 0;
     const geh = (o: THREE.Object3D) => {
       if (!o.visible || aus.has(o)) return; if (o instanceof THREE.Mesh) {
         const g = o.geometry as THREE.BufferGeometry, q = g.userData.schatten as number[] | undefined, mal = o instanceof THREE.InstancedMesh ? o.count : (g as THREE.InstancedBufferGeometry).instanceCount ?? 1, a = Math.min(((g.index || g.getAttribute('position'))?.count || 0), g.drawRange.count) / 3 * mal, m = o.layers.mask;
@@ -218,16 +227,16 @@ class HofWelt {
       } for (const k of o.children) geh(k); }; geh(this.sz); return n;
   }
   /** Stellt Halme und Laub auf das ein, was in diesem Bild noch frei ist. */
-  private regle(ziel: number, spiegel: boolean) { const w = this.wald; buehne.regle(ziel, this.vorher = this.zaehle(this.cam, spiegel), this.teppiche.reduce((a, t) => a + t.voll, 0), w ? w.dreiecke + (spiegel ? w.imSpiegel : 0) : 0); if (w) w.menge = buehne.menge; }
+  private regle(ziel: number, spiegel: boolean) { const w = this.amMeer ? null : this.wald; buehne.regle(ziel, this.vorher = this.zaehle(this.cam, spiegel), (this.amMeer ? this.kueste!.halme : this.teppiche).reduce((a, t) => a + t.voll, 0), w ? w.dreiecke + (spiegel ? w.imSpiegel : 0) : 0); if (w) w.menge = buehne.menge; }
   vorher = 0;
   private blickAlt = new THREE.Vector3();
   /** Zeichnet das Bild der Reitkamera. welt.cam steht schon am Pferd; x, z und blick sind die Lage des Pferds, fern der Abstand der Kamera zu ihm. */
   zeichneRitt(min: number, jz: number, wetter: Wetter3, o: { x: number; z: number; blick: number; fern: number }) {
     if (!this.umDa) this.umgebung(o.x, o.z, true, 3); this.umDa = false; const fl = this.fluegel; if (fl) fl.rotation.z = -WETTERWERT.uZeit.value * .45;
     const c = this.cam, g = buehne.guete, v = this.rv; c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); c.getWorldDirection(v); v.y = 0; v.normalize(); const px = c.position.x, pz = c.position.z, L = g === 'niedrig' ? 13 : g === 'mittel' ? 17 : 22, y = reitHoehe(o.x, o.z);
-    this.ziel.set(px + v.x * L * .72, y + .5, pz + v.z * L * .72); this.licht.stelle(min, jz, wetter, this.ziel, L, buehne.q.schatten); this.licht.nieder.position.set(px, y, pz); this.licht.flocken.position.set(px, y, pz); this.licht.mit(c); lampenNah(this.mitDorf(), o.x + v.x * 3, o.z + v.z * 3); SICHTFREI.uRitt.value.set(o.x, y + .85, o.z, 1); this.pflanzen(c, o.x, o.z); const sp = this.wasserDa(c); this.regle(buehne.q.grenze * .965, sp !== null); if (this.blickAlt.dot(v) < .94) buehne.schattenNeu(); this.blickAlt.copy(v);
-    this.teppiche.forEach((t, i) => { const a = i === 1 ? 30 : i ? 13 : 9.4; t.stelle(px + v.x * a, pz + v.z * a, this.karte2, jz, this.licht.durch, buehne.dicht, 8); });
-    this.natur.stelle(this.licht, jz, wetter, px + v.x * 7, pz + v.z * 7, 9, this.rauch(), min);
+    this.ziel.set(px + v.x * L * .72, y + .5, pz + v.z * L * .72); this.licht.stelle(min, jz, wetter, this.ziel, L, buehne.q.schatten); this.licht.nieder.position.set(px, y, pz); this.licht.flocken.position.set(px, y, pz); this.licht.mit(c); lampenNah(this.amMeer ? this.kueste!.lampen : this.mitDorf(), o.x + v.x * 3, o.z + v.z * 3); SICHTFREI.uRitt.value.set(o.x, y + .85, o.z, 1); this.pflanzen(c, o.x, o.z); const sp = this.wasserDa(c); this.regle(buehne.q.grenze * .965, sp !== null); if (this.blickAlt.dot(v) < .94) buehne.schattenNeu(); this.blickAlt.copy(v);
+    if (this.amMeer) this.kueste!.stelle(px, pz, v.x, v.z, jz, this.licht.durch); else this.teppiche.forEach((t, i) => { const a = i === 1 ? 30 : i ? 13 : 9.4; t.stelle(px + v.x * a, pz + v.z * a, this.karte2, jz, this.licht.durch, buehne.dicht, 8); });
+    this.natur.stelle(this.licht, jz, wetter, px + v.x * 7, pz + v.z * 7, 9, this.amMeer ? this.kueste!.kamine : this.rauch(), min, this.amMeer); if (this.amMeer) WELTLICHT.uSchw.value.x = 0;
     buehne.zeige(this.sz, c, { stimmung: this.licht.stimmung, sonne: this.licht.richtung, fok: o.fern, spiegel: sp });
   }
   zeichne(min: number, jz: number, wetter: Wetter3) {
@@ -240,6 +249,7 @@ class HofWelt {
   private wv = new THREE.Vector3();
   /** Höhe der Wasserfläche, die gerade im Bild ist. Ohne Wasser spart sich die Bühne den Spiegel. */
   private wasserDa(c: THREE.PerspectiveCamera): number | null {
+    if (this.amMeer) return SEE.y;
     c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); const da = (x: number, y: number, z: number, r = 1.05) => { const v = this.wv.set(x, y, z).project(c); return v.z < 1 && Math.abs(v.x) < r && Math.abs(v.y) < r; };
     for (const [x, z] of this.teiche) if (this.kam.d < 13 && da(x, TEICH_Y, z, .8)) return TEICH_Y; const w = c.position; for (let x = this.nah ? Math.max(-100, w.x - 56) : -60, e = this.nah ? Math.min(140, w.x + 56) : 76; x <= e; x += 2) { const z = flussZ(x); if (!da(x, FLUSS_Y, z)) continue; if (!this.nah) return FLUSS_Y; const d = Math.hypot(x - w.x, z - w.z); if (d > 56) continue; let frei = true; for (let t = .15; t < .95 && frei; t += .16) if (hoehe(misch(w.x, x, t), misch(w.z, z, t)) > misch(w.y, FLUSS_Y, t) + .1) frei = false; if (frei) return FLUSS_Y; } for (const [x, z] of this.teiche) if (da(x, TEICH_Y, z, 1.3)) return TEICH_Y; return null;
   }

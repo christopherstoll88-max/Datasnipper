@@ -36,6 +36,7 @@ function wegBett(x: number, z: number, h: number, ufer: number): number {
 }
 /** Höhe des Bodens. Der Hof liegt eben, die Hügel beginnen weiter draußen und sind für alle Höfe gleich. Die Straße läuft durch eine breite, flache Mulde, an deren Enden Platz zum Wenden ist. */
 function hoehe(x: number, z: number): number {
+  if (x > 300) return kHoehe(x, z);
   const dz = Math.max(-1.5 - z, 0, z - 16.5), ab = Math.hypot(Math.max(-1.5 - x, 0, x - HOFBREITE - 1.5), dz), weit = Math.hypot(Math.max(-1.5 - x, 0, x - HOF_MAX - 1.5), dz), dx = x - SCHLOSS_ORT[0], sd = Math.hypot(dx, (z - SCHLOSS_ORT[2]) * 1.1), f = Math.abs(z - flussZ(x)), fb = flussBreit(x), st = Math.abs(z - STRASSE_Z);
   let h = ab > 1 ? (kleinWolken(x * .07 + 9, z * .07 + 4) - .42) * 3.2 * glatt(1, 15, ab) : 0; if (weit > 26 && f > fb) h += glatt(26, 66, weit) * (2 + bergWolken(x * .045, z * .045) * 7) * glatt(fb, fb + 16, f) * glatt(3, 25, st);
   h = Math.max(h, 0); if (sd < 11) { const q = glatt(4, 11, sd); h = h * q * q + SCHLOSS_ORT[1] * glatt(11, 5.2, sd); } if (st < 5) h *= glatt(1.3, 5, st); if (z > -7.4 && z < 17 && x > -7 && x < 0) { const w = wegAbstand(x, z); if (w < 2.2) h *= glatt(.6, 2.2, w); }

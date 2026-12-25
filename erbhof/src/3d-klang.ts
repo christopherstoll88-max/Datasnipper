@@ -44,7 +44,7 @@ namespace Ton {
 
   // Hufe
   type Grund = Bodenart | 'schnee';
-  const LAUT: Record<Grund, number> = { gras: .66, erde: .74, kies: .72, pflaster: .92, holz: .74, wasser: .56, laub: .7, schnee: .5 };
+  const LAUT: Record<Grund, number> = { gras: .66, erde: .74, kies: .72, pflaster: .92, holz: .74, wasser: .56, laub: .7, schnee: .5, sand: .6 };
   let hell = 1, tracht = 0; const M = (t: number, p: number, gl: number, ...l: number[][]) => { for (const [f, ab, q] of l) modus(t, f * hell * z(.98, 1.02), ab * z(.88, 1.12), q * p, gl, .001); };
   const HUF: Record<Grund, (v: number) => void> = {
     gras() { M(0, .8, .5, [142, .03, 1], [236, .022, .9], [372, .014, .6]); stoss(0, 'b', 520, .6, .005, .022, 1.3); stoss(.006, 'b', 3000, .6, .02, .05, .17); korn(.02, 18, .17, 2200, 6500, .1); },
@@ -55,6 +55,8 @@ namespace Ton {
     holz() { for (const [t, p] of [[0, 1], [tracht, .3]]) { M(t, p, .04, [168, .055, .8], [238, .05, .85], [362, .04, .85], [560, .026, .65], [930, .014, .45], [1450, .008, .25]); stoss(t, 't', 2200, .7, .0008, .005, .8 * p); } },
     wasser() { M(0, .4, .5, [150, .03, 1]); stoss(0, 'b', 2600, .45, .008, .06, 1.1, 900); stoss(.02, 'h', 3400, .7, .03, .085, .3); korn(.05, 26, .4, 560, 2240, .36, 0); korn(.1, 26, .4, 2200, 7000, .12); },
     laub(v) { M(0, .6, .4, [148, .026, 1], [255, .018, .9]); stoss(.002, 'b', 4600, .5, .012, .05, .42); for (let i = 0; i < 5; i++) korn(z(0, .2), 16, .04, 2300, 9000, z(.25, .7), .0009); if (v > 1) for (const t of [z(.02, .05), z(.06, .08)]) { stoss(t, 'h', 1500, .7, .0002, .0018, 1.3); modus(t, z(1500, 2300), .004, .8); } },
+    // Dumpfer Tritt, dann rieselt es
+    sand() { M(0, .75, .5, [118, .032, 1], [196, .02, .7]); stoss(0, 'b', 420, .6, .006, .03, 1.2); stoss(.012, 'b', 2400, .5, .02, .07, .16); korn(.03, 34, .22, 2600, 7600, .09, .0008); },
     schnee() { M(0, .7, .4, [120, .03, 1], [190, .02, .5]); stoss(0, 't', 480, .7, .006, .03, 1); for (let t = .01; t < .15; t += z(.003, .008)) stoss(t, 'b', 1500 + t * 4000, 1.1, .001, .0022, .5 * (1 - t / .19)); },
   };
   const knarz: Bau = (t0, p) => { const f = z(620, 980), d = z(.16, .26); for (let t = 0; t < d; t += z(.85, 1.15) / (95 + 600 * t / d * (1 - t / d))) { const u = sin(PI * t / d) * p * z(.6, 1); modus(t0 + t, f * (1 + .25 * t / d), .004, u); modus(t0 + t, f * 2.7, .002, .3 * u); } };

@@ -1,7 +1,7 @@
 // Freies Reiten: aufsitzen, durch das Tal, absitzen. Hier steht, was heute draußen liegt, was ein Ritt bewirkt und wie der Server ihn prüft.
 
 /** ritt: gesatteltes Pferd, Tag und Uhrzeit des Aufsitzens, war: Gegenden, die es dabei schon gesehen hat */
-interface Spielstand { ritt?: { p: string; tag: number; min: number; war?: Revier[] } }
+interface Spielstand { ritt?: { p: string; tag: number; min: number; war?: Revier[]; /** Mit der Kleinbahn am Meer */ wo?: 'kueste' } }
 /** liegt: Fundstücke von heute („wald:3“), stueck: davon frei gefunden, eisen: aufgesammelte Hufeisen */
 interface Heute { ein: number; aus: number; ansehen: number; goldritt: boolean; tausch?: boolean; liegt?: string[]; stueck?: number; eisen?: number[] }
 
@@ -91,10 +91,11 @@ class RittUhr {
   constructor(private mitten = false) { this.ort = mitten ? null : [6.65, 13.85]; }
   /** Echte Sekunden, die dieser Befehl kostet. */
   kostet(b: Befehl): number {
-    const vor = Math.max(this.uhr, this.weg), kap = b[0] === 'ort' ? UMSCHLAG_ORTE[b[1] as string] : undefined, zu = kap ? kap : b[0] === 'fund' ? FUNDORTE[b[1] as Revier]?.[b[2] as number] : b[0] === 'hufeisen' ? HUFEISEN_ORTE[b[1] as number] : undefined;
+    const vor = Math.max(this.uhr, this.weg), kap = b[0] === 'ort' ? UMSCHLAG_ORTE[b[1] as string] : undefined, zu = kap ? kap : b[0] === 'fund' ? FUNDORTE[b[1] as Revier]?.[b[2] as number] : b[0] === 'hufeisen' ? HUFEISEN_ORTE[b[1] as number] : b[0] === 'leuchtturm' ? TURM_ORT : undefined;
     if (zu) { const o: Ort = Array.isArray(zu) ? zu : [zu.x, zu.z]; if (this.ort) this.weg += Math.max(0, (Math.hypot(o[0] - this.ort[0], o[1] - this.ort[1]) - (kap ? kap.r : 3)) / RITT_TEMPO - this.nah); this.nah = kap ? Math.max(0, kap.r - 3) / RITT_TEMPO : 0; this.ort = o; }
     // Eine Gegend hat keinen genauen Ort: Der Weg bis an ihren Rand zählt, wird aber auf das nächste Ziel angerechnet
     else if (b[0] === 'gebiet') { if (this.ort && REVIERE.includes(b[1] as Revier)) { const n = Math.max(0, gegendWeite(b[1] as Revier, ...this.ort)) / RITT_TEMPO; if (n > this.nah) { this.weg += n - this.nah; this.nah = n; } } }
+    else if (b[0] === 'bahn') { this.uhr += mindestZeit(b); this.ort = b[1] === 'hin' ? KSTEIG : [60, -43]; this.nah = 0; }
     else if (b[0] !== 'absitzen') this.uhr += mindestZeit(b); else if (!this.mitten) this.weg = Math.max(this.weg, mindestZeit(b));
     return Math.max(this.uhr, this.weg) - vor;
   }
@@ -109,7 +110,7 @@ const SICHT = 90, SICHT_ZAHL = 24, SPRUNG_TEMPO = 12;
 const zwei = (n: number) => Math.round(n * 100) / 100;
 /** Lage aus fremder Hand: Zahlen begrenzen und runden. Ohne Ort gibt es keine. */
 function lageSauber(q: Record<string, unknown>): Omit<Reitlage, 'pferd'> | null {
-  if (![q.x, q.z].every(n => typeof n === 'number' && isFinite(n))) return null; const g = TAL_GRENZE, b = typeof q.blick === 'number' && isFinite(q.blick) ? q.blick : 0;
+  if (![q.x, q.z].every(n => typeof n === 'number' && isFinite(n))) return null; const g = grenzeBei(q.x as number), b = typeof q.blick === 'number' && isFinite(q.blick) ? q.blick : 0;
   return { x: zwei(zahlR(q.x, g.x0 - 2, g.x1 + 2)), z: zwei(zahlR(q.z, g.z0 - 2, g.z1 + 2)), blick: zwei(Math.atan2(Math.sin(b), Math.cos(b))), gang: Math.round(zahlR(q.gang, 0, 4)) as Gangart, reitet: !!q.reitet, satz: Number.isInteger(q.satz) && (q.satz as number) in SAETZE ? q.satz as number : -1 };
 }
 /** Die Nächsten im Umkreis. Wer schon zu sehen war, bleibt es ein Stück weiter, damit am Rand niemand flackert. */
@@ -118,5 +119,6 @@ function inSicht<T extends { x: number; z: number }>(alle: Iterable<T>, x: numbe
 }
 /** Darf jemand von a nach b? Der Spielraum füllt sich mit der Zeit und reicht für zwei Sekunden am Stück; wer springt, ist schneller. */
 function wegOk(a: { x: number; z: number; raum: number; uhr: number }, x: number, z: number, jetzt: number): boolean {
+  if (anKueste(x) !== anKueste(a.x)) { a.uhr = jetzt; a.raum = 0; return true; } // mit der Kleinbahn
   a.raum = Math.min(SPRUNG_TEMPO * 2, a.raum + (jetzt - a.uhr) / 1000 * SPRUNG_TEMPO); a.uhr = jetzt; const d = Math.hypot(x - a.x, z - a.z); if (d > a.raum) return false; a.raum -= d; return true;
 }

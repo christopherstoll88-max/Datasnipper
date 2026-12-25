@@ -2,7 +2,7 @@
 // x wächst nach Osten, z nach Süden. Der eigene Hof liegt bei x 0 bis höchstens 42 und z 0 bis 14, das Hoftor bei [6.65, 13.85].
 
 type Ort = [number, number];
-type Bodenart = 'gras' | 'kies' | 'pflaster' | 'holz' | 'wasser' | 'laub' | 'erde';
+type Bodenart = 'gras' | 'kies' | 'pflaster' | 'holz' | 'wasser' | 'laub' | 'erde' | 'sand';
 type Revier = 'dorf' | 'wald' | 'fluss' | 'ruine';
 
 /** Mitte der Landschaft und größte Breite des Hofs. Alles außerhalb des Hofs richtet sich danach, nicht nach dem Ausbau. */
