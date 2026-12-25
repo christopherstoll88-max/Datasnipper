@@ -189,9 +189,10 @@ class ArtifactNetz extends LokalNetz {
   constructor(private db: Db, ich: string) { super(); this.ich = ich; this.lage = 'gut'; }
   private get eigen() { return this.db.doc(`data/users/${this.ich}/stand`); }
   private spiegel(s: Spielstand) { speicher.setz(KEY + '_netz', JSON.stringify({ ich: this.ich, nr: this.nr, spiel: this.spiel, seit: this.seit, stand: s })); }
+  /** Trägt der gespeicherte Hof das Zeichen „neuanfang“, wurde er zurückgesetzt: Es geht wieder auf die Startseite, auch alte Stände im Browser zählen dann nicht mehr. */
   async lade() {
     let snap = await mitFrist(this.eigen.get(), 10000); if (snap && !snap.exists && snap.metadata.fromCache) snap = await mitFrist(this.eigen.get(), 6000); if (!snap || !snap.exists && snap.metadata.fromCache) throw Error('Datenbank antwortet nicht'); this.gelesen = true; this.meine = false; this.verdraengt = false; this.hoere();
-    const d = snap.data() as { nr: number; spiel: string; seit?: number; stand: string } | undefined; let s = d ? ladeStand(d.stand) : null; if (d) { this.nr = d.nr; this.spiel = d.spiel; this.seit = d.seit || 0; this.neues = 1; }
+    const d = snap.data() as { nr: number; spiel: string; seit?: number; stand: string; neuanfang?: boolean } | undefined; let s = d && !d.neuanfang ? ladeStand(d.stand) : null; if (d) { this.nr = d.nr; this.spiel = d.spiel; this.seit = d.seit || 0; this.neues = 1; }
     try { const m = JSON.parse(speicher.hol(KEY + '_netz') || 'null') as { ich: string; nr: number; spiel: string; seit?: number; stand: Spielstand } | null; if (m?.ich === this.ich && m.spiel === this.spiel && (m.seit || 0) === this.seit && m.nr > this.nr) { const l = ladeStand(JSON.stringify(m.stand)); if (l) { s = l; this.nr = m.nr; } } } catch { /* Spiegel unlesbar: der Stand aus der Datenbank gilt */ }
     if (!s && !d) { const alt = await super.lade(); if (alt) { s = alt; this.spiel = zufallsId(); this.neues++; } } return s;
   }

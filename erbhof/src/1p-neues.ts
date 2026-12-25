@@ -121,7 +121,7 @@ const NEUHEITEN: Neuheit[] = [
     tipp: 'Schau, wo dein Hof steht.', weg: ['blatt:tal', 'wahl:tal:rang'], sieh: 'tal:rang' },
   { id: 'umbau', name: 'Versetzen und Abreißen', wer: 'hinrichs', titel: 'Das steht da falsch', tag: 29, ab: 480, nach: 'bauen', text: '„Ich will ja nichts sagen.“ Hinrichs sagt dann doch etwas. „Aber die Heuwiese stünde drüben besser. Ich hab einen Trecker und nichts vor.“',
     so: [['plan', 'Tipp ein Gebäude an: Mit „Versetzen“ zieht es um, das kostet nichts.'], ['taler', 'Beim Abreißen kommt die Hälfte des Preises zurück. Der Stall, in dem Pferde stehen, bleibt.']],
-    tipp: 'Tipp ein Gebäude an und versetze es.', weg: ['versetz:*'], welt: erstesHaus('wiese'), sieh: 'bau' },
+    tipp: 'Tipp ein Gebäude an und versetze es.', weg: ['versetz:*', 'setzja'], welt: erstesHaus('wiese'), sieh: 'bau', mass: st('versetzt') },
   // ---- Reiterhof
   { id: 'runde', name: 'Stallrunde', wer: 'nachbarin', titel: 'Einmal rundherum', stufe: 2, tag: 0, ab: 420, text: '„Ein Reiterhof, und du fütterst immer noch jedes Pferd einzeln?“ Frau Petersen klappert mit zwei Eimern. „Ich zeig dir, wie Adelheid das gemacht hat. Mit Schwung und einer Schubkarre.“',
     so: [['futter', 'Tipp auf den Stall: Mit der „Stallrunde“ fütterst und tränkst du alle auf einmal, in 30 Minuten.'], ['tor', '„Alle raus oder rein“ bringt die ganze Herde auf die Koppel oder zurück.'], ['heu', 'Jedes hungrige Pferd braucht auch hier einen Ballen Heu.']],
