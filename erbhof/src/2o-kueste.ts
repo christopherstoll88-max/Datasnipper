@@ -196,7 +196,7 @@ class KuestenWelt {
   }
   passt(g: Guete) { return this.g === g && this.jz === JZ3; }
   /** Rechnet die Region fertig. Läuft in Häppchen, während der Zug fährt. */
-  *rechne(): Generator<void> { yield* this.karte.rechne(); yield; strandkarteBau(this.karte); yield; yield* this.bau.rechne(); this.lampen = this.bau.lampen; this.kamine = this.bau.kamine; yield; yield* this.tiere.rechne(); this.fertig = true; }
+  *rechne(): Generator<void> { yield* this.karte.rechne(); yield; yield* strandkarteBau(this.karte); yield; yield* this.bau.rechne(); this.lampen = this.bau.lampen; this.kamine = this.bau.kamine; yield; yield* this.tiere.rechne(); this.fertig = true; }
   /** Rückt Meer und Halme unter die Kamera, stellt die Bauten auf Kamera und Spielminute und bewegt die Tiere. vx, vz ist die Blickrichtung. um: genaue Lage für die Tiere. Fehlt sie, kommt sie aus dem, was ohnehin je Bild geschrieben wird. */
   stelle(px: number, pz: number, vx: number, vz: number, jz: number, durch: THREE.Color, um?: { cam: THREE.Vector3; reiter: Reiter | null; min: number; wetter: Wetter3 }) {
     this.meer.stelle(px + vx * 6, pz + vz * 6); const u = px - KU, q = pz - kLin(px); this.halme = [];
