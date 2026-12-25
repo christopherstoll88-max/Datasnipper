@@ -47,6 +47,7 @@ const DORFPLAN: Record<string, Plan> = (() => {
   };
 })();
 /** Alle zehn, in fester Reihenfolge. */
+Object.setPrototypeOf(DORFPLAN, null);
 const DORFLEUTE = Object.keys(DORFPLAN);
 const istStube = (o: string): o is DorfStube => o in STUBEN_NAME, istPlatz = (o: string): o is DorfPlatz => o in DORFPLAETZE;
 /** So lange braucht jemand von einem Ort zum nächsten, in Spielminuten. */
