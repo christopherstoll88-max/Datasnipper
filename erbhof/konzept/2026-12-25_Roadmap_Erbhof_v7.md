@@ -4,7 +4,7 @@ Stand 25.12.2026, Christopher Stoll
 
 16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.
 
-Die Schritte 1, 2, 3, 4, 5, 6 und 8 sind im Spiel.
+Die Schritte 1, 2, 3, 4, 5, 6, 7 und 8 sind im Spiel.
 
 ## So sieht das Spiel jetzt aus
 
@@ -57,7 +57,7 @@ Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis f
 
 ## Die 16 Schritte
 
-Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 7 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
+Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 9 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
 
 ### 1. Das Tal im neuen Licht
 
@@ -231,7 +231,7 @@ Geprüft am 25.12.2026:
 
 ### 7. Herbststurm und tiefer Schnee
 
-Grafik, Oktober 2027. Kann sofort beginnen.
+Grafik, im Spiel seit 25.12.2026.
 
 Wetter verändert Boden, Bäume und Tiere, nicht nur den Himmel.
 
@@ -247,6 +247,14 @@ Fertig, wenn:
 - Spuren im Schnee bleiben einen Spieltag sichtbar
 - Alle sechs Wetterlagen sind im Tal und auf dem Hof abgenommen
 - Bildrate in der Stufe Mittel unverändert
+
+Geprüft am 25.12.2026:
+
+- Erfüllt: Ein Abdruck bleibt einen Spieltag liegen, bei Schneefall schneit er früher zu; im Test lagen nach einem halben Tag alle 158, nach anderthalb Tagen keiner mehr
+- Erfüllt: Sonne, Wolken, Regen, Gewitter, Nebel und Schnee im Tal und auf dem Hof in Mittel angesehen, hoch und quer; in Niedrig läuft jede Lage fehlerfrei
+- Erfüllt: Rechenzeit je Bild in Mittel bei Schnee, Regen, Nebel und Sonne wie in Fassung 9; an Raureifmorgen 3 bis 7 Prozent mehr
+
+![Herbststurm und tiefer Schnee](roadmap/paare/s7.jpg)
 
 ### 8. Die Fohlenschule
 
@@ -314,7 +322,7 @@ Fertig, wenn:
 
 ### 11. Wald, Moor und wilde Tiere
 
-Grafik, April 2028. Baut auf Schritt 7 auf.
+Grafik, April 2028. Kann sofort beginnen.
 
 Das Tal lebt auch dort, wo gerade niemand reitet.
 
@@ -425,12 +433,12 @@ Fertig, wenn:
 
 | Bereich | Heute | Schritte |
 | --- | --- | --- |
-| Licht und Himmel | Tages- und Jahreszeiten sind klar verschieden; Gewitter, Lichterfest und Feuerwerk fehlen | 7, 15 |
+| Licht und Himmel | Tages- und Jahreszeiten sind klar verschieden, dazu Gewitter mit Blitz und Böen, Nebel im Flusstal und das Lichterfest; Feuerwerk fehlt | 15 |
 | Wasser und Wiese | Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen | 9 |
 | Pferde | Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht, Fohlen in fünf Größen; Zuschauer und große Vorführungen fehlen | 15 |
 | Menschen | Eigene Gesichter mit sieben Mienen, zwölf Frisuren, Kleidung mit Falten, richtiger Sitz; Publikum und Kostüme fehlen | 15 |
 | Landschaft | Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen | 9, 11 |
-| Winter | Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht | 7 |
+| Winter | Raureif am Morgen, Schnee auf Bäumen und Zäunen, Eiszapfen, Huf- und Schlittenspuren, Pferde unter Decken | fertig |
 | Gebäude | Schloss und sechs Häuser im Dorf sind von innen zu sehen; weitere Baustile für den eigenen Hof fehlen | 13 |
 | Klang | Hufschlag je Boden, Schnauben, Vögel, Wind, Regen und ein Musikthema; Stimmen und weitere Musik fehlen | in jedem Schritt |
 

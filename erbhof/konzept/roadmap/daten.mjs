@@ -1,5 +1,5 @@
 // Fahrplan für 24 Monate. Aus dieser Datei entstehen die Seite und das Dokument (bauen.mjs).
-export const STAND = '25.12.2026', VERSION = 6;
+export const STAND = '25.12.2026', VERSION = 7;
 
 export const SCHRITTE = [
   { nr: 1, art: 'Bild', zeit: 'Januar 2027', titel: 'Das Tal im neuen Licht', sym: 'sonne',
@@ -40,7 +40,9 @@ export const SCHRITTE = [
   { nr: 7, art: 'Bild', zeit: 'Oktober 2027', titel: 'Herbststurm und tiefer Schnee', sym: 'schnee',
     ziel: 'Wetter verändert Boden, Bäume und Tiere, nicht nur den Himmel.',
     inhalt: ['Schneedecke mit Huf- und Schlittenspuren, Raureif, zugefrorener Teich', 'Winterbäume mit richtigem Astwerk und Schneelast', 'Atemwolken, Winterfell und Decken', 'Fallendes Laub, Pfützen mit Spiegelung, Nebel im Flusstal', 'Gewitter mit Wind in Bäumen, Fahnen und Mähnen', 'Lichterfest mit Kerzen, Lichterketten und Feuerkörben'],
-    fertig: ['Spuren im Schnee bleiben einen Spieltag sichtbar', 'Alle sechs Wetterlagen sind im Tal und auf dem Hof abgenommen', 'Bildrate in der Stufe Mittel unverändert'], braucht: [1] },
+    fertig: ['Spuren im Schnee bleiben einen Spieltag sichtbar', 'Alle sechs Wetterlagen sind im Tal und auf dem Hof abgenommen', 'Bildrate in der Stufe Mittel unverändert'], braucht: [1],
+    erledigt: '25.12.2026', geprueft: [[true, 'Ein Abdruck bleibt einen Spieltag liegen, bei Schneefall schneit er früher zu; im Test lagen nach einem halben Tag alle 158, nach anderthalb Tagen keiner mehr'], [true, 'Sonne, Wolken, Regen, Gewitter, Nebel und Schnee im Tal und auf dem Hof in Mittel angesehen, hoch und quer; in Niedrig läuft jede Lage fehlerfrei'], [true, 'Rechenzeit je Bild in Mittel bei Schnee, Regen, Nebel und Sonne wie in Fassung 9; an Raureifmorgen 3 bis 7 Prozent mehr']],
+    bilder: [['hof', 'Der Hof im Schnee, Pferde unter Decken'], ['lichterfest', 'Lichterfest auf dem Dorfplatz'], ['spuren', 'Schlitten- und Hufspuren auf der Landstraße'], ['reif', 'Raureif am Morgen'], ['gewitter', 'Gewitter über dem Hof'], ['pfuetzen', 'Ritt durch Pfützen'], ['nebel', 'Nebel an der Furt'], ['handy', 'Schnee, Lichterfest und Sturm am Handy']] },
   { nr: 8, art: 'Spiel', zeit: 'November und Dezember 2027', titel: 'Die Fohlenschule', sym: 'huf',
     ziel: 'Ein Fohlen von der ersten Stunde bis zum ersten Ritt begleiten.',
     inhalt: ['Sechs Abschnitte: Vertrauen, Halfter, Führen, Hufe geben, Longe, Anreiten', 'Das Fohlen wächst sichtbar in fünf Größen', 'Die Erziehung prägt Charakter und ein besonderes Talent', 'Mutterstute und Spielgefährten helfen beim Lernen', 'Patenschaft: Eine andere Spielerin darf das Fohlen pflegen und ihm etwas beibringen', 'Kapitel 10, „Das Winterfohlen“'],
@@ -108,12 +110,12 @@ export const PROBEN = [
 ];
 
 export const GRAFIK = [
-  ['Licht und Himmel', 'Tages- und Jahreszeiten sind klar verschieden; Gewitter, Lichterfest und Feuerwerk fehlen', '7, 15'],
+  ['Licht und Himmel', 'Tages- und Jahreszeiten sind klar verschieden, dazu Gewitter mit Blitz und Böen, Nebel im Flusstal und das Lichterfest; Feuerwerk fehlt', '15'],
   ['Wasser und Wiese', 'Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen', '9'],
   ['Pferde', 'Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht, Fohlen in fünf Größen; Zuschauer und große Vorführungen fehlen', '15'],
   ['Menschen', 'Eigene Gesichter mit sieben Mienen, zwölf Frisuren, Kleidung mit Falten, richtiger Sitz; Publikum und Kostüme fehlen', '15'],
   ['Landschaft', 'Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen', '9, 11'],
-  ['Winter', 'Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht', '7'],
+  ['Winter', 'Raureif am Morgen, Schnee auf Bäumen und Zäunen, Eiszapfen, Huf- und Schlittenspuren, Pferde unter Decken', 'fertig'],
   ['Gebäude', 'Schloss und sechs Häuser im Dorf sind von innen zu sehen; weitere Baustile für den eigenen Hof fehlen', '13'],
   ['Klang', 'Hufschlag je Boden, Schnauben, Vögel, Wind, Regen und ein Musikthema; Stimmen und weitere Musik fehlen', 'in jedem Schritt'],
 ];
