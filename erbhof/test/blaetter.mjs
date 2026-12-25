@@ -10,7 +10,7 @@ try {
     if (bl === 'ziele') await klick('ziele'); else await klick('blatt:' + bl); await p.waitForTimeout(150); const tabs = await p.evaluate(() => [...document.querySelectorAll('#blatt .tabs [data-a]')].map(b => b.dataset.a)); if (!tabs.length) { await pruef(bl); continue; }
     for (const t of tabs) { await klick(t); await p.waitForTimeout(120); const wo = bl + '-' + t.split(':')[2]; await pruef(wo); if (wo === 'bauen-bauten') for (const g of ['reiten', 'hof', 'schmuck']) { await klick('wahl:baugruppe:' + g); await p.waitForTimeout(80); await pruef('bauen-' + g); } }
   }
-  await klick('zu'); if (teil && !teil.includes('pferde')) throw Error('ENDE'); const pf = await p.evaluate(() => document.querySelector('#herde [data-a]').dataset.a); await klick(pf); await p.waitForTimeout(120); for (const t of ['pflege', 'wesen', 'zeug', 'koennen', 'buch']) {
+  await klick('zu'); if (teil && !teil.includes('pferde')) throw Error('ENDE'); const pf = await p.evaluate(() => document.querySelector('#herde [data-a]').dataset.a); await klick(pf); await p.waitForTimeout(120); for (const t of ['pflege', 'schule', 'wesen', 'zeug', 'koennen', 'buch']) {
     if (!await klick('wahl:pferd:' + t)) continue; await p.waitForTimeout(120); await pruef('pferd-' + t); const innen = t === 'wesen' ? 'wesen' : t === 'zeug' ? 'kammer' : ''; if (!innen) continue;
     for (const u of await p.evaluate(q => [...document.querySelectorAll(`#blatt [data-a^="wahl:${q}:"]`)].map(b => b.dataset.a), innen)) { await klick(u); await p.waitForTimeout(100); await pruef('pferd-' + u.split(':')[2]); }
   }

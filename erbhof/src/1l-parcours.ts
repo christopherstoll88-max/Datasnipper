@@ -3,7 +3,7 @@
 
 /** Die Turnierwiese liegt dem Hoftor gegenüber, südlich der Landstraße. Gelände heißt: die Weiden dahinter. */
 /** Solange die Wiese im Tal noch nicht fertig ist, führt kein Knopf dorthin. */
-const WIESE_OFFEN = false as boolean;
+const WIESE_OFFEN = true as boolean;
 const TURNIERWIESE = { x0: -20, x1: 14, z0: 18, z1: 37 }, GELAENDE = { x0: -58, x1: 14, z0: 17.5, z1: 62 };
 type ParcoursOrt = 'platz' | 'gelaende';
 /** Bauweise eines Hindernisses. faellt: Stangen fallen, Festes nicht. */

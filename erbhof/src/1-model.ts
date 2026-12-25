@@ -412,7 +412,7 @@ const SZENEN: (Szene & { wann: (s: Spielstand) => boolean })[] = [
   { id: 'n2', wer: 'nachbarin', wann: s => s.stufe === 1 && s.ansehen >= 80, titel: 'Fast geschafft', antworten: ['Ich bin bereit'],
     text: '„Die Kinder im Dorf fragen schon, wann es im Winter weitergeht. Mit einer Halle wärst du ein richtiger Reiterhof. Deine Großtante wäre stolz.“' },
 ];
-const naechsteSzene = (s: Spielstand): Szene | undefined => s.tut < TUT_ENDE ? undefined : SZENEN.find(z => !s.gesehen.includes(z.id) && z.wann(s)) || kapitelSzene(s) || umschlagSzene(s);
+const naechsteSzene = (s: Spielstand): Szene | undefined => s.tut < TUT_ENDE ? undefined : SZENEN.find(z => !s.gesehen.includes(z.id) && z.wann(s)) || kapitelSzene(s) || umschlagSzene(s) || winterSzene(s);
 
 interface Bericht { stufe: number; tag: number; ein: number; aus: number; ansehen: number; zeilen: string[]; halle: boolean }
 /** Nacht: Baustellen werden fertig, Bestellte kommen, ein neuer Tag beginnt um 6 Uhr. */
