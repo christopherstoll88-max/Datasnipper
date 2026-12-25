@@ -13,6 +13,7 @@ const DORFPLAETZE = {
   brunnen: 'am Brunnen', saeule: 'an der Litfaßsäule', bank1: 'auf der Bank am Gasthaus', bank2: 'auf der Bank an der Bäckerei', bank3: 'auf der Bank an der Schule', bank4: 'auf der Bank an der Post', bank5: 'auf der Bank am Markt', bank6: 'auf der Bank an der Dorfstraße',
   stand1: 'am Blumenstand', stand2: 'am Käsestand', stand3: 'am Kuchenstand', schulhof: 'vor der Schule', kirchhof: 'vor der Kirche', schmiedetuer: 'vor der Schmiede', gasthoftuer: 'vor dem Gasthaus', anbinde1: 'am Anbindebalken', anbinde2: 'am Anbindebalken',
   trecker: 'am Trecker', dorfstrasse: 'an der Dorfstraße', buehne: 'an der Bühne', bahnsteig: 'am Gleis',
+  feuer1: 'am Feuerkorb', feuer2: 'am Feuerkorb', feuer3: 'am Feuerkorb', feuer4: 'am Feuerkorb', feuer5: 'am Feuerkorb', feuer6: 'am Feuerkorb', feuer7: 'am Feuerkorb', feuer8: 'am Feuerkorb', feuer9: 'am Feuerkorb', feuer10: 'am Feuerkorb',
 } as const;
 type DorfPlatz = keyof typeof DORFPLAETZE;
 /** Wohin jemand geht, der nicht im Dorf zu sehen ist: Haustür im Dorf oder ein Weg hinaus. */
@@ -22,6 +23,8 @@ const DAHEIM: Record<string, string> = { nebenan: 'daheim', post: 'daheim', schu
 type PlanZeile = [ab: number, ort: string, platz: string, tut: DorfHaltung, nassOrt?: string, nassPlatz?: string, nassTut?: DorfHaltung];
 type Plan = { werk: PlanZeile[]; sa: PlanZeile[]; so: PlanZeile[]; mi?: PlanZeile; fr?: PlanZeile };
 const ABEND = 1110;
+/** Lichterfest: An den letzten sieben Winterabenden stehen alle zu zweit an den Feuerkörben, solange es trocken von oben ist oder schneit. */
+const FESTZEIT = [1050, 1225], FESTPLATZ: Record<string, [platz: number, tut: DorfHaltung]> = { nachbarin: [1, 'trinkt'], hinrichs: [2, 'steht'], tamm: [3, 'zeigt'], okafor: [4, 'trinkt'], jonas: [5, 'winkt'], jule: [6, 'steht'], knut: [7, 'steht'], aydin: [8, 'trinkt'], mira: [9, 'singt'], helene: [10, 'steht'] };
 const DORFPLAN: Record<string, Plan> = (() => {
   const petersenAbend: PlanZeile[] = [[ABEND, 'gasthaus', 'p1', 'steht'], [1290, 'nebenan', '', 'steht']], tammSpaet: PlanZeile[] = [[860, 'bahnsteig', '', 'steht', 'bahnhof', 'p1', 'steht'], [935, 'bank6', '', 'sitzt', 'bahnhof', 'p1', 'liest'], [ABEND, 'gasthaus', 'p4', 'trinkt'], [1270, 'post', '', 'steht']];
   const jonasSpaet: PlanZeile[] = [[870, 'dorfstrasse', '', 'steht', 'bahnhof', 'p3', 'steht'], [980, 'schmiedetuer', '', 'steht', 'schmiede', 'p3', 'steht'], [1068, 'bank5', '', 'liest', 'bahnhof', 'p3', 'liest'], [1150, 'muehlgasse', '', 'steht']], juleSpaet: PlanZeile[] = [[1085, 'dorfstrasse', '', 'winkt', 'schmiede', 'p2', 'lehnt'], [1200, 'linden', '', 'steht']];
@@ -58,13 +61,14 @@ const nassDraussen = (w: Wetter) => w === 'regen' || w === 'gewitter';
 
 const plaene = new Map<string, PlanZeile[]>();
 /** Der Plan eines Tages. Eine Sonderzeile (mittwochs Chor, freitags Singen) ersetzt alles ab ihrer Minute bis zum Heimweg. */
-function tagesplan(id: string, tag: number): PlanZeile[] {
+function tagesplan(id: string, tag: number, fest = false): PlanZeile[] {
+  if (fest) { const k = id + 'fest' + (tag - 1) % 7, da = plaene.get(k); if (da) return da; const l = tagesplan(id, tag), heim = l[l.length - 1], neu: PlanZeile[] = [...l.slice(0, -1).filter(z => z[0] <= FESTZEIT[0] - 2 * WEGZEIT), [FESTZEIT[0], 'feuer' + FESTPLATZ[id][0], '', FESTPLATZ[id][1]], [Math.max(heim[0], FESTZEIT[1]), ...heim.slice(1)] as unknown as PlanZeile]; plaene.set(k, neu); return neu; }
   const w = (tag - 1) % 7, P = DORFPLAN[id], k = id + w; let l = plaene.get(k); if (l) return l; l = w === 6 ? P.so : w === 5 ? P.sa : P.werk; const x = w === 2 ? P.mi : w === 4 ? P.fr : undefined;
   if (x) { const heim = l[l.length - 1]; l = [...l.filter(z => z[0] < x[0]), x, [Math.max(heim[0], 1230), ...heim.slice(1)] as unknown as PlanZeile]; } plaene.set(k, l); return l;
 }
 /** Wo jemand aus dem Dorf gerade ist und was er dort tut. Nur aus der Spielzeit gerechnet, also auf allen Geräten gleich. min darf Bruchteile haben. */
 function dorfOrt(id: string, min: number, tag: number, jz: number, wetter: Wetter): LeuteLage {
-  const plan = tagesplan(id, tag), heim = plan[plan.length - 1]; let i = -1; while (i + 1 < plan.length && min >= plan[i + 1][0]) i++;
+  const plan = tagesplan(id, tag, jz === 3 && (tag - 1) % SAISON >= SAISON - 7 && !nassDraussen(wetter)), heim = plan[plan.length - 1]; let i = -1; while (i + 1 < plan.length && min >= plan[i + 1][0]) i++;
   const nass = nassDraussen(wetter), da = (z: PlanZeile): [string, string, DorfHaltung] => z[4] && (nass || wetter === 'schnee' && istPlatz(z[1]) && z[1].startsWith('bank')) ? [z[4], z[5] || '', z[6] || 'steht'] : [z[1], z[2], z[3]];
   const [ort, platz, haltung] = da(i < 0 ? heim : plan[i]), art = istStube(ort) && platz ? 'stube' : istPlatz(ort) ? 'platz' : 'daheim', satz = dorfSaetze(id, art === 'daheim' ? 'daheim' : ort, jz, wetter, dorfZeit(min), (tag - 1) % 7);
   if (i >= 0 && min < plan[i][0] + WEGZEIT) { const [vo, vp] = da(i ? plan[i - 1] : heim), a = vp ? `${vo}:${vp}` : vo, b = platz ? `${ort}:${platz}` : ort; if (a !== b && !(art === 'daheim' && !istPlatz(vo) && !vp)) return { art: 'weg', ort, ...(platz ? { platz } : {}), haltung: 'geht', satz: dorfSaetze(id, 'weg', jz, wetter), von: a, nach: b, t: (min - plan[i][0]) / WEGZEIT }; }

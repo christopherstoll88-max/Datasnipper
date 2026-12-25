@@ -8,6 +8,8 @@ type DorfSatz = [DorfMiene, string, SatzWenn?];
 /** {n} ist die Spielerin, {p} das Pferd oder die Person aus der Lage auf dem Hof. */
 const DORFSAETZE: Record<string, DorfSatz[]> = {
   nachbarin: [
+    ['freut', 'Der Punsch ist ohne alles. Das sage ich jedes Jahr, und jedes Jahr probiert Knut trotzdem zweimal.', { o: 'feuer1' }],
+    ['streng', 'Abstand zum Korb. Mein Schal ist neu, deine Augenbrauen sind es nicht.', { o: 'feuer1' }],
     ['ruhig', 'Im Laden helfe ich nur aus. Seit elf Jahren.', { o: 'laden' }],
     ['lacht', 'Der Kuchen links ist von heute. Der rechts auch, nur früher heute.', { o: 'laden stand3' }],
     ['streng', 'Erst gucken, dann zeigen, dann zahlen. Anfassen kommt in dieser Liste nicht vor.', { o: 'laden stand3', z: 'morgen' }],
@@ -32,6 +34,8 @@ const DORFSAETZE: Record<string, DorfSatz[]> = {
     ['staunt', 'Vierzig Jahre wohne ich neben eurem Hof. So gut gelaufen ist es dort selten. Ich sage nicht, wann.'],
   ],
   hinrichs: [
+    ['ruhig', 'Früher hatten wir eine Laterne. Eine. Und die war geliehen.', { o: 'feuer2' }],
+    ['lacht', 'Ich komme nur wegen der Wurst. Die Lichter nehme ich mit.', { o: 'feuer2' }],
     ['freut', 'Der Trecker ist von 1961. Ich bin älter und springe besser an.', { o: 'trecker' }],
     ['ruhig', 'Er klopft im zweiten Gang. Im dritten auch. Ich fahre im ersten.', { o: 'trecker' }],
     ['streng', 'Nicht an die Motorhaube lehnen. Die ist warm. Und sie mag das nicht.', { o: 'trecker', z: 'nachmittag' }],
@@ -57,6 +61,8 @@ const DORFSAETZE: Record<string, DorfSatz[]> = {
     ['freut', 'Meine Kinder sagen, ich soll kürzertreten. Ich hab die Leiter gekürzt.'],
   ],
   tamm: [
+    ['ruhig', 'Der Zug hat heute vier Minuten gewartet. Wegen der Lichter. Im Fahrplan steht das nicht.', { o: 'feuer3' }],
+    ['staunt', 'Eins von den Lämpchen ist kaputt. Ich weiß, welches.', { o: 'feuer3' }],
     ['freut', 'Um drei kommt die Kleinbahn. Ich stehe dann da vorne. Sie käme auch ohne mich, aber nicht so gern.', { o: 'bahnhof' }],
     ['ruhig', 'Eine Fahrkarte kostet einen Taler. Wohin, ist mir gleich. Es fährt ja nur in zwei Richtungen.', { o: 'bahnhof' }],
     ['freut', 'Horch. Erst hört man die Schienen, dann den Hund von Petersens Schwager, dann die Lok.', { o: 'bahnsteig' }],
@@ -83,6 +89,8 @@ const DORFSAETZE: Record<string, DorfSatz[]> = {
     ['freut', 'Vierzig Jahre, ein einziger Umweg. Und der war wegen eines Schwans.'],
   ],
   okafor: [
+    ['freut', 'Die Klasse hat die Kerzen gezogen. Die krummen sind von Jonas, und sie brennen am längsten.', { o: 'feuer4' }],
+    ['lacht', 'Morgen schreiben wir auf, was wir heute gesehen haben. Sag es den anderen noch nicht.', { o: 'feuer4' }],
     ['ruhig', 'Heute teilen wir durch sieben. Es sind 31 Kinder, also teilen wir auch die Verzweiflung.', { o: 'schule', z: 'morgen mittag' }],
     ['streng', 'Leise bitte. Drei von ihnen denken gerade nach. Das kommt nicht oft gleichzeitig vor.', { o: 'schule', z: 'morgen mittag' }],
     ['staunt', 'Hier steht: Das Pferd ist ein Säugetier, weil es saugt, wenn man es lässt. Ich gebe einen halben Punkt.', { o: 'schule', z: 'nachmittag abend' }],
@@ -108,6 +116,8 @@ const DORFSAETZE: Record<string, DorfSatz[]> = {
     ['ruhig', '31 Kinder, 62 Schnürsenkel. Offen sind immer 40.'],
   ],
   jonas: [
+    ['lacht', 'Wenn man lange in den Korb guckt, sieht man ein Pferd. Meins galoppiert.', { o: 'feuer5' }],
+    ['staunt', 'Ich darf bis acht bleiben. Sonst nie. Und ohne Mütze, aber das weiß noch keiner.', { o: 'feuer5' }],
     ['ruhig', 'Ich darf nicht reden. Ich habe Unterricht. Du hast aber einen Käfer am Ärmel.', { o: 'schule' }],
     ['staunt', 'In der Pause zähle ich die Ritzen im Brunnen. In jeder dritten wohnt jemand.', { o: 'brunnen' }],
     ['ruhig', 'Von hier sehe ich, wer mit Pferd kommt. Dann kann ich rechtzeitig nicht erschrecken.', { o: 'dorfstrasse' }],
@@ -134,6 +144,8 @@ const DORFSAETZE: Record<string, DorfSatz[]> = {
     ['ruhig', 'Mein Bruder sagt, Käfersammeln ist kein Sport. Er ist noch nie einem Sandlaufkäfer hinterhergelaufen.'],
   ],
   jule: [
+    ['freut', 'Die Ponys haben Zweige mit Äpfeln bekommen. Die Äpfel sind weg. Die Zweige auch.', { o: 'feuer6' }],
+    ['ruhig', 'Ich stehe nur hier, weil meine Stiefel nass sind. Und weil es schön ist.', { o: 'feuer6' }],
     ['sorgt', 'Pssst. Ich hab Mathe. Wenn ein Pferd acht Kilo Heu frisst, wie lange dauert dann diese Stunde noch?', { o: 'schule' }],
     ['freut', 'Ich bürste nur kurz. Das ist nicht mal deins. Es stand halt so da und hat geguckt.', { o: 'anbinde1' }],
     ['freut', 'Von der Brücke bis hier sind es vierzig Schritte. Im Trab weniger. Ich hab beides probiert, ohne Pferd.', { o: 'dorfstrasse' }],
@@ -159,6 +171,8 @@ const DORFSAETZE: Record<string, DorfSatz[]> = {
     ['staunt', 'Manche Leute haben abends kein Heu in den Haaren. Wie machen die das? Und warum?'],
   ],
   knut: [
+    ['ruhig', 'Die Körbe sind von mir. Der dritte wackelt. Das soll so.', { o: 'feuer7' }],
+    ['freut', 'Endlich ein Feuer, das niemand bestellt hat.', { o: 'feuer7' }],
     ['ruhig', 'Hm.'],
     ['ruhig', 'Das Eisen sagt, wann es so weit ist. Man muss nur den Mund halten.', { o: 'schmiede' }],
     ['streng', 'Abstand. Es ist hell, wo es heiß ist. Und da, wo es nicht hell ist, auch.', { o: 'schmiede' }],
@@ -185,6 +199,8 @@ const DORFSAETZE: Record<string, DorfSatz[]> = {
     ['ruhig', 'Wer viel fragt, hält das Bein nicht ruhig. Gilt bei beiden.'],
   ],
   aydin: [
+    ['freut', 'Heute ist noch kein Tier krank geworden. Ich sage es leise, sonst hört es eins.', { o: 'feuer8' }],
+    ['ruhig', 'Mein Telefon liegt im Auto. Für zehn Minuten. Elf, wenn jemand nachlegt.', { o: 'feuer8' }],
     ['ruhig', 'Mein drittes Frühstück. Oder das erste. Kommt darauf an, wann gestern aufgehört hat.', { o: 'laden', z: 'morgen' }],
     ['freut', 'Sprechstunde am Balken. Wer vier Beine hat, kommt zuerst dran.', { o: 'anbinde2' }],
     ['ruhig', 'Ich sitze nur. Wenn ich die Augen zumache, weck mich nach zehn Minuten. Oder nach zwanzig. Sagen wir dreißig.', { o: 'bank4' }],
@@ -210,6 +226,8 @@ const DORFSAETZE: Record<string, DorfSatz[]> = {
     ['ruhig', 'Im Handschuhfach: zwei Spritzen, ein Brötchen, ein Halfter. Eins davon ist abgelaufen.'],
   ],
   mira: [
+    ['staunt', 'In unserer Halle haben wir Flutlicht. Das hier ist besser. Sag das keinem.', { o: 'feuer9' }],
+    ['freut', 'Morgen Training um sechs. Heute Punsch. Man muss sich das einteilen.', { o: 'feuer9' }],
     ['ruhig', 'Schwarz, ohne Zucker, ohne Unterhaltung. Setz dich ruhig, du zählst nicht als Unterhaltung.', { o: 'laden', z: 'morgen' }],
     ['ruhig', 'Käse. Sturmvogel frisst nur Heu von einer Sorte, aber für Käse bleibt er stehen. Das bleibt unter uns.', { o: 'stand2' }],
     ['streng', 'Auf der Ergebnisliste haben sie Falkenberg mit V geschrieben. Ich warte hier, bis jemand mit einem Stift kommt.', { o: 'saeule' }],
@@ -235,6 +253,8 @@ const DORFSAETZE: Record<string, DorfSatz[]> = {
     ['ruhig', 'Sturmvogel hat ein Geheimnis. Er schnarcht. Wenn du das weitererzählst, weiß ich, von wem es kam.'],
   ],
   helene: [
+    ['ruhig', 'Vom Schloss aus sieht man den Platz leuchten. Früher hat man nur hinuntergesehen. Heute bin ich hier.', { o: 'feuer10' }],
+    ['freut', 'Im alten Hausbuch steht das Lichterfest auch. Mit vierzig Kerzen und einem gelöschten Vorhang.', { o: 'feuer10' }],
     ['freut', 'Die Orgel hat 611 Pfeifen, und eine davon lügt. Ich suche sie seit drei Wochen.', { o: 'kirche' }],
     ['ruhig', 'Hier fragt mich niemand nach Großvater. Nur nach dem Tempo.', { o: 'kirche' }],
     ['ruhig', 'Ich nehme zwei Stück. Eins für Großvater. Er wird sagen, er mag keinen Kuchen, und nach dem Teller fragen.', { o: 'stand3' }],

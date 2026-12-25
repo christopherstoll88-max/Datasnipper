@@ -18,6 +18,7 @@ const DORFSTELLE: Record<string, () => DorfStelle> = (() => {
     brunnen: () => zu(w(1.5, 1.75)), saeule: () => { const l = Math.hypot(...LITFASS), k = 1 - .95 / l; return zu(w(LITFASS[0] * k, LITFASS[1] * k), Math.PI); }, bank1: bank(0), bank2: bank(1), bank3: bank(2), bank4: bank(3), bank5: bank(4), bank6: bank(5), stand1: stand(0), stand2: stand(1), stand3: stand(2),
     schulhof: () => zu(vorTuer('schule', .3, .75)), kirchhof: () => zu(w(...ausLokal(KIRCHE_ORT, .5, 2.35))), schmiedetuer: () => zu(vorTuer('schmiede', .25)), gasthoftuer: () => zu(vorTuer('gasthof', .35)), anbinde1: balken(-1.1), anbinde2: balken(.35),
     trecker: () => { const o = w(-9.3, 13.2); return { x: o[0], z: o[1], blick: blickNach(-1, -.7) }; }, dorfstrasse: () => { const o = w(2.6, 8.4); return { x: o[0], z: o[1], blick: -Math.PI / 2 }; }, buehne: () => zu(w(...ausLokal(BUEHNE_ORT, .5, 1.45))), bahnsteig: () => ({ x: BAHNHOF_ORT[0] + 4.6, z: BAHNHOF_ORT[1] - 1.35, blick: Math.PI / 2 }), hinaus: () => zu(w(.6, 17)),
+    ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['feuer' + (i + 1), () => { const [u, v] = FEUER_DORF[i >> 1], l = Math.hypot(u, v), q = i % 2 ? 1 : -1, x = u - u / l * .42 - v / l * .66 * q, z = v - v / l * .42 + u / l * .66 * q, o = w(x, z), f = w(u, v); return { x: o[0], z: o[1], blick: blickNach(f[0] - o[0], f[1] - o[1]) }; }])),
   };
 })();
 /** Tür einer Stube, eines Wohnhauses oder der Weg aus dem Dorf hinaus. */
