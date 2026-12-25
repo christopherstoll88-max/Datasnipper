@@ -72,12 +72,12 @@ function wende(o, b) {
   if (art === 'parcoursritt') {
     // Zwischen Aufsitzen oder letztem Ritt und diesem muss die gerittene Zeit wirklich vergangen sein. Zwei Sekunden Luft für das Netz.
     const kenn = String(b[1]), kurs = kenn[0] === 't' ? Q.kurs.get(kenn) : null; if (kurs) b[3] = JSON.parse(kurs.daten); const p = s.pferde.find(q => q.id === s.ritt?.p), r = fuehreAus(s, b.slice(0, 4)); if (r.f) return true; const dauer = String(b[2].w).length / 2 / 10, t = jetzt(); if ((t - (o.kursZeit || 0)) * PRUEFTEMPO < (dauer - 2) * 1000) return false; o.kursZeit = t;
-    if (kurs || kenn[0] === 'w') laufMerken(kenn, o.id, r.w, b[2], p); return true;
+    if (kurs || kenn[0] === 'w') laufMerken(kenn, o.id, r.w, b[2], p); if (kenn[0] === 'e' && !r.w.fehler) { const e = parcoursSauber(s.parcours.entwurf[+kenn.slice(1)]); if (e && (!o.probe || r.w.summe < o.probe.w.summe || !parcoursGleich(o.probe.e, e))) o.probe = { e, w: r.w, spur: b[2], pferd: pferdAussehen(p) }; } return true;
   }
   const r = fuehreAus(s, b); if (art === 'aufsitzen' && !r.f) o.kursZeit = jetzt(); if (art === 'gruss' && !r.f && Q.kontoId.get(b[1])) brief(b[1], s.name, b[2]); return true;
 }
 /** Der beste Ritt je Hof und Parcours zählt für die Rangliste und als Aufzeichnung. */
-function laufMerken(kenn, konto, w, spur, p) { const alt = Q.lauf.get(kenn, konto); if (!alt || w.summe < alt.summe) Q.laufSetz.run(kenn, konto, w.summe, w.zeit, w.fehler, JSON.stringify({ x0: spur.x0, z0: spur.z0, w: spur.w, ab: spur.ab }), JSON.stringify(pferdAussehen(p)), jetzt()); }
+function laufMerken(kenn, konto, w, spur, p, aussehen = pferdAussehen(p)) { const alt = Q.lauf.get(kenn, konto); if (!alt || w.summe < alt.summe) Q.laufSetz.run(kenn, konto, w.summe, w.zeit, w.fehler, JSON.stringify({ x0: spur.x0, z0: spur.z0, w: spur.w, ab: spur.ab }), JSON.stringify(aussehen), jetzt()); }
 const kursKenn = v => { const k = nurText(v, 40); if (!/^(t[\w-]{4,30}|w[1-9]\d{0,3})$/.test(k)) throw new Nein(404, 'Diesen Parcours gibt es nicht'); return k; }, FREI_MAX = 3;
 function befehle(id, d) {
   const o = hole(id); if (!o) throw new Nein(404, 'Noch kein Hof'); if (!Array.isArray(d.b) || d.b.length > 3000 || !Number.isInteger(d.nr)) throw new Nein(400, 'Unverständlich');
@@ -145,10 +145,10 @@ const wege = {
     return { rang: Q.rang.all(kenn, 20).map(z => ({ id: z.konto, name: z.name, zeit: z.sek, fehler: z.fehler, summe: z.summe })), platz: ich ? Q.platz.get(kenn, ich.summe).n + 1 : 0, ich: ich ? { zeit: ich.sek, fehler: ich.fehler, summe: ich.summe } : null, stempel: st, meiner: Q.stempelIch.get(kenn, k.id)?.art ?? -1 };
   },
   'POST geist': (d, k) => { bremse('ge' + k.id, 60); const kenn = kursKenn(d.kenn), l = d.hof ? [Q.lauf.get(kenn, nurText(d.hof, 40))].filter(Boolean) : Q.rang.all(kenn, 2).map(z => Q.lauf.get(kenn, z.konto)), z = l[0]; if (!z) return {}; return { hof: z.konto, name: Q.kontoId.get(z.konto).name, spur: JSON.parse(z.spur), pferd: JSON.parse(z.pferd), bild: karten.get(z.konto)?.bild || null }; },
-  // Freigeben darf man nur, was man selbst fehlerfrei geritten ist. Das steht im Spielstand des Servers.
+  // Freigeben darf man nur, was man selbst fehlerfrei geritten ist. Das steht im Spielstand des Servers. Der Probelauf dieser Sitzung zählt gleich für die Rangliste, damit die Nächsten jemanden vor sich haben.
   'POST parcoursfrei': (d, k) => {
     bremse('pf' + k.id, 10); if (!karten.has(k.id)) throw new Nein(403, 'Erst nach der Einführung'); const s = hole(k.id).s, q = s.parcours?.entwurf[d.platz], p = q && parcoursSauber(q); if (!p || parcoursFehler(p)) throw new Nein(404, 'Diesen Entwurf gibt es nicht'); if (!q.gut) throw new Nein(403, 'Erst selbst fehlerfrei reiten.'); if (p.name === 'Ohne Namen' || !nameOk(p.name)) throw new Nein(400, 'Gib dem Parcours erst einen Namen.');
-    const alt = Q.kursVon.all(k.id); if (alt.some(z => parcoursGleich(JSON.parse(z.daten), p))) throw new Nein(409, 'Diesen Parcours reitet das Tal schon.'); if (alt.length >= FREI_MAX) throw new Nein(409, `Höchstens ${FREI_MAX} Parcours je Hof. Nimm erst einen zurück.`); const id = 't' + kennung(); Q.kursNeu.run(id, k.id, JSON.stringify(p), parcoursSchwer(p), jetzt()); return { id };
+    const alt = Q.kursVon.all(k.id); if (alt.some(z => parcoursGleich(JSON.parse(z.daten), p))) throw new Nein(409, 'Diesen Parcours reitet das Tal schon.'); if (alt.length >= FREI_MAX) throw new Nein(409, `Höchstens ${FREI_MAX} Parcours je Hof. Nimm erst einen zurück.`); const id = 't' + kennung(); Q.kursNeu.run(id, k.id, JSON.stringify(p), parcoursSchwer(p), jetzt()); const o = hole(k.id).probe; if (o && parcoursGleich(o.e, p)) laufMerken(id, k.id, o.w, o.spur, null, o.pferd); return { id };
   },
   'POST parcoursweg': (d, k) => { const id = nurText(d.id, 40); return amStueck(() => { if (Q.kursWeg.run(id, k.id).changes) { Q.laeufeWeg.run(id); Q.stempelWeg.run(id); } return {}; }); },
   'POST stempel': (d, k) => { bremse('st' + k.id, 30); const kenn = kursKenn(d.kenn), z = Q.kurs.get(kenn); if (!z || z.konto === k.id || !Q.lauf.get(kenn, k.id) || ![0, 1, 2].includes(d.art)) throw new Nein(403, 'Erst reiten, dann stempeln.'); Q.stempelSetz.run(kenn, k.id, d.art); return {}; },
