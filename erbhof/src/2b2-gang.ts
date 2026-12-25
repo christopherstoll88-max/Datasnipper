@@ -17,16 +17,16 @@ interface Pose { gang: Gang; phase: number; steig?: number; seit?: number; kopf?
  *  hub: Höhe der Zehe, knick: wie weit der Huf nach hinten klappt, vor: Mitte der Stützstrecke gegen die Ruhelage, feder: wie tief die Fessel durchsinkt. */
 interface Takt { auf: [number, number, number, number]; stand: [number, number]; hub: [number, number]; knick: [number, number]; vor: [number, number]; feder: number; schmal: number }
 const TAKT: Partial<Record<Gang, Takt>> = {
-  schritt: { auf: [.74, .24, .5, 0], stand: [.62, .63], hub: [.1, .07], knick: [1.05, .75], vor: [-.02, .03], feder: .016, schmal: .85 },
-  toelt: { auf: [.72, .22, .5, 0], stand: [.4, .45], hub: [.34, .13], knick: [1.5, .9], vor: [0, .06], feder: .03, schmal: .85 },
-  trab: { auf: [.01, .51, .5, 0], stand: [.385, .375], hub: [.2, .15], knick: [1.5, 1.05], vor: [-.02, .03], feder: .045, schmal: .7 },
-  galopp: { auf: [.755, .515, .5, .25], stand: [.34, .34], hub: [.24, .17], knick: [1.6, 1.15], vor: [-.02, .06], feder: .05, schmal: .7 },
-  renn: { auf: [.75, .58, .37, .25], stand: [.25, .25], hub: [.3, .22], knick: [1.75, 1.35], vor: [0, .08], feder: .055, schmal: .6 },
-  rueck: { auf: [0, .5, .53, .03], stand: [.6, .6], hub: [.07, .07], knick: [.5, .4], vor: [0, .04], feder: .012, schmal: 1 },
-  piaffe: { auf: [0, .5, .51, .01], stand: [.56, .56], hub: [.27, .13], knick: [1.25, .8], vor: [-.04, .16], feder: .03, schmal: .9 },
-  passage: { auf: [.02, .52, .5, 0], stand: [.45, .46], hub: [.3, .2], knick: [1.35, .95], vor: [-.02, .1], feder: .045, schmal: .8 },
-  spanisch: { auf: [.74, .24, .5, 0], stand: [.6, .63], hub: [.3, .07], knick: [.9, .7], vor: [0, .04], feder: .014, schmal: .9 },
-  bockt: { auf: [.3, .26, .92, .9], stand: [.42, .3], hub: [.2, .2], knick: [1.4, 1.1], vor: [0, .08], feder: .05, schmal: .9 },
+  schritt: { auf: [.74, .24, .5, 0], stand: [.62, .63], hub: [.1, .07], knick: [1.05, .75], vor: [-.02, .09], feder: .016, schmal: .85 },
+  toelt: { auf: [.72, .22, .5, 0], stand: [.4, .45], hub: [.34, .13], knick: [1.5, .9], vor: [0, .12], feder: .03, schmal: .85 },
+  trab: { auf: [.01, .51, .5, 0], stand: [.385, .375], hub: [.2, .15], knick: [1.5, 1.05], vor: [-.02, .09], feder: .045, schmal: .7 },
+  galopp: { auf: [.755, .515, .5, .25], stand: [.34, .34], hub: [.24, .17], knick: [1.6, 1.15], vor: [-.02, .12], feder: .05, schmal: .7 },
+  renn: { auf: [.75, .58, .37, .25], stand: [.25, .25], hub: [.3, .22], knick: [1.75, 1.35], vor: [0, .14], feder: .055, schmal: .6 },
+  rueck: { auf: [0, .5, .53, .03], stand: [.6, .6], hub: [.07, .07], knick: [.5, .4], vor: [0, .10], feder: .012, schmal: 1 },
+  piaffe: { auf: [0, .5, .51, .01], stand: [.56, .56], hub: [.27, .13], knick: [1.25, .8], vor: [-.04, .22], feder: .03, schmal: .9 },
+  passage: { auf: [.02, .52, .5, 0], stand: [.45, .46], hub: [.3, .2], knick: [1.35, .95], vor: [-.02, .16], feder: .045, schmal: .8 },
+  spanisch: { auf: [.74, .24, .5, 0], stand: [.6, .63], hub: [.3, .07], knick: [.9, .7], vor: [0, .10], feder: .014, schmal: .9 },
+  bockt: { auf: [.3, .26, .92, .9], stand: [.42, .3], hub: [.2, .2], knick: [1.4, 1.1], vor: [0, .14], feder: .05, schmal: .9 },
 };
 /** Übliches Tempo je Gang in Welteinheiten je Sekunde, für ein Pferd der Größe 1. */
 const GANG_NORM: Partial<Record<Gang, number>> = { schritt: .85, toelt: 2.4, trab: 1.95, galopp: 3.7, renn: 6.2, rueck: -.45, piaffe: .02, passage: .8, spanisch: .45, bockt: .5 };
@@ -134,11 +134,11 @@ function haltungRuhe(Z: Float64Array, M: PferdMass, g: V3[], S: GangStand, ruhe:
   switch (ruhe) {
     case 'grasen': { // Maul am Boden, rupfen mit kleinem Ruck, alle paar Sekunden setzt ein Vorderbein um
       const z = t * .9 + n, b = bruch(z), ruck = stufe(.55, .7, b) * (1 - stufe(.72, 1, b)), weg = Math.sin(t * .31 + n) * .6 + Math.sin(t * .13 + n * 3) * .4, m = Math.floor(t / 6.5 + n) & 1; st4[0] = m ? .2 : -.16; st4[1] = m ? -.16 : .2; Z[KN.NICK] = -.045; Z[KN.Y] = -.03; Z[KN.H1] = -1.05; Z[KN.H2] = -.3; Z[KN.HY] = weg * .26; Z[KN.KY] = weg * .12;
-      maulZu(Z, M, g, M.zeh[0][0] + .3 + ruck * -.03, .03 + ruck * .035, -.74 + ruck * .09); Z[KN.KR] = Math.sin(t * 1.1 + n) * .05; Z[KN.MAUL] = .05 + .1 * Math.max(0, Math.sin(b * Math.PI * 2)); Z[KN.NUE] = .15; Z[KN.LID] = .12; break; }
+      maulZu(Z, M, g, M.zeh[0][0] + .3 + ruck * -.03, .03 + ruck * .035, -.74 + ruck * .09); Z[KN.KR] = Math.sin(t * 1.1 + n) * .05; Z[KN.MAUL] = .02 + .045 * Math.max(0, Math.sin(b * Math.PI * 2)); Z[KN.NUE] = .15; Z[KN.LID] = .12; break; }
     case 'doesen': { // Hinterbein entlastet: Zehe auf dem Boden, Hüfte fällt ab, Hals sinkt, Unterlippe hängt
-      const i = (Math.floor(t / 38 + n) & 1) + 2, s = i === 2 ? 1 : -1, nick = Math.max(0, Math.sin(t * .21 + n)) ** 6; S.teil = i; Z[KN.ROLL] = .055 * s; Z[KN.Y] = -.022; Z[KN.NICK] = .02; Z[KN.X] = -.015; Z[KN.H1] = -.5 - nick * .1 + Math.sin(t * .8) * .012; Z[KN.H2] = -.12 - nick * .06; Z[KN.K] = .2 - nick * .1; Z[KN.MAUL] = .13; Z[KN.LID] = .8 + .2 * stufe(-.2, .4, Math.sin(t * .17 + n)); Z[KN.HY] = Math.sin(t * .1 + n) * .08; st4[i] = 0; st4[5 - i] = -.02; frei(Z, i, .17, .004, -.62, -.02 * s); Z[KN.OW] = .85; Z[KN.OZ] = .45; Z[KN.OD] = .95; break; }
+      const i = (Math.floor(t / 38 + n) & 1) + 2, s = i === 2 ? 1 : -1, nick = Math.max(0, Math.sin(t * .21 + n)) ** 6; S.teil = i; Z[KN.ROLL] = .055 * s; Z[KN.Y] = -.022; Z[KN.NICK] = .02; Z[KN.X] = -.015; Z[KN.H1] = -.5 - nick * .1 + Math.sin(t * .8) * .012; Z[KN.H2] = -.12 - nick * .06; Z[KN.K] = .2 - nick * .1; Z[KN.MAUL] = .025; Z[KN.LID] = .8 + .2 * stufe(-.2, .4, Math.sin(t * .17 + n)); Z[KN.HY] = Math.sin(t * .1 + n) * .08; st4[i] = 0; st4[5 - i] = -.02; frei(Z, i, .17, .004, -.62, -.02 * s); Z[KN.OW] = .85; Z[KN.OZ] = .45; Z[KN.OD] = .95; break; }
     case 'fellpflege': { // Kopf am Widerrist des Nachbarn, knabbern
-      const s = Math.sign(o.seit || 1), k = Math.sin(t * 13), v = Math.sin(t * .9 + n) * .5 + Math.sin(t * .37) * .5; Z[KN.H1] = -.1 + v * .05; Z[KN.H2] = -.1; Z[KN.K] = -.05 + k * .03; Z[KN.HY] = s * (.95 + v * .07); Z[KN.KY] = s * .5; Z[KN.KR] = s * .12; Z[KN.MAUL] = .08 + .06 * k; Z[KN.X] = .02 * v; Z[KN.LID] = .5; Z[KN.OW] = .7; Z[KN.OZ] = .35; Z[KN.OD] = .8; Z[KN.NUE] = .3; break; }
+      const s = Math.sign(o.seit || 1), k = Math.sin(t * 13), v = Math.sin(t * .9 + n) * .5 + Math.sin(t * .37) * .5; Z[KN.H1] = -.1 + v * .05; Z[KN.H2] = -.1; Z[KN.K] = -.05 + k * .03; Z[KN.HY] = s * (.95 + v * .07); Z[KN.KY] = s * .5; Z[KN.KR] = s * .12; Z[KN.MAUL] = .035 + .025 * k; Z[KN.X] = .02 * v; Z[KN.LID] = .5; Z[KN.OW] = .7; Z[KN.OZ] = .35; Z[KN.OD] = .8; Z[KN.NUE] = .3; break; }
     case 'schuetteln': { // läuft vom Kopf zum Schweif durch
       const e = (a0: number) => stufe(a0, a0 + .3, t) * (1 - stufe(a0 + .9, a0 + 1.5, t)), w = t * 34; Z[KN.NICK] = -.03; Z[KN.Y] = -.045 * e(.1); Z[KN.H1] = -.42; Z[KN.H2] = -.12; Z[KN.K] = .1; Z[KN.KR] = Math.sin(w) * .55 * e(.1); Z[KN.HY] = Math.sin(w - .6) * .13 * e(.15); Z[KN.ROLL] = Math.sin(w - 1.5) * .085 * e(.35); Z[KN.SX] = Math.sin(w - 2.6) * .5 * e(.6); Z[KN.LID] = .75 * e(0); Z[KN.OW] = .8; Z[KN.OZ] = .5 + Math.sin(w) * .5 * e(.1); Z[KN.OD] = .8; st4[0] = .08; st4[1] = -.06; st4[2] = -.08; st4[3] = .08; break; }
     case 'scharren': { // Vorderbein greift vor, der Huf kratzt über den Boden zurück
@@ -285,7 +285,7 @@ function laune(Z: Float64Array, S: GangStand, st: PferdStimmung, gang: Gang, ruh
   const auf = klemm(st.neugierig * nah + st.aengstlich, 0, 1); if (steht && !ruhe && o.zu) { const q = klemm(beta, -1.35, 1.35) * auf * (Math.abs(beta) < 2.6 ? 1 : 0); Z[KN.HY] += q * .62; Z[KN.KY] += q * .3; }
   const hoch = (.2 * st.aengstlich + .1 * st.verspielt + .1 * auf - .3 * st.muede - .36 * st.krank - .05 * st.zufrieden) * frei; Z[KN.H1] += hoch * (steht ? 1 : .45); Z[KN.H2] += hoch * (steht ? .5 : .2); Z[KN.K] -= hoch * .35; if (st.genervt > .3 && frei) { Z[KN.H1] -= .16 * st.genervt; Z[KN.K] += .16 * st.genervt; }
   Z[KN.NUE] = Math.max(Z[KN.NUE], .85 * st.aengstlich, .3 * auf, gang === 'renn' ? 1 : gang === 'galopp' ? .7 : gang === 'trab' ? .3 : 0) * (.85 + .15 * Math.sin(zeit * 5));
-  Z[KN.LID] = klemm(Math.max(Z[KN.LID], .5 * st.muede * frei, .38 * st.krank, .3 * st.genervt, .1 * st.zufrieden) - .15 * st.aengstlich, 0, 1); if (steht && frei && st.hungrig > .3) { Z[KN.H1] -= .1 * st.hungrig; Z[KN.K] += .14 * st.hungrig; Z[KN.MAUL] += .07 * st.hungrig * Math.max(0, Math.sin(zeit * 7) * Math.sin(zeit * .8 + S.keim0)); } if (frei) Z[KN.MAUL] += .07 * st.muede + (steht && st.zufrieden > .5 && Math.sin(zeit * .23 + S.keim0) > .55 ? .05 + .05 * Math.sin(zeit * 6.5) : 0);
+  Z[KN.LID] = klemm(Math.max(Z[KN.LID], .5 * st.muede * frei, .38 * st.krank, .3 * st.genervt, .1 * st.zufrieden) - .15 * st.aengstlich, 0, 1); if (steht && frei && st.hungrig > .3) { Z[KN.H1] -= .1 * st.hungrig; Z[KN.K] += .14 * st.hungrig; Z[KN.MAUL] += .03 * st.hungrig * Math.max(0, Math.sin(zeit * 7) * Math.sin(zeit * .8 + S.keim0)); } if (frei) Z[KN.MAUL] += .012 * st.muede + (steht && st.zufrieden > .5 && Math.sin(zeit * .23 + S.keim0) > .55 ? .012 + .012 * Math.sin(zeit * 6.5) : 0);
   Z[KN.S1] += .13 * st.aengstlich * (steht ? 1 : 0) - .42 * st.verspielt * (steht ? .6 : 1); Z[KN.S2] -= .2 * st.verspielt;
   // Schweif: ab und zu ein Schlag, bei Ärger und Fliegen öfter
   if ((S.wedelT -= dt) < 0) { S.wedelT = (3 + S.zufall() * 11) * (1 - .75 * st.genervt) * (ruhe === 'grasen' ? .6 : 1) * (1 + st.krank); S.wedelZ = 1; S.wedelW = S.zufall() < .5 ? -1 : 1; } if (S.wedelZ > 0) { S.wedelZ -= dt / 1.15; const u = 1 - Math.max(0, S.wedelZ); Z[KN.SX] += S.wedelW * Math.sin(u * Math.PI * 2) * (1 - u) * (steht ? 1.1 : .45) * (1 + .4 * st.genervt); } Z[KN.SX] += Math.sin(zeit * .9 + S.keim0) * .05;

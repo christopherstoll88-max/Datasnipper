@@ -194,7 +194,7 @@ function zaumNetz(h: Teil, form: string, d: Detail, halfter: boolean) {
 // ---------------------------------------------------------------- Beinschutz
 
 let beinForm: [PferdForm, PferdForm] | null = null;
-const BEIN_MITTE: number[][][] = [[[.1, .492], [.165, .4635], [.22, .4675], [.3, .4695], [.4, .473], [.5, .475], [.56, .48]], [[.1, -.708], [.16, -.741], [.21, -.746], [.28, -.755], [.4, -.766], [.5, -.769], [.56, -.77]]];
+const BEIN_MITTE: number[][][] = [[[.1, .492], [.165, .4635], [.22, .4675], [.3, .4695], [.4, .473], [.5, .475], [.56, .48]], [[.1, -.788], [.16, -.821], [.21, -.826], [.28, -.831], [.4, -.835], [.5, -.837], [.56, -.835]]];
 /** Punkt außen am Röhrbein in Höhe y, Winkel w (0 vorn, Viertel außen). */
 function beinPunkt(hinten: number, y: number, w: number, plus: number, s: number): { p: V3; n: V3; w: Gewicht } {
   beinForm ||= [new PferdForm([BEIN_V], []), new PferdForm([BEIN_H], [])]; const f = beinForm[hinten], c: V3 = [pferdKurve(BEIN_MITTE[hinten], y), y, .156], r: V3 = [Math.cos(w), 0, Math.sin(w)]; let g = .05; for (let i = 0; i < 4; i++) g += (plus - f.d(...plusV(c, r, g))) * .95; const p = plusV(c, r, g), n = f.n(...p), q = spiegelZ(p, s); return { p: q, n: spiegelZ(n, s), w: gewichtP(q) };

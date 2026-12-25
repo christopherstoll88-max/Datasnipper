@@ -44,8 +44,10 @@ function ferneNetz(q: GueteMass): THREE.Group {
   if (he.length) g.add(reihenNetz('hecke', he));
   // Ferne Höfe und die Mühle auf der Kuppe
   FEIN = 0; for (const [x, z, d] of fernHoefe()) f.in(x, hoehe(x, z) - .15, z, d, () => { haus3(f, -1.3, -.8, 2.6, 1.6, { h: 1.2, first: .95, wand: 'putz', farbe: '#efe0c0' }); haus3(f, 1.9, -1.4, 1.7, 3, { h: 1.3, first: .9, wand: 'brett', farbe: '#9c4a34', quer: true, dach: DACH2 }); for (const u of [-.7, .5]) fenster(f, u, .45, .8, 's', .26, .36); schornstein(f, -.6, 1.8, -.2, .5); f.kasten('laub', '#5f8c3a', -2.4, 0, 1.7, 3.4, .42, .3); });
-  FEIN = feinAlt; const ff = f.gruppe(q.baum > .4); g.add(ff); g.add(muehle(...MUEHLE)); return g;
+  FEIN = feinAlt; const ff = f.gruppe(q.baum > .4); g.add(ff); g.add(alteMuehle = muehle(...MUEHLE)); alteMuehle.visible = dorfStufe < 7; return g;
 }
+/** Die alte Windmühle auf dem Feld. Hat das Dorf seine eigene gebaut (ab Ausbau 7), blendet DorfWelt sie aus: zwei Mühlen im selben Blick sind eine zu viel. */
+let alteMuehle: THREE.Group | null = null;
 function muehle(x: number, z: number): THREE.Group {
   const m = new Form(), w = new Form(), alt = FEIN; FEIN = Math.min(FEIN, 1); m.dreh('stein', '#cfc4ae', 0, -.4, 0, [[1.25, 0], [1.2, .9], [.86, 3.3]], 12, .15); m.dreh('schiefer', '#5a4a3a', 0, 2.9, 0, [[1.02, 0], [.86, .5], [.4, .95], [0, 1.1]], 12); tuer(m, 0, .3, 1.12, 's', .45, .85, GRUEN); fenster(m, 0, 1.9, 1.02, 's', .26, .34); for (let i = 0; i < 4; i++) w.in(0, 0, 0, 0, () => { w.latte('balken', HOLZ_D, [0, 0, 0], [0, 2.5, 0], .08); for (let k = 0; k < 6; k++) w.latte('balken', HOLZ, [.02, .6 + k * .36, .01], [.52, .6 + k * .36, .01], .03, .02); w.kasten('stoff', '#f2ead6', .05, .55, .02, .44, 1.85, .012, 0); }, 1, [0, 0, i * Math.PI / 2]);
   FEIN = alt; const mg = m.gruppe(), wg = w.gruppe(); mg.position.set(x, hoehe(x, z) - .1, z); mg.rotation.y = -.25; wg.position.set(0, 3.25, 1.12); wg.name = 'fluegel'; mg.add(wg); return mg;

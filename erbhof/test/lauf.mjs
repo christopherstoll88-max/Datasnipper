@@ -11,6 +11,7 @@ export async function auf({ port = 18950, w = 1280, h = 760, handy = false, graf
   const ctx = await br.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: handy, hasTouch: handy }); const p = await ctx.newPage(), fehler = []; p.setDefaultNavigationTimeout(90000);
   p.on('pageerror', e => fehler.push('SEITE ' + (e.stack || e.message).slice(0, 400))); p.on('console', m => { if (m.type() === 'error' || /not an instance/.test(m.text())) if (!/fonts\.g|ERR_|Failed to load/.test(m.text())) fehler.push('KONSOLE ' + m.text().slice(0, 300)); });
 
+  if (process.env.STRENG) await p.addInitScript(fs.readFileSync(hier + 'test/streng.js', 'utf8')); // rechnet wie eine echte Grafikkarte und sucht ungültige Bildpunkte
   await p.addInitScript(vor, [grafik, stand, takt, raff, spar]);
   await p.goto(datei ? 'file://' + hier + 'dist/index.html' : `http://127.0.0.1:${port}/`); return { p, br, ctx, fehler, zu: async () => { await br.close(); srv?.kill(); } };
 }
