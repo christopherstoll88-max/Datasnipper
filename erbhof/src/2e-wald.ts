@@ -2,7 +2,7 @@
 
 /** Weltpunkt der Reiterin (w = 1 beim Reiten). Laub zwischen ihr und der Kamera löst sich auf. */
 const SICHTFREI = { uRitt: { value: new THREE.Vector4() } };
-const SICHT_FS = 'float gSicht=1.;if(uRitt.w>.5){vec3 sp=-vViewPosition,sr=(viewMatrix*vec4(uRitt.xyz,1.)).xyz;float sl=length(sr),st=dot(sp,sr)/sl,sq=length(sp-sr/sl*st);gSicht=min(max(smoothstep(.75,1.2,sq),smoothstep(sl-1.1,sl-.6,st)),smoothstep(1.,1.8,length(sp)));gSicht=smoothstep(.2,.8,gSicht);if(gSicht<.02)discard;}';
+const SICHT_FS = 'float gSicht=1.;if(uRitt.w>.5){vec3 sp=-vViewPosition,sr=(viewMatrix*vec4(uRitt.xyz,1.)).xyz;float sl=length(sr),st=dot(sp,sr)/sl,sq=length(sp-sr/sl*st);gSicht=min(max(smoothstep(.75,1.2,sq),smoothstep(sl-1.1,sl-.6,st)),smoothstep(1.6,2.6,length(sp)));gSicht=smoothstep(.2,.8,gSicht);if(gSicht<.02)discard;}';
 /** Laubränder und das Auflösen laufen über die Kantenglättung statt über ein Punktraster. So kriecht bei bewegter Kamera nichts über das Bild. */
 const LAUBRAND = 'diffuseColor.a=clamp((diffuseColor.a-alphaTest)/max(fwidth(diffuseColor.a),.002)+.5,0.,1.);diffuseColor.a*=clamp((gSicht-.5)/max(fwidth(gSicht),.002)+.5,0.,1.);if(diffuseColor.a<.03)discard;';
 /** Kreis um die Reiterin, in dem echte Bäume stehen: x, z, ab hier beginnen die gemalten Reihen, ab hier sind sie voll da. */
@@ -75,7 +75,7 @@ function wuchsForm(art: WuchsArt, saat: number): WuchsForm {
   } else if (art === 'fichte') {
     const H = 2.9, R = .84, kb = .4, st = 11, l: [number, number, number][] = []; holz((f, grob) => { f.rohr('rinde', '#5a4030', [[0, -.1, 0], [.02, .5, .01], [0, H * (grob ? .4 : .85), 0]], [.14, .1, .02], grob ? 4 : 8); });
     // Drei dunkle Kegel im Innern halten die Krone dicht, auch wenn nur wenige Zweige bleiben
-    for (const [y, r, h] of [[kb * .8, R * .62, 1.2], [1.1, R * .46, 1.05], [1.85, R * .28, 1.0]]) for (let i = 0; i < 6; i++) { const a = i * 1.047, b = a + 1.047, A: V3 = [Math.cos(a) * r, y, Math.sin(a) * r], B: V3 = [Math.cos(b) * r, y, Math.sin(b) * r]; K.dreieck([B, A, [0, y + h, 0]], [[B[0], .4, B[2]], [A[0], .4, A[2]], [0, 1, 0]], [.34, .34, .8]); } const fest = K.i.length;
+    for (const [y, r, h] of [[kb * .8, R * .5, 1.1], [1.1, R * .34, .95], [1.85, R * .15, .8]]) for (let i = 0; i < 6; i++) { const a = i * 1.047, b = a + 1.047, A: V3 = [Math.cos(a) * r, y, Math.sin(a) * r], B: V3 = [Math.cos(b) * r, y, Math.sin(b) * r]; K.dreieck([B, A, [0, y + h, 0]], [[B[0], .4, B[2]], [A[0], .4, A[2]], [0, 1, 0]], [.3, .3, .46]); } const fest = K.i.length;
     for (let i = 0; i < st; i++) { const m = Math.round(9 - i / (st - 1) * 5); for (let j = 0; j < m; j++) l.push([i / (st - 1), j / m * 6.283 + i * .7, 0], [Math.min(1, (i + .5) / (st - 1)), (j + .5) / m * 6.283 + i * .7, 1]); }
     const n = l.length / 2, reihe = [0, 1].flatMap(s => { const q = l.filter(e => e[2] === s); let schritt = Math.round(q.length * .618); while (ggt(schritt, q.length) > 1) schritt++; return q.map((_, i) => q[i * schritt % q.length]); });
     reihe.forEach(([t, a], i) => { const y = kb + (H - kb) * t, r = R * (1 - t) + .1, b = r * .56 + .02, c = Math.cos(a), s = Math.sin(a), tief = r * .5 + z(i + 5) * .06, hell = .6 + .42 * t + (z(i) - .5) * .2; K.karte([c * r * .52, y + .1 - tief * .5, s * r * .52], [-s * b, 0, c * b], [-c * r * .54, tief * .55 + .04, -s * r * .54], normV([c * .75, .6, s * .75]), [hell * 1.12, hell * .62], i / n, [.96 + t * .1, 1, 1 - t * .06]); }); w.krone = K.fertig(n, fest);
