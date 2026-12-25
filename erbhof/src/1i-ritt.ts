@@ -119,6 +119,6 @@ function inSicht<T extends { x: number; z: number }>(alle: Iterable<T>, x: numbe
 }
 /** Darf jemand von a nach b? Der Spielraum füllt sich mit der Zeit und reicht für zwei Sekunden am Stück; wer springt, ist schneller. */
 function wegOk(a: { x: number; z: number; raum: number; uhr: number }, x: number, z: number, jetzt: number): boolean {
-  if (anKueste(x) !== anKueste(a.x)) { a.uhr = jetzt; a.raum = 0; return true; } // mit der Kleinbahn
+  if (anKueste(x) !== anKueste(a.x)) { const [bx, bz] = anKueste(x) ? KSTEIG : [60, -43]; if (Math.hypot(x - bx, z - bz) > 30) return false; a.uhr = jetzt; a.raum = 0; return true; } // mit der Kleinbahn, also am Bahnsteig
   a.raum = Math.min(SPRUNG_TEMPO * 2, a.raum + (jetzt - a.uhr) / 1000 * SPRUNG_TEMPO); a.uhr = jetzt; const d = Math.hypot(x - a.x, z - a.z); if (d > a.raum) return false; a.raum -= d; return true;
 }
