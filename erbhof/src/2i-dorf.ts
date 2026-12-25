@@ -429,31 +429,4 @@ class PlatzLeute {
   weg(id: string) { const l = this.leute.get(id); if (l) { this.w.sz.remove(l.m); if (l.p) this.w.sz.remove(l.p); this.leute.delete(id); } }
   alleWeg() { for (const id of [...this.leute.keys()]) this.weg(id); }
 }
-
-// ---------------------------------------------------------------- Dorfleute
-
-/** Wo die Dorfleute zu finden sind und was sie sagen. tun und blick gehören zum Ort gleicher Nummer. */
-interface DorfMensch { id: string; wege: Ort[]; satz: string[]; tun: Haltung[]; blick: number[] }
 const blickNach = (dx: number, dz: number): number => Math.atan2(-dz, dx), zuMitte = (o: Ort): number => blickNach(DORF_ORT[0] - o[0], DORF_ORT[1] - o[1]), vorTuer = (id: string, x = 0, z = .55): Ort => { const H = DORF_HAEUSER.find(q => q.id === id)!; return weltOrt(...ausLokal(hausOrt(H), x, H.t / 2 + z)); };
-const DORF_LEUTE_ORTE: DorfMensch[] = (() => {
-  const w = weltOrt, bank = (i: number): Ort => w(...pol(BANK_A[i], 5.44)), stand = (i: number, x = 0, z = .85): Ort => w(...ausLokal([...pol(STAENDE[i][0], 9.4), STAENDE[i][0] + Math.PI], x, z)), M = (id: string, satz: string[], ...o: [Ort, Haltung, number?][]): DorfMensch => ({ id, satz, wege: o.map(q => q[0]), tun: o.map(q => q[1]), blick: o.map(q => q[2] ?? zuMitte(q[0])) });
-  return [
-    M('nachbarin', ['Na, auch schon auf?', 'Der Kuchen ist noch warm. Der von gestern auch noch ein bisschen.', 'Absteigen darfst du. Anfassen auch, aber erst fragen.'], [stand(2), 'steht', zuMitte(stand(2)) + Math.PI], [w(1.5, 1.75), 'steht'], [vorTuer('baecker', .5), 'winkt'], [bank(1), 'sitzt']),
-    M('tamm', ['Um drei kommt die Kleinbahn.', 'Vierzig Jahre Post. Das Pferd kennt den Weg noch.', 'Auf der Säule steht was Neues. Ich habe es schon zweimal gelesen.'], [bank(5), 'sitzt'], [w(LITFASS[0] - .73, LITFASS[1] + .59), 'steht', blickNach(.73, -.59)], [vorTuer('post', .55), 'steht']),
-    M('okafor', ['Die 3b übt heute draußen.', '31 Kinder, zwei Meerschweinchen, ein Kreidestück.', 'Bitte nicht galoppieren. Die Klasse macht sonst alles nach.'], [vorTuer('schule', .3), 'steht'], [w(...ausLokal(KIRCHE_ORT, .5, 2.35)), 'steht'], [w(-1.3, -1.95), 'steht'], [stand(0, .3), 'steht', zuMitte(stand(0)) + Math.PI]),
-    M('hinrichs', ['Das Heu ist gut dieses Jahr.', 'Der Trecker ist von 1961. Ich bin älter und springe besser an.', 'Ruhestand? Morgen vielleicht.'], [w(-9.3, 13.2), 'arbeitet', blickNach(-1, -.7)], [w(...ausLokal(ANBINDE_ORT, .3, .8)), 'steht'], [vorTuer('gasthof', .35, .5), 'steht']),
-    M('knut', ['Hm.', 'Vorne links klappert es. Hört man bis hier.', 'Das Eisen ist heiß. Das Wetter weniger.'], [vorTuer('schmiede', -.95, .95), 'arbeitet', zuMitte(vorTuer('schmiede')) + Math.PI], [vorTuer('schmiede', .25, .5), 'steht'], [w(...ausLokal(ANBINDE_ORT, -1.1, .85)), 'steht', zuMitte(w(ANBINDE_ORT[0], ANBINDE_ORT[1])) + Math.PI]),
-    M('jule', ['Darf ich mal halten? Nur kurz. Oder länger.', 'Hausaufgaben? Die sind im Stall. Ich auch gleich.', 'Von der Brücke bis hier brauche ich vierzig Schritte. Im Trab weniger.'], [w(2.6, 8.4), 'winkt', -Math.PI / 2], [w(-1.9, 1.3), 'steht'], [w(...ausLokal(BUEHNE_ORT, .5, 1.45)), 'steht'], [vorTuer('kraemer', .55, .75), 'steht', zuMitte(vorTuer('kraemer')) + Math.PI]),
-  ];
-})();
-const dorfLauf = new Map<string, Laeufer & { nr: number }>();
-/** Stellt die Dorfleute in das Bild des Hofs. min ist die Uhrzeit in Minuten: Nachts sitzt Herr Tamm auf der Bank, und Hinrichs steht vor dem Gasthof. y ist die Höhe der Füße; wer sitzt, sitzt etwas tiefer. */
-function dorfLeute(w: HofWelt, zeit: number, dt: number, min: number): { id: string; x: number; z: number; y: number }[] {
-  const nacht = min > 1200 || min < 390, r: { id: string; x: number; z: number; y: number }[] = [];
-  for (const [i, d] of DORF_LEUTE_ORTE.entries()) {
-    if (nacht && d.id !== 'tamm' && d.id !== 'hinrichs') { dorfLauf.delete(d.id); continue; } const fest = nacht ? d.id === 'tamm' ? 0 : 2 : -1;
-    let l = dorfLauf.get(d.id); if (!l) { const nr = fest >= 0 ? fest : 0, o = d.wege[nr]; l = { x: o[0], z: o[1], blick: d.blick[nr], ziel: [], warte: 14 + i * 5, phase: i * .3, nr }; dorfLauf.set(d.id, l); }
-    let h: Haltung = 'geht'; if (geh(l, dt, 1.05, 1.05)) { h = d.tun[l.nr]; const o = d.wege[l.nr]; if (Math.hypot(o[0] - l.x, o[1] - l.z) < .6) { l.x += (o[0] - l.x) * Math.min(1, dt * 3); l.z += (o[1] - l.z) * Math.min(1, dt * 3); } dreheZu(l, d.blick[l.nr], dt, 5); if (fest >= 0 ? l.nr !== fest : (l.warte -= dt) < 0) { l.warte = 18 + rausch(i * 7 + Math.floor(zeit)) * 26; l.nr = fest >= 0 ? fest : (l.nr + 1 + Math.floor(rausch(i + Math.floor(zeit) * 3) * (d.wege.length - 1))) % d.wege.length; l.ziel = dorfWeg(l.x, l.z, ...d.wege[l.nr]); } }
-    const m = w.menschStelle({ id: 'dorf' + d.id, bild: KOPFBILD[d.id], x: l.x, z: l.z, blick: l.blick, haltung: h, phase: h === 'geht' ? l.phase : zeit + i }, zeit + i * 1.7); if (SITZEND.has(h)) m.position.y -= SITZ_TIEF; r.push({ id: d.id, x: l.x, z: l.z, y: hoehe(l.x, l.z) - (SITZEND.has(h) ? .17 : 0) });
-  } return r;
-}

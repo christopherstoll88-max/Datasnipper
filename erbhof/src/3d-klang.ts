@@ -6,7 +6,7 @@ interface RittTon { gang: Gangart; phase: number; boden: Bodenart; tempo: number
 interface OrtTon { wetter: Wetter; jz: number; min: number; wald: number; wasser: number; dorf: number; drinnen: boolean; reitet: boolean }
 
 namespace Ton {
-  export const PEGEL = { schnauben: .4, wiehern: .2, absprung: .2, landung: .36, wasser: .55, fund: .42, hufeisen: .22, knopf: .16, verweigert: .42, glocke: .3 };
+  export const PEGEL = { schnauben: .4, wiehern: .2, absprung: .2, landung: .36, wasser: .55, fund: .42, hufeisen: .22, knopf: .16, verweigert: .42, glocke: .3, zug: .3 };
   type Welle = Float32Array<ArrayBuffer>;
   const R = 24000, PI2 = Math.PI * 2, { sin, cos, exp, min, max, abs, floor, round, sqrt, PI } = Math, uhr = () => performance.now();
   type Bau = (...x: number[]) => void;
@@ -91,6 +91,7 @@ namespace Ton {
 
     amsel() { neu(3); let t = .02, f = z(1750, 2300); for (let n = 3 + z() * 3 | 0; n--;) { const d = z(.13, .34), a = f * z(.86, 1.18); pfiff(t, d, [a * z(.92, 1.02), a, a * z(.82, 1.16), a * z(.9, 1.05)], z(.7, 1), .05, .4); t += d + z(.015, .07); f = klemm(a * z(.86, 1.2), 1550, 2750); } for (let n = 3 + z() * 5 | 0; n--;) { const g = z(3600, 6600), d = z(.03, .065); pfiff(t, d, [g, g * z(.8, 1.3), g * z(.8, 1.2)], z(.1, .26)); t += d + z(.006, .03); } fertig(.02, t + .05); },
     meise(v: number) { neu(2.6); const h = [5900, 5300, 6300][v], l = h * .71, n = 4 + (v * 2 + 1) % 3, s = .3 + .04 * v; for (let i = 0; i < n; i++) { const t = .01 + i * s; pfiff(t, .085, [h * 1.02, h, h * .97], .7); pfiff(t + .125, .13, [l * 1.05, l, l * .985, l * .98], 1); } fertig(.02, n * s + .1); },
+    zug() { neu(4.4); const y = sieb(1500, 1.2); for (const [a, d] of [[.02, .5], [.72, 1.5]]) { for (const [f, p] of [[466, 1], [587, .8], [698, .7], [932, .25]]) pfiff(a, d, [f * .93, f, f * 1.004, f, f * .95], p, .22, .22, s => .9 + .1 * sin(PI2 * 6.5 * s)); lauf(a, d, (_, u) => y.nimm(zz()).b * .9 * sin(PI * u) ** .3); } for (let i = 0; i < 4; i++) stoss(2.5 + i * .42, 't', 900, .8, .03, .1, 1.1 - i * .15, 300); fertig(.3); },
     kuckuck() { neu(7.4); for (let i = 0; i < 6; i++) { const t = .02 + i * 1.22; pfiff(t, .16, [640, 672, 660, 640], 1, .09); pfiff(t + .3, .27, [545, 536, 533, 522], .95, .09); } },
     fink(v: number) { neu(3); let t = .02; for (const [n, a, b, d, p] of [[5, 5900, 4100, .115, .6], [7, 5000, 3300, .092, .85], [6, 4100, 2500, .08, 1]]) for (let i = 0; i < n; i++, t += d) { const g = 1 - .02 * i; pfiff(t, d * .72, [a * g, a * g * .93, b * g * .9, b * g], p * z(.85, 1)); } pfiff(t, .1, v ? [2600, 4300, 3900] : [2500, 3600], .9); pfiff(t + .12, .2, [3700, 5200, 3300, 2500, 2300], 1); fertig(.02, t + .36); },
     kauz() { neu(4.7); pfiff(.02, .75, [760, 850, 860, 850, 770], .8, .1, .7); pfiff(2.9, .13, [770, 800, 760], .5, .1); pfiff(3.35, 1.3, [780, 850, 870, 870, 860, 840, 770], 1, .1, .6, s => s < .75 ? .55 + .45 * sin(PI2 * 13.5 * s) : 1); },

@@ -168,8 +168,6 @@ class Kamerafahrt {
   }
 }
 /** Kamera am Pferd. Folgt weich, bleibt über dem Boden und rückt vor Hauswänden näher. */
-/** Was eine Dorfperson gerade sagt. Alle ihre Sätze kommen der Reihe nach dran. */
-const dorfSatz = (id: string, n: number) => { const s = DORF_LEUTE_ORTE.find(o => o.id === id)?.satz; return s?.length ? s[n % s.length] : undefined; };
 class RittKamera {
   art: KamArt = 'hinter'; yaw = 0; private y = 0; private auf = new THREE.Vector3(); private pos = new THREE.Vector3(); private frisch = true; private weit = 1; private um = 0; private ums = 0; private seite = 1; private winkel = 0; private hoehe = 1.7; private abstand = 3.7;
   neu() { this.frisch = true; }
