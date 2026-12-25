@@ -4,7 +4,7 @@ Stand 25.12.2026, Christopher Stoll
 
 16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.
 
-Die Schritte 1, 2, 3, 4, 5, 6, 7 und 8 sind im Spiel.
+Die Schritte 1, 2, 3, 4, 5, 6, 7, 8 und 9 sind im Spiel.
 
 ## So sieht das Spiel jetzt aus
 
@@ -57,7 +57,7 @@ Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis f
 
 ## Die 16 Schritte
 
-Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 9 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
+Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 10 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
 
 ### 1. Das Tal im neuen Licht
 
@@ -285,7 +285,7 @@ Geprüft am 25.12.2026:
 
 ### 9. Die Küste
 
-Grafik, Januar 2028. Kann sofort beginnen.
+Grafik, im Spiel seit 25.12.2026.
 
 Die Kleinbahn fährt weiter als bisher: Am Ende der Strecke liegt das Meer.
 
@@ -301,9 +301,17 @@ Fertig, wenn:
 - Ein Ritt am Wasser entlang dauert vom Bahnhof zum Leuchtturm mindestens zwei Minuten
 - Zwei Höfe treffen sich am Strand
 
+Geprüft am 25.12.2026:
+
+- Erfüllt: Auf einem vierfach gebremsten Rechner steht die Küste nach 2,3 Sekunden
+- Erfüllt: Im schnellsten Tempo dauert der Ritt bei Flut 3 Minuten 4 und bei Ebbe 3 Minuten 19
+- Erfüllt: Rechner und Handy am selben Server: Beide Reiterinnen sind am Strand und sehen einander
+
+![Die Küste](roadmap/paare/s9.jpg)
+
 ### 10. Wanderritte
 
-Spielprinzip, Februar und März 2028. Baut auf Schritt 9 auf.
+Spielprinzip, Februar und März 2028. Kann sofort beginnen.
 
 Mit gepackten Satteltaschen mehrere Tage unterwegs sein.
 
@@ -434,10 +442,10 @@ Fertig, wenn:
 | Bereich | Heute | Schritte |
 | --- | --- | --- |
 | Licht und Himmel | Tages- und Jahreszeiten sind klar verschieden, dazu Gewitter mit Blitz und Böen, Nebel im Flusstal und das Lichterfest; Feuerwerk fehlt | 15 |
-| Wasser und Wiese | Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen | 9 |
+| Wasser und Wiese | Das Wasser spiegelt, die Wiesen sind dicht und blühen, am Meer laufen Wellen mit Gischt auf und die Flut verdeckt das Watt | fertig |
 | Pferde | Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht, Fohlen in fünf Größen; Zuschauer und große Vorführungen fehlen | 15 |
 | Menschen | Eigene Gesichter mit sieben Mienen, zwölf Frisuren, Kleidung mit Falten, richtiger Sitz; Publikum und Kostüme fehlen | 15 |
-| Landschaft | Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen | 9, 11 |
+| Landschaft | Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet, am Ende der Bahnstrecke die Küste; das Moor fehlt | 11 |
 | Winter | Raureif am Morgen, Schnee auf Bäumen und Zäunen, Eiszapfen, Huf- und Schlittenspuren, Pferde unter Decken | fertig |
 | Gebäude | Schloss und sechs Häuser im Dorf sind von innen zu sehen; weitere Baustile für den eigenen Hof fehlen | 13 |
 | Klang | Hufschlag je Boden, Schnauben, Vögel, Wind, Regen und ein Musikthema; Stimmen und weitere Musik fehlen | in jedem Schritt |
@@ -449,10 +457,10 @@ Fertig, wenn:
 | Kapitel | 10 | 12 |
 | Talwochen | 8 | 104 |
 | Pferderassen | 21 | 45 |
-| Gebiete zum Reiten | das ganze Tal mit Dorf, Buchenwald und Flussauen | dazu Küste und Moor |
+| Gebiete zum Reiten | das ganze Tal mit Dorf, Buchenwald und Flussauen, dazu die Küste | dazu das Moor |
 | Neue Spielprinzipien | 4 | 8 |
 | Bauten und Dekorationen | 63 | 103 |
-| Tierarten neben den Pferden | 5 | 37 |
+| Tierarten neben den Pferden | 9 | 39 |
 
 ## Worauf sich die Auswahl stützt
 
