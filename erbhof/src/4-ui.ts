@@ -97,7 +97,7 @@ function gleiche(a: Node, n: Node) {
 
 // ---------------------------------------------------------------- Blätter
 
-type BlattArt = 'pferd' | 'bau' | 'bauen' | 'brett' | 'reiten' | 'pferde' | 'dorf' | 'tal' | 'hof' | 'menue' | 'ziele' | 'gast' | 'parcours' | 'kurs' | 'leute';
+type BlattArt = 'pferd' | 'bau' | 'bauen' | 'brett' | 'reiten' | 'pferde' | 'dorf' | 'tal' | 'hof' | 'menue' | 'ziele' | 'gast' | 'parcours' | 'kurs' | 'leute' | 'fahrkarte';
 type Blatt = { art: BlattArt; id?: string } | null;
 interface BlattHtml { titel: string; kopf?: string; html: string }
 
@@ -165,6 +165,6 @@ function blattHtml(s: Spielstand, bl: NonNullable<Blatt>, wahl: Record<string, s
   switch (bl.art) {
     case 'pferd': { const p = pferd(s, bl.id!); return p ? pferdBlatt(s, p, wahl) : { titel: '', html: '' }; } case 'bau': { const b = s.bauten.find(x => x.id === bl.id); return b ? bauBlatt(s, b) : { titel: '', html: '' }; }
     case 'bauen': return bauenBlatt(s, wahl); case 'gast': return gastBlatt(s, bl.id!); case 'ziele': return zieleBlatt(s, wahl); case 'brett': return brettBlatt(s, wahl); case 'reiten': return reitenBlatt(s, wahl); case 'pferde': return pferdeBlatt(s, wahl); case 'dorf': return dorfBlatt(s, wahl);
-    case 'tal': return talBlatt(s, wahl); case 'leute': return leuteBlatt(s, bl.id!, wahl); case 'hof': return hofBlatt(s, bl.id!, wahl); case 'menue': return menueBlatt(s, wahl); case 'parcours': return parcoursBlatt(s, wahl); case 'kurs': return kursBlatt(s, bl.id!, wahl, s.ritt && pferd(s, s.ritt.p));
+    case 'tal': return talBlatt(s, wahl); case 'leute': return leuteBlatt(s, bl.id!, wahl); case 'hof': return hofBlatt(s, bl.id!, wahl); case 'menue': return menueBlatt(s, wahl); case 'parcours': return parcoursBlatt(s, wahl); case 'fahrkarte': return fahrkartenBlatt(s, wahl); case 'kurs': return kursBlatt(s, bl.id!, wahl, s.ritt && pferd(s, s.ritt.p));
   }
 }

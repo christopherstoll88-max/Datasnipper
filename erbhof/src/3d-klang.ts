@@ -3,10 +3,10 @@
 type TonArt = keyof typeof Ton.PEGEL;
 interface RittTon { gang: Gangart; phase: number; boden: Bodenart; tempo: number }
 /** wald, wasser, dorf: 0 bis 1. min: Spielminuten seit Mitternacht. */
-interface OrtTon { wetter: Wetter; jz: number; min: number; wald: number; wasser: number; dorf: number; drinnen: boolean; reitet: boolean }
+interface OrtTon { wetter: Wetter; jz: number; min: number; wald: number; wasser: number; dorf: number; drinnen: boolean; reitet: boolean; /** Nähe zur Wasserkante am Meer, 0 bis 1, und wie rau die See ist. Fehlt im Tal. */ meer?: number; see?: number }
 
 namespace Ton {
-  export const PEGEL = { schnauben: .4, wiehern: .2, absprung: .2, landung: .36, wasser: .55, fund: .42, hufeisen: .22, knopf: .16, verweigert: .42, glocke: .3, zug: .3 };
+  export const PEGEL = { schnauben: .4, wiehern: .2, absprung: .2, landung: .36, wasser: .55, fund: .42, hufeisen: .22, knopf: .16, verweigert: .42, glocke: .3, zug: .3, moewe: .16, robbe: .3, schaf: .16 };
   type Welle = Float32Array<ArrayBuffer>;
   const R = 24000, PI2 = Math.PI * 2, { sin, cos, exp, min, max, abs, floor, round, sqrt, PI } = Math, uhr = () => performance.now();
   type Bau = (...x: number[]) => void;
@@ -99,6 +99,12 @@ namespace Ton {
     kauz() { neu(4.7); pfiff(.02, .75, [760, 850, 860, 850, 770], .8, .1, .7); pfiff(2.9, .13, [770, 800, 760], .5, .1); pfiff(3.35, 1.3, [780, 850, 870, 870, 860, 840, 770], 1, .1, .6, s => s < .75 ? .55 + .45 * sin(PI2 * 13.5 * s) : 1); },
     huhn(v: number) { neu(2.2); let t = .02; const laut = (d: number, f: number[], p: number) => { for (let h = 1; h < 9; h++) pfiff(t, d, f.map(q => q * h), p * (mund(f[1] * h) + .05), 0, .6); stoss(t, 'b', 1800, .8, .01, d * .25, p * .5); t += d; }; for (let n = [3, 5, 2][v]; n--; t += z(.09, .2)) laut(z(.05, .08), [420, 520, 380], z(.4, .7)); if (v !== 1) { laut(.32, [430, 640, 690, 520, 400], 1); t += .1; laut(.06, [430, 480, 370], .5); } fertig(.02, t + .08); },
 
+    /** Drei Wellen: Sie rollen an, brechen und laufen zischend den Sand hinauf. */
+    brandung() { neu(9.5); const g = sieb(150, .5), a = wander(7); lauf(0, 9.5, () => g.nimm(zz()).t * .35 * (.6 + .4 * a())); for (const [t, p] of [[.1, .85], [3.1, 1], [6.2, .7]]) { const b = sieb(210, .6), m = sieb(820, .45), h = sieb(4200, .5), w = wander(26); lauf(t, 4.6, s => { const x = zz(), roll = s < 1.1 ? (s / 1.1) ** 2 : exp((1.1 - s) / .7), bruch = s < .8 ? 0 : s < 1.25 ? (s - .8) / .45 : exp((1.25 - s) / .62), lauf2 = s < 1.1 ? 0 : s < 2 ? (s - 1.1) / .9 : exp((2 - s) / .85); return (b.nimm(x).t * 1.5 * roll + m.nimm(x).b * .62 * bruch * (.75 + .25 * w()) + h.nimm(x).b * .2 * lauf2 * (.6 + .4 * w())) * p; }); } ring(); },
+    /** Möwe: ein langer Ruf, das Lachen, zwei kurze Schreie, ein Klagen von weit weg. */
+    moewe(n) { neu(3); const ruf = (t: number, d: number, f: number, p: number) => { const k = sieb(2600, .9), r = z(.96, 1.05); let ph = 0; lauf(t, d, (s, u) => { const q = f * r * (u < .22 ? .72 + 1.27 * u : 1 - .3 * ((u - .22) / .78) ** 1.4); ph += PI2 * q / R; const x = sin(ph) + .7 * sin(ph * 2) + .42 * sin(ph * 3) + .2 * sin(ph * 4), v = min(1, s / .03) * (1 - u) ** .6; return (x * .5 + k.nimm(x + zz() * .25).b * .5) * p * v; }); }; if (n === 0) { ruf(.02, .7, 1080, 1); ruf(.8, .5, 1020, .7); } else if (n === 1) for (let i = 0; i < 8; i++) ruf(.02 + i * .27 - i * i * .006, .2, 1180 - i * 26, .6 + .4 * sin(i)); else if (n === 2) { ruf(.02, .3, 1250, 1); ruf(.4, .34, 1190, .9); } else { ruf(.02, .95, 890, .8); ruf(1.15, .75, 860, .55); } fertig(.25); },
+    robbe(n) { neu(1.8); const f0 = n ? 215 : 165, k = sieb(620, 1.4), k2 = sieb(1100, 1.2); let ph = 0; lauf(.02, n ? .8 : 1.4, (s, u) => { const f = f0 * (1 + .5 * sin(PI * u) ** 1.5) * (1 + .02 * sin(PI2 * 7 * s)); ph += PI2 * f / R; const x = ((ph / PI2 % 1) * 2 - 1) + zz() * .22; return (k.nimm(x).b + .5 * k2.nimm(x).b) * sin(PI * u) ** .55; }); fertig(.15); },
+    schaf(n) { neu(1.3); const k = sieb(980, 2), k2 = sieb(1750, 2), f0 = n ? 395 : 300; let ph = 0; lauf(.02, n ? .6 : .95, (s, u) => { ph += PI2 * f0 * (1.06 - .14 * u) / R; const x = (ph / PI2 % 1) * 2 - 1 + zz() * .1; return (k.nimm(x).b + .6 * k2.nimm(x).b) * sin(PI * u) ** .4 * (.62 + .38 * sin(PI2 * (n ? 13 : 10) * s)); }); fertig(.1); },
     wind() { neu(9); const a = sieb(420, .6); lauf(0, 9, () => a.nimm(zz()).t); ring(); },
     blaetter() { const a = wander(1.3), b = wander(9), c = wander(38); rauschen(7.5, 3300, .45, 6500, .5, () => (.25 + .75 * a()) * (.45 + .55 * b()) * (.6 + .7 * c() ** 2)); ring(); },
     bach() { const a = wander(2.3); rauschen(8, 480, .5, 1500, .6, () => .13 + .11 * a()); for (let i = 0; i < 620; i++) { const f = 320 * 7 ** z() ** 1.3; modus(z(0, 7.8), f, .008 + 11 / f, z(.1, 1) ** 2.4 * .55, -z(.12, .3), .003); } ring(); },
@@ -267,7 +273,7 @@ namespace Ton {
       if (was === 'schnauben') schnaubZeit = max(schnaubZeit, t + 12);
       // Im Flug schweigen die Hufe, schon Geplantes wird zurückgenommen
       if (was === 'absprung') { for (const [w, s] of geplant) if (w > t) s.gain.value = 0; sprungBoden = rt.boden; flug = t + 3; hufe(0, .055); } if (was === 'landung') { hufe(0, .075, .19, .25); flug = t + .3; }
-      const arten = { wiehern: 2, schnauben: 3 }[was as string], name = arten ? was + (z(0, arten) | 0) : was, los = () => { spiele(name, max(t, jetzt()), p, /fund|glocke/.test(was) ? 1 : z(.96, 1.04), -1, true, /fund|knopf/.test(was) ? toene : welt); };
+      const arten = { wiehern: 2, schnauben: 3, moewe: 4, robbe: 2, schaf: 2 }[was as string], name = arten ? was + (z(0, arten) | 0) : was, los = () => { spiele(name, max(t, jetzt()), p, /fund|glocke/.test(was) ? 1 : z(.96, 1.04), -1, true, /fund|knopf/.test(was) ? toene : welt); };
       if (hol(name, true)) los(); else { offen = [name, t + .5, los]; if (!fest) rechne(4); }
     });
 
@@ -276,7 +282,7 @@ namespace Ton {
 
     // Umgebung
     const umgebung = sicher((o: OrtTon) => {
-      um = { ...o, wald: eins(o.wald), wasser: eins(o.wasser), dorf: eins(o.dorf), jz: klemm(o.jz | 0, 0, 3) }; if (!c || tot) return;
+      um = { ...o, wald: eins(o.wald), wasser: eins(o.wasser), dorf: eins(o.dorf), meer: eins(o.meer || 0), see: eins(o.see || 0), jz: klemm(o.jz | 0, 0, 3) }; if (!c || tot) return;
       // Steht die Zeit trotz running (iPhone nach langer Sperre), baut der nächste Fingertipp neu
       if (!fest) { steht = c.state === 'running' && c.currentTime === stand ? steht + 1 : 0; stand = c.currentTime; if (steht > 200) tot = true; if (!wach()) return; rechne(3); }
       const t = jetzt(); if (t - takt < .12) return; takt = t; pegel(); if (an.toene) { natur(t); turmuhr(t); } else for (const n of [...schichten.keys()]) schicht(n, 0); spielmann(t);
@@ -287,15 +293,15 @@ namespace Ton {
       if (!s) { const b = hol(n); if (!b) return; s = { ...quelle(b, welt, 0), aus: 0 }; s.q.loop = true; s.q.start(t, z() * b.duration); schichten.set(n, s); } s.aus = 0; zu(s.g.gain, soll, w); zu(s.q.playbackRate, rate, .4);
     }
     function natur(t: number) {
-      const { jz, min: m, wald, wasser, dorf } = um, A = SONNE_AUF[jz], U = SONNE_UNTER[jz], tag = glatt(A - 45, A + 10, m) * (1 - glatt(U - 5, U + 40, m)), nacht = (1 - tag) ** 2, rot = max(1 - abs(m - A - 25) / 110, 1 - abs(m - U + 35) / 110, 0);
+      const { jz, min: m, wald, wasser, dorf } = um, meer = um.meer || 0, land = +(um.meer === undefined || meer <= 0), see = um.see || 0, A = SONNE_AUF[jz], U = SONNE_UNTER[jz], tag = glatt(A - 45, A + 10, m) * (1 - glatt(U - 5, U + 40, m)), nacht = (1 - tag) ** 2, rot = max(1 - abs(m - A - 25) / 110, 1 - abs(m - U + 35) / 110, 0);
       const fahrt = t - ritZeit < .4 && um.reitet ? eins(rt.tempo / 6.5) ** 1.4 : 0, [w, ruhig, nass] = { sonne: [.3, 1, 0], wolken: [.45, 1, 0], regen: [.6, .2, .8], gewitter: [1, 0, 1], schnee: [.35, .1, 0], nebel: [.08, .5, 0] }[um.wetter], boe = .5 + .28 * sin(t * .31) + .22 * sin(t * .83 + 1.7), drin = um.drinnen ? .5 : 1;
       schicht('wind', ((.02 + .09 * w) * (.45 + .8 * boe) * (1 - .35 * wald) + .16 * fahrt) * drin, .7 + .6 * w * boe + 1.2 * fahrt, .5); schicht('blaetter', wald * [.055, .07, .06, .012][jz] * (.25 + .9 * w * boe + .35 * boe) * drin, .94 + .1 * boe); schicht('bach', .13 * wasser ** 1.5 * (jz === 3 ? .55 : 1) * drin, 1.06 - .16 * wasser);
-      schicht('regen', nass * (.1 + .05 * wald) * (um.drinnen ? 1.3 : 1), wald > .5 ? .92 : 1, 1.2); schicht('grillen', nass || jz !== 1 ? 0 : glatt(U - 170, U - 50, m) * .02 * (1 - .6 * wald) * (1 - .5 * dorf) * drin); schicht('stimmen', dorf ** 1.6 * tag * (nass ? .3 : 1) * .045 * drin);
+      schicht('brandung', meer ? (.035 + .13 * meer ** 1.6) * (.7 + .75 * see) * drin : 0, .92 + .1 * see, 1.4); schicht('regen', nass * (.1 + .05 * wald) * (um.drinnen ? 1.3 : 1), wald > .5 ? .92 : 1, 1.2); schicht('grillen', !land || nass || jz !== 1 ? 0 : glatt(U - 170, U - 50, m) * .02 * (1 - .6 * wald) * (1 - .5 * dorf) * drin); schicht('stimmen', dorf ** 1.6 * tag * (nass ? .3 : 1) * .045 * drin);
       if (nass === 1) { hol('donner0'); hol('donner1'); }
       // Name, Fassungen, Lust (0 bis 1, häufiger und lauter), Pausen von bis, Pegel
       for (const [n, arten, lust, kurz, lang, p] of [
-        ['amsel', 5, max(rot * .9, tag * .3) * [1, .75, .05, 0][jz] * ruhig, 2.5, 7, .075], ['meise', 3, tag * [.8, .55, .4, .45][jz] * ruhig, 5, 15, .05], ['kuckuck', 1, jz ? 0 : tag * (.3 + .7 * wald) * ruhig, 14, 40, .05], ['fink', 2, wald * tag * [1, .7, .08, 0][jz] * ruhig, 4, 11, .06],
-        ['kauz', 1, nacht * (.3 + .7 * wald) * max(ruhig, .3), 9, 26, .075], ['huhn', 3, dorf * tag * max(ruhig, .25), 3, 11, .05],
+        ['moewe', 4, meer * tag * (nass ? .35 : .9), 3, 12, .07], ['amsel', 5, land * max(rot * .9, tag * .3) * [1, .75, .05, 0][jz] * ruhig, 2.5, 7, .075], ['meise', 3, land * tag * [.8, .55, .4, .45][jz] * ruhig, 5, 15, .05], ['kuckuck', 1, jz ? 0 : land * tag * (.3 + .7 * wald) * ruhig, 14, 40, .05], ['fink', 2, wald * tag * [1, .7, .08, 0][jz] * ruhig, 4, 11, .06],
+        ['kauz', 1, land * nacht * (.3 + .7 * wald) * max(ruhig, .3), 9, 26, .075], ['huhn', 3, dorf * tag * max(ruhig, .25), 3, 11, .05],
       ] as const) {
         if (lust < .04) wann[n] = 0; else if (!wann[n]) { wann[n] = t + z(.4, kurz); for (let i = 0; i < arten; i++) hol(n + i); } else if (t > wann[n]) { const name = n + (z(0, arten) | 0); spiele(name, t, p * z(.35, 1) * (.5 + .5 * lust) * drin, z(.97, 1.03), z(0, 8) | 0); wann[n] = t + (lager.get(name)?.duration || 0) + z(kurz, lang) / lust; }
       }

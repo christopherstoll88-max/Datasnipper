@@ -2,6 +2,8 @@
 
 /** Wasserspiegel, bis wohin der Sand noch feucht ist und wo zuletzt Hochwasser stand. Geschrieben je Bild aus der Spieluhr. */
 const SEE = { y: -.5, feucht: -.3, saum: .05, sturm: 0, min: 720, wetter: 'sonne' as Wetter3 };
+/** So tief liegt ein schwimmendes Pferd im Wasser, und so tief darf es hinein, solange es nicht zum Land zurück will. */
+const KSCHWIMM = .74, KTIEF = .56;
 const kWolken = merkWolken(9), kHuegel = merkWolken(14), KKLINIE = new Map<number, number>();
 /** kLinie mit Gedächtnis: Das Gelände fragt dasselbe x für viele z. */
 let klX = NaN, klZ = 0; const kLin = (x: number): number => x === klX ? klZ : (klX = x, klZ = kLinie(x));
@@ -56,15 +58,21 @@ function kBewuchs(x: number, z: number): [number, number] {
 }
 /** Bett des Priels: Dort wächst nichts. */
 const SEE_TIEF = (x: number, z: number): boolean => { const q = z - kLin(x); return q < 66 && Math.abs(x - prielX(q)) < 5.4; };
+/** Wie sehr hier Pflaster liegt: Kai, Mole, Hafenstraße, Bahnsteig und der Hof um den Turm. */
+const KPFLASTER = KUESTENWEGE.find(w => w.id === 'khafen')!.p, KTURMWEG = KUESTENWEGE.find(w => w.id === 'kturm')!.p;
+function kPflaster(x: number, z: number): number {
+  const u = x - KU, q = z - kLin(x); if (u > 735) { let d = Math.hypot(x - TURM_ORT[0], z - TURM_ORT[1]) - 6; for (let i = 0; i < KTURMWEG.length - 1; i++) d = Math.min(d, strecke(x, z, ...KTURMWEG[i], ...KTURMWEG[i + 1]) - .6); return weich(.7, -.5, d); } if (u > 74) return 0;
+  let d = Math.max(Math.abs(x - KSTATION[0] - 1) - 8.6, Math.abs(z - 48) - 1.6); for (let i = 0; i < KPFLASTER.length - 1; i++) d = Math.min(d, strecke(x, z, ...KPFLASTER[i], ...KPFLASTER[i + 1]) - 1.5); d = Math.min(d, Math.max(u - 30, KAI - q, q - KAI - 13)); if (u >= MOLE[0] - .3 && u <= MOLE[1] + .4 && q > MOLE_ENDE) d = Math.min(d, q - KAI); return weich(.7, -.5, d);
+}
 class Kuestenkarte implements TeppichKarte {
-  mx = KU + 384; mz = 6; gx = 896; gz = 224; farbe: THREE.DataTexture; hoehen: THREE.DataTexture; fertig = false; private A: number; private B: number;
+  mx = KU + 384; mz = 6; gx = 896; gz = 224; farbe: THREE.DataTexture; hoehen: THREE.DataTexture; fertig = false; A: number; B: number; hoehe = new Float32Array(0); bewuchs = new Float32Array(0); /** Wiese positiv, Pflaster negativ. */ art = new Float32Array(0);
   constructor(grob: boolean) { [this.A, this.B] = grob ? [640, 160] : [1024, 256]; this.farbe = new THREE.DataTexture(new Uint8Array(this.A * this.B * 4), this.A, this.B); this.farbe.colorSpace = THREE.SRGBColorSpace; this.hoehen = new THREE.DataTexture(new Uint16Array(this.A * this.B * 4), this.A, this.B, THREE.RGBAFormat, THREE.HalfFloatType); const wiese = new THREE.DataTexture(new Uint8Array(this.A * this.B * 4), this.A, this.B); wiese.colorSpace = THREE.SRGBColorSpace; for (const t of [this.farbe, this.hoehen, wiese]) t.magFilter = t.minFilter = THREE.LinearFilter; this.gras = { mx: this.mx, mz: this.mz, gx: this.gx, gz: this.gz, farbe: wiese, hoehen: this.hoehen }; }
   *rechne(): Generator<void> {
-    const { A, B, mx, mz, gx, gz } = this, H = THREE.DataUtils.toHalfFloat, h = new Float32Array(A * B), d = this.hoehen.image.data as unknown as Uint16Array, gr = this.gras.farbe.image.data as unknown as Uint8Array, f = this.farbe.image.data as unknown as Uint8Array, ex = gx / A, ez = gz / B, X = (i: number) => mx + ((i + .5) / A - .5) * gx, Z = (j: number) => mz + ((j + .5) / B - .5) * gz;
+    const { A, B, mx, mz, gx, gz } = this, H = THREE.DataUtils.toHalfFloat, h = this.hoehe = new Float32Array(A * B), bw = this.bewuchs = new Float32Array(A * B), ar = this.art = new Float32Array(A * B), d = this.hoehen.image.data as unknown as Uint16Array, gr = this.gras.farbe.image.data as unknown as Uint8Array, f = this.farbe.image.data as unknown as Uint8Array, ex = gx / A, ez = gz / B, X = (i: number) => mx + ((i + .5) / A - .5) * gx, Z = (j: number) => mz + ((j + .5) / B - .5) * gz;
     for (let i = 0; i < A; i++) { const x = X(i); for (let j = 0; j < B; j++) h[j * A + i] = kHoehe(x, Z(j)); if (i % 8 === 7) yield; }
     // Strandhafer blaugrün mit Stroh, Marschwiese satter
     const halm = [[142, 158, 108], [150, 164, 104], [178, 166, 104], [176, 170, 128]][JZ3], stroh = [198, 184, 128], wiese = [[122, 158, 74], [126, 156, 76], [146, 150, 78], [146, 156, 108]][JZ3];
-    for (let i = 0; i < A; i++) { const x = X(i); for (let j = 0; j < B; j++) { const o = j * A + i, k = o * 4, a = i ? o - 1 : o, b = i < A - 1 ? o + 1 : o, e = j ? o - A : o, c = j < B - 1 ? o + A : o; d[k] = H(h[o]); d[k + 1] = H((h[a] - h[b]) / (2 * ex)); d[k + 2] = H((h[e] - h[c]) / (2 * ez)); const z = Z(j), [w, wi] = kBewuchs(x, z), n = kWolken(x * .16 + 40, z * .16); d[k + 3] = H(wi); for (let r = 0; r < 3; r++) f[k + r] = klemm(misch(misch(halm[r], stroh[r], klemm(n * 1.5 - .35, 0, 1)), wiese[r] * (.8 + .4 * n), wi), 0, 255); f[k + 3] = klemm(w, 0, 1) * 255; const q = z - kLin(x); for (let r = 0; r < 3; r++) gr[k + r] = wiese[r] * (.8 + .4 * n); gr[k + 3] = klemm(w * wi, 0, 1) * (1 - .4 * weich(64, 70, q) * weich(100, 94, q)) * 255; } if (i % 16 === 15) yield; }
+    for (let i = 0; i < A; i++) { const x = X(i); for (let j = 0; j < B; j++) { const o = j * A + i, k = o * 4, a = i ? o - 1 : o, b = i < A - 1 ? o + 1 : o, e = j ? o - A : o, c = j < B - 1 ? o + A : o; d[k] = H(h[o]); d[k + 1] = H((h[a] - h[b]) / (2 * ex)); d[k + 2] = H((h[e] - h[c]) / (2 * ez)); const z = Z(j), [w, wi] = kBewuchs(x, z), n = kWolken(x * .16 + 40, z * .16); d[k + 3] = H(ar[o] = misch(wi, -1, kPflaster(x, z))); bw[o] = w; for (let r = 0; r < 3; r++) f[k + r] = klemm(misch(misch(halm[r], stroh[r], klemm(n * 1.5 - .35, 0, 1)), wiese[r] * (.8 + .4 * n), wi), 0, 255); f[k + 3] = klemm(w, 0, 1) * 255; const q = z - kLin(x); for (let r = 0; r < 3; r++) gr[k + r] = wiese[r] * (.8 + .4 * n); gr[k + 3] = klemm(w * wi, 0, 1) * (1 - .4 * weich(64, 70, q) * weich(100, 94, q)) * 255; } if (i % 16 === 15) yield; }
     this.farbe.needsUpdate = this.hoehen.needsUpdate = this.gras.farbe.needsUpdate = true; this.fertig = true;
   }
   /** Dieselbe Karte nur mit der Marschwiese, für die Grasteppiche. Auf dem Deich ist das Gras kurz, dort weiden die Schafe. */
@@ -88,36 +96,38 @@ const WELLEN_GLSL = `uniform vec4 uSee,uKO;uniform sampler2D uKH;uniform float u
 
 /** Trockener Sand mit Windrippeln, feuchter Sand, der den Himmel spiegelt, Watt mit Pfützen, Spülsaum, Düne und Marsch in einem Stoff. */
 function sandStoff(fein: boolean, kachel: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: .95, vertexColors: true }), u = { uDetail: { value: textur('gras', 'farbe') }, uKies: { value: textur('kies', 'farbe') }, ...SEE_U, ...kachel }; m.userData.werte = { uTal: {}, uTM: {}, uHof: {}, uHM: {}, uFeld: {} };
+  const m = new THREE.MeshStandardMaterial({ roughness: .95, vertexColors: true }), u = { uDetail: { value: textur('gras', 'farbe') }, uKies: { value: textur('kies', 'farbe') }, uPfl: { value: textur('pflaster', 'farbe') }, ...SEE_U, ...kachel }; m.userData.werte = { uTal: {}, uTM: {}, uHof: {}, uHM: {}, uFeld: {} };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, WETTERWERT, { uOb: SPIEGEL.uOb, uUn: SPIEGEL.uUn, uHell: SPIEGEL.uHell, uSp: SPIEGEL.uSp, uSpM: SPIEGEL.uSpM, uSpAn: SPIEGEL.uSpAn }, u); weltStoff(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + KACHEL_VS.kopf).replace('#include <color_vertex>', 'vColor=vec4(1.);float ' + KACHEL_VS.farbe.split('float ')[1].split(';')[0] + ';').replace('#include <beginnormal_vertex>', KACHEL_VS.normale).replace('#include <begin_vertex>', KACHEL_VS.ort + 'vWP=transformed;vWN=objectNormal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP;varying vec3 vWN;uniform sampler2D uDetail,uKies,uKK,uSp;uniform vec3 uOb,uUn;uniform mat4 uSpM;uniform float uSchnee,uNass,uZeit,uHell,uSpAn;${FLACH_GLSL}${WELLEN_GLSL}
+      varying vec3 vWP;varying vec3 vWN;uniform sampler2D uDetail,uKies,uPfl,uKK,uSp;uniform vec3 uOb,uUn;uniform mat4 uSpM;uniform float uSchnee,uNass,uZeit,uHell,uSpAn;${FLACH_GLSL}${WELLEN_GLSL}
       float rippel(vec2 p,float l){float a=p.x*.35+p.y*.94+ns2(p*.55)*1.5+ns2(p*2.1)*.32;float v=fract(a/l);return v<.68?v/.68:(1.-v)/.32;}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec2 w=vWP.xz;float di=length(vViewPosition),steil=smoothstep(.86,.66,vWN.y),nah=smoothstep(30.,9.,di);vec4 no=texture2D(uWK,w*.031),ng=texture2D(uWK,w*.0071+.2),nf=texture2D(uWK,w*.23);float d1=texture2D(uDetail,w*.9).r,kd=texture2D(uKies,w*1.7).r;
-      vec4 K=texture2D(uKK,clamp((w-uKO.xy)/uKO.zw+.5,.001,.999));float wi=texture2D(uKH,clamp((w-uKO.xy)/uKO.zw+.5,.001,.999)).a,innen=step(abs(w.x-uKO.x),uKO.z*.499)*step(abs(w.y-uKO.y),uKO.w*.499);wi=mix(step(uKO.y,w.y),wi,innen);
+      vec4 K=texture2D(uKK,clamp((w-uKO.xy)/uKO.zw+.5,.001,.999));float wi=texture2D(uKH,clamp((w-uKO.xy)/uKO.zw+.5,.001,.999)).a,innen=step(abs(w.x-uKO.x),uKO.z*.499)*step(abs(w.y-uKO.y),uKO.w*.499);float pl=smoothstep(.42,.58,-wi+(no.a-.5)*.25)*innen;wi=clamp(mix(step(uKO.y,w.y),wi,innen),0.,1.);
       float q=w.y-kLin(w.x),y=vWP.y+(no.r-.5)*.07+(nf.r-.5)*.03,see=uSee.x+auflauf(w,uZeit);
       // trocken, feucht, nass: Der Sand trocknet von oben her
       float feucht=1.-smoothstep(uSee.y-.05,uSee.y+.1,y),film=(1.-smoothstep(see+.012,see+.085,y))*step(q,60.),watt=smoothstep(-34.,-50.,q);
       vec3 tr=mix(vec3(.60,.465,.285),vec3(.72,.585,.385),no.r)*(.84+.24*d1)*(.9+.18*ng.g);vec3 fe=mix(vec3(.27,.2,.125),vec3(.34,.255,.165),no.g)*(.84+.24*d1);fe=mix(fe,vec3(.2,.172,.13)*(.85+.3*no.r),watt*.75);
       vec3 c=mix(tr,fe,feucht);float ho=d1*.004;
-      ${fein ? `float rw=rippel(w,.21),rn=rippel(w*vec2(.6,1.)+3.,.34),tro=(1.-feucht)*smoothstep(.35,.6,no.b+.2)*smoothstep(26.,10.,di)*(1.-steil*.7),nar=feucht*max(watt,smoothstep(-6.,-16.,q)*.6)*smoothstep(34.,12.,di);ho+=rw*.013*tro+rn*.022*nar;c*=1.-.1*tro*(1.-rw)-.12*nar*(1.-rn);
+      ${fein ? `float rw=rippel(w,.21),rn=rippel(w*vec2(.6,1.)+3.,.34),tro=(1.-pl)*(1.-feucht)*smoothstep(.35,.6,no.b+.2)*smoothstep(26.,10.,di)*(1.-steil*.7),nar=feucht*max(watt,smoothstep(-6.,-16.,q)*.6)*smoothstep(34.,12.,di);ho+=rw*.013*tro+rn*.022*nar;c*=1.-.1*tro*(1.-rw)-.12*nar*(1.-rn);
        // Muschelbruch und Steinchen
        if(di<22.){vec2 mz=floor(w*9.),mf=fract(w*9.)-.5-(vec2(hs2(mz+2.),hs2(mz+6.))-.5)*.5;float mh=hs2(mz),md=length(mf*vec2(1.,1.5+hs2(mz+3.))),dicht=.016+.16*smoothstep(.1,.0,abs(y-uSee.z+.02));if(mh<dicht&&q<20.){vec3 mc=mh<dicht*.45?vec3(.93,.88,.8):mh<dicht*.7?vec3(.78,.6,.5):vec3(.3,.31,.36);float ma=smoothstep(.2,.13,md)*smoothstep(22.,12.,di);c=mix(c,mc*(.8+.3*d1),ma);ho+=ma*.012;}}` : ''}
       // Spülsaum: Tang und Holzstückchen, wo das letzte Hochwasser stand
-      float sq=q-(uSee.z)/.045+(ns2(vec2(w.x*.35,3.))-.5)*2.2+(ns2(vec2(w.x*1.7,7.))-.5)*.7,s2=ns2(w*vec2(7.,11.))*.6+ns2(w*vec2(17.,23.))*.4,sa=max(smoothstep(.42,.05,abs(sq)),smoothstep(.2,.02,abs(sq+2.6))*.7)*smoothstep(.44,.6,s2+.12*ns2(w*vec2(.6,.6)))*step(-14.,q)*step(q,16.);c=mix(c,mix(vec3(.055,.042,.022),vec3(.13,.1,.035),nf.g)*(.6+.8*d1),sa*.9);ho+=sa*.03;
+      float sq=q-uSee.z/.045+(ns2(vec2(w.x*.35,3.))-.5)*2.2+(ns2(vec2(w.x*1.7,7.))-.5)*.6,s2=ns2(w*vec2(9.,19.))*.45+ns2(w*vec2(26.,41.))*.55,sa=max(smoothstep(.5,.0,abs(sq))*smoothstep(.42,.66,s2+.22*ns2(w*vec2(.9,.4))),smoothstep(.25,.0,abs(sq+2.6))*smoothstep(.5,.68,s2)*.8)*step(-14.,q)*step(q,16.)*smoothstep(46.,20.,di);sa=max(sa,smoothstep(.55,.1,abs(sq))*.4*smoothstep(20.,46.,di)*step(-14.,q)*step(q,16.));c=mix(c,mix(vec3(.05,.036,.018),vec3(.12,.085,.03),nf.g)*(.6+.8*d1),sa*.85);ho+=sa*.025;
       // Düne und Marsch: unter den Halmen ist es nie nackt
       float gr=K.a*innen;c=mix(c,mix(K.rgb*.62,tr*.72,.35)*(.62+.6*d1),smoothstep(.05,.7,gr)*(1.-wi)*.8);vec3 wc=mix(vec3(.17,.255,.075),vec3(.26,.31,.1),no.r)*(.5+.75*d1);wc=mix(wc,wc*vec3(1.3,1.12,.7),smoothstep(.4,.75,ng.g)*.5);wc=mix(vec3(.36,.29,.19)*(.7+.5*kd),wc,smoothstep(.12,.5,gr+.35*(1.-innen)));c=mix(c,wc,wi*smoothstep(15.,20.,q));
+      // Pflaster am Hafen: Sand hat sich in die Fugen gesetzt
+      if(pl>.01){float ps=texture2D(uPfl,w*1.35).r,pf2=smoothstep(.45,.75,ps);vec3 pc=mix(tr*.72,mix(vec3(.30,.27,.24),vec3(.42,.36,.30),no.b)*(.55+.6*ps),pf2);pc=mix(pc,tr*.95,smoothstep(.62,.8,no.g*.6+nf.r*.4)*.7);c=mix(c,pc,pl);ho=mix(ho,ps*.03,pl);}
       // Schlick an steilen Ufern
       c=mix(c,vec3(.13,.115,.09)*(.7+.5*d1),steil*feucht*.7);c*=1.-uNass*.28*(1.-feucht);
       float sn=uSchnee*smoothstep(uSee.y+.12,uSee.y+.4,y)*(1.-steil*.8)*smoothstep(.12,.5,nf.r*.5+no.r*.6);c=mix(c,vec3(.84,.88,.94)*(.86+.18*d1),sn*.94);
       // Pfützen im Watt: tiefe Stellen halten Wasser
-      float pf=feucht*smoothstep(.52,.66,no.r*.62+no.a*.4+${fein ? '(1.-rn)*.12*nar' : '0.'})*max(watt,smoothstep(-12.,-24.,q)*.7)*(1.-steil),glanz=max(film*.92,pf);glanz=max(glanz,feucht*.24*smoothstep(uSee.y+.0,uSee.x,y));glanz*=1.-sn;c=mix(c,c*.72,glanz*.8);diffuseColor.rgb=c;`)
+      float pf=feucht*smoothstep(.52,.66,no.r*.62+no.a*.4+${fein ? '(1.-rn)*.12*nar' : '0.'})*max(watt,smoothstep(-12.,-24.,q)*.7)*(1.-steil),glanz=max(film*.92,pf);glanz=max(glanz,feucht*.24*smoothstep(uSee.y+.0,uSee.x,y));glanz*=1.-sn;c=mix(c,c*.66,glanz*.8);diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(roughness,.62,feucht),.16,glanz);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fein ? 'ho*=(1.-glanz*.85)*smoothstep(30.,7.,di);{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float fd=dot(sx,r1);vec3 gd=sign(fd)*(dFdx(ho)*r1+dFdy(ho)*r2)/max(abs(fd),1e-9);gd*=min(1.,.6/max(length(gd),1e-5));normal=normalize(normal-gd);}' : ''}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nif(glanz>.01){vec3 vd=normalize(cameraPosition-vWP);float fr=.05+.95*pow(1.-clamp(vd.y,0.,1.),4.);vec2 rz=(vec2(ns2(w*1.7+uZeit*.2),ns2(w*1.9+7.-uZeit*.17))-.5);vec3 ps=mix(uUn,uOb,.6*clamp(vd.y/.55,0.,1.));if(uSpAn>.5&&abs(vWP.y-uSee.x)<.42){vec4 sp=uSpM*vec4(vWP.x,uSee.x,vWP.z,1.);ps=texture2D(uSp,clamp(sp.xy/sp.w+rz*vec2(.02,.03),.002,.998)).rgb;}else ps*=uHell;totalEmissiveRadiance+=ps*glanz*clamp(fr*1.1+.06,0.,.8);diffuseColor.rgb*=1.-.5*glanz*fr;}`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nif(glanz>.01){vec3 vd=normalize(cameraPosition-vWP);float fr=.05+.95*pow(1.-clamp(vd.y,0.,1.),4.);vec2 rz=(vec2(ns2(w*1.7+uZeit*.2),ns2(w*1.9+7.-uZeit*.17))-.5);vec3 ps=mix(uUn,uOb,.6*clamp(vd.y/.55,0.,1.));if(uSpAn>.5&&abs(vWP.y-uSee.x)<.42){vec4 sp=uSpM*vec4(vWP.x,uSee.x,vWP.z,1.);ps=texture2D(uSp,clamp(sp.xy/sp.w+rz*vec2(.02,.03),.002,.998)).rgb;}else ps*=uHell;ps=mix(ps,vec3(dot(ps,vec3(.3,.55,.15))),.5);totalEmissiveRadiance+=ps*glanz*clamp(fr*1.1+.02,0.,.8);diffuseColor.rgb*=1.-.55*glanz*clamp(fr*1.4,0.,1.);}`);
   };
   m.customProgramCacheKey = () => 'sand' + fein; return m;
 }
@@ -140,20 +150,20 @@ class Meer {
       float hh(vec2 q){float T=uZeit;return ns2(q*vec2(.55,1.)+vec2(-T*.25,T*.55))*.5+ns2(q*vec2(1.4,2.3)+vec2(T*.3,T*.9))*.32+ns2(q*vec2(4.,5.5)+vec2(-T*.7,T*1.3))*.18;}
       float spitze(vec2 q){float a=ns2(q),b=ns2(q*2.3+5.);return smoothstep(.12,.0,abs(a-.5))*.6+smoothstep(.1,.0,abs(b-.5))*.55;}
       void main(){vec2 q=p.xz;float dist=length(cameraPosition-p),T=uZeit,D=uSee.x-kH(q),af=auflauf(q,T),Ds=D+af*smoothstep(.5,.05,D);if(Ds<-.004)discard;vec3 br=brandung(q,D,T);
-       float e=.05,h=hh(q),kr=(.16+.16*uSee.w)*smoothstep(.0,.5,D+.08)/(1.+max(0.,dist-8.)*.035);vec3 n=normalize(vec3((h-hh(q+vec2(e,0.)))/e*kr,1.,(h-hh(q+vec2(0.,e)))/e*kr));
-       vec3 b2=brandung(q+vec2(0.,.4),D-.01,T);n=normalize(n+vec3(0.,0.,(br.x-b2.x)*3.4*smoothstep(90.,30.,dist)));vec3 v=normalize(cameraPosition-p),so=normalize(uSo);
+       float e=.05,h=hh(q),kr=(.15+.17*uSee.w)*(.45+.55*smoothstep(.0,.5,D))/(1.+max(0.,dist-8.)*.035);vec3 n=normalize(vec3((h-hh(q+vec2(e,0.)))/e*kr,1.,(h-hh(q+vec2(0.,e)))/e*kr));
+       vec3 b2=brandung(q+vec2(0.,.4),D-.01,T);n=normalize(n+vec3(0.,0.,(br.x-b2.x)*5.2*smoothstep(110.,40.,dist)));vec3 v=normalize(cameraPosition-p),so=normalize(uSo);
        vec3 r=reflect(-v,n);r.y=abs(r.y);vec3 hi=mix(uUn,uOb,pow(smoothstep(0.,.62,r.y),.75))*mix(1.,.62,uSee.w);if(uSpAn>.5){vec4 s=uSpM*vec4(q.x,uSee.x,q.y,1.);vec2 uv=s.xy/s.w+n.xz*vec2(.10,.15);vec3 sp=texture2D(uSp,clamp(uv,.002,.998)).rgb;hi=mix(hi,sp,smoothstep(110.,60.,dist));}
-       float ti=smoothstep(.0,1.5,Ds),f=.03+.97*pow(1.-clamp(dot(n,v),0.,1.),5.);f=clamp(f*.9+.03,0.,.62);
+       float ti=smoothstep(.0,1.5,Ds),f=.03+.97*pow(1.-clamp(dot(n,v),0.,1.),5.);f=clamp(f*.9+.02,0.,mix(.4,.6,ti));
        vec3 g=mix(mix(vec3(.2,.27,.19),vec3(.045,.2,.2),smoothstep(.08,.6,Ds)),vec3(.010,.072,.105),ti);g=mix(g,vec3(.045,.085,.08)+g*.25,uSee.w*.8)*uHell;g+=vec3(.05,.22,.17)*uHell*br.x*4.*smoothstep(.2,.9,D);
        vec3 c=mix(g,hi,f);c+=uSoF*pow(max(dot(n,normalize(v+so)),0.),260.)*5.*(1.-uNass)*(1.-uSee.w)*smoothstep(.05,.4,D);
        // Schaum: Spitzen auf der Welle, die Schleppe dahinter, der Saum, der den Strand hinaufläuft
-       float nah=smoothstep(150.,60.,dist),ko=ns2(q*vec2(1.3,2.2)+vec2(T*.12,-T*.4)),fz=dist<60.?spitze(q*vec2(1.5,2.1)+vec2(sin(T*.3)*.4,-T*.32)):.45,li=br.y*(.65+.6*ko)*1.25;li+=br.z*smoothstep(.25,.85,fz+ko*.45-.2)*.8;
+       float nah=smoothstep(150.,60.,dist),ko=ns2(q*vec2(1.3,2.2)+vec2(T*.12,-T*.4)),fz=dist<60.?spitze(q*vec2(1.5,2.1)+vec2(sin(T*.3)*.4,-T*.32)):.45,fk=ns2(q*vec2(3.1,4.7)+vec2(T*.5,-T*1.1))*.6+ns2(q*vec2(7.7,9.3)+vec2(-T*.6,T*.9))*.4,li=br.y*smoothstep(.18,.62,fk+br.y*.35)*1.3;li+=br.z*smoothstep(.3,.9,fz+ko*.45-.2)*.72;li=min(li,.35+.75*fk+br.y*.2);
        float saum=smoothstep(.052,.012,Ds)*smoothstep(.0,.006,Ds)*(.55+.5*ns2(q*vec2(3.,5.)))*(1.-uFlach*.5)+smoothstep(.11,.03,Ds)*smoothstep(.45,.9,fz)*.5*(1.-uFlach*.7);li=max(li,saum);
        li+=smoothstep(.68,.86,ns2(q*vec2(.09,.3)+vec2(T*.05,-T*.12))*.55+ns2(q*vec2(.5,1.3)+vec2(-T*.2,-T*.5))*.5)*smoothstep(.8,1.6,D)*(uSee.w*1.1+.12)*(.4+fz);
        // Ringe um Pferdebeine
        for(int i=0;i<6;i++){vec4 t=uTritt[i];if(t.z<=0.)continue;float r=distance(q,t.xy),al=T-t.w;if(al<0.||al>1.6||r>2.2)continue;float ri=smoothstep(.09,.0,abs(r-.15-al*.95))*(1.-al/1.6)*t.z;li+=ri*.85*(.6+.5*ko)+smoothstep(.3,.0,r)*(1.-al/.8)*t.z*step(al,.8)*.7*fz;c+=hi*ri*.3;}
        li=clamp(li,0.,1.)*nah;c=mix(c,vec3(.93,.96,.95)*(.55+.45*uHell)*mix(1.,.8,uSee.w)*(.86+.14*ko),li*.92);
-       float a=max(smoothstep(.0,.05,Ds)*.3+smoothstep(.04,.55,Ds)*.62+f*.25,li);c=mix(c,uNebF,smoothstep(uNebN,uNebW,dist));
+       float a=max(smoothstep(.0,.05,Ds)*.34+smoothstep(.03,.42,Ds)*.6+f*.2,li);c=mix(c,uNebF,smoothstep(uNebN,uNebW,dist));
        gl_FragColor=vec4(c,clamp(a,0.,1.));
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
@@ -175,7 +185,7 @@ class KuestenWelt {
   }
   passt(g: Guete) { return this.g === g && this.jz === JZ3; }
   /** Rechnet die Region fertig. Läuft in Häppchen, während der Zug fährt. */
-  *rechne(): Generator<void> { yield* this.karte.rechne(); yield* this.tiere.rechne(); this.fertig = true; }
+  *rechne(): Generator<void> { yield* this.karte.rechne(); yield; strandkarteBau(this.karte); yield; yield* this.tiere.rechne(); this.fertig = true; }
   /** Rückt Meer und Halme unter die Kamera und bewegt die Tiere. vx, vz ist die Blickrichtung. um: genaue Lage für die Tiere. Fehlt sie, kommt sie aus dem, was ohnehin je Bild geschrieben wird. */
   stelle(px: number, pz: number, vx: number, vz: number, jz: number, durch: THREE.Color, um?: { cam: THREE.Vector3; reiter: Reiter | null; min: number; wetter: Wetter3 }) {
     this.meer.stelle(px + vx * 6, pz + vz * 6); const u = px - KU, q = pz - kLin(px); this.halme = [];
@@ -193,3 +203,11 @@ function seeStelle(s: { tag: number; min: number; wetter: string }, dt: number):
   const y = wasserstand(s), k = dt ? 1 - Math.exp(-dt * .8) : 1; SEE.y += (y - SEE.y) * k; let f = SEE.y; for (let i = 1; i < 16; i++) f = Math.max(f, tideHoehe(s.tag, s.min - i * 30, s.wetter) - i * .027); SEE.feucht += (f + .05 - SEE.feucht) * k; SEE.saum = tideHoehe(0, flutNr(s.tag, s.min) * TIDE - 95) + .06;
   SEE.sturm += ((s.wetter === 'gewitter' ? 1 : s.wetter === 'regen' ? .5 : s.wetter === 'wolken' ? .18 : 0) - SEE.sturm) * k; SEE_U.uSee.value.set(SEE.y, SEE.feucht, SEE.saum, SEE.sturm); SEE_U.uFlach.value = glatt(-.75, -1.1, SEE.y);
 }
+
+/** Wie die Leute an der Küste aussehen. */
+Object.assign(KOPFBILD, {
+  wiebke: { jacke: '#f2c230', haar: '#d9b06a', haut: '#eebf9b', hose: '#2f4f6a', unten: 'jeans', oben: 'regenjacke', frisur: 'zopf', schuerze: undefined, tuch: '#c8332c', breit: 1.08, sprossen: true, stiefel: '#2f6a4a' },
+  schaffnerin: { jacke: '#23365a', haar: '#8a8f98', haut: '#e8b98f', hose: '#23262e', oben: 'jacke', frisur: 'kurz', hut: '#23365a', brille: true, alt: true, kragen: '#fff4df' },
+  fiete: { jacke: '#e0533a', haar: '#e9c070', haut: '#f0c6a4', kind: true, oben: 'hoodie', unten: 'shorts', hose: '#3f6fa8', frisur: 'locken', sprossen: true },
+  onno: { jacke: '#2f4f6a', haar: '#eceae4', haut: '#d9a27c', hose: '#4a3a30', oben: 'pulli', unten: 'jeans', bart: true, alt: true, hut: '#23262e', breit: 1.12, frisur: 'kurz' },
+} as Record<string, MenschBild>);

@@ -11,7 +11,7 @@ const BRUECKEN: Bruecke[] = [
 let schlossbrueckeHeil = false;
 const brueckeBei = (x: number, z: number): Bruecke | null => { for (const b of BRUECKEN) if (Math.abs(x - b.x) < b.b && Math.abs(z - b.z) < b.l && (b.id !== 'schloss' || schlossbrueckeHeil)) return b; return null; };
 /** Höhe, auf der Hufe stehen: der Boden oder die Fahrbahn einer Brücke. */
-function reitHoehe(x: number, z: number): number { if (x > 300) return Math.max(kHoehe(x, z), kBruecke(x, z)); const b = brueckeBei(x, z), h = hoehe(x, z); return b ? Math.max(h, b.y((z - b.z) / b.l)) : h; }
+function reitHoehe(x: number, z: number): number { if (x > 300) return Math.max(kHoehe(x, z), kBruecke(x, z), SEE.y - KSCHWIMM); const b = brueckeBei(x, z), h = hoehe(x, z); return b ? Math.max(h, b.y((z - b.z) / b.l)) : h; }
 /** Wassertiefe über dem Boden, 0 an Land und auf Brücken. Gräben sind trocken. */
 function flussTiefe(x: number, z: number): number { if (x > 300) return kTiefe(x, z); return Math.abs(z - flussZ(x)) > flussBreit(x) + .3 || brueckeBei(x, z) ? 0 : Math.max(0, FLUSS_Y - hoehe(x, z)); }
 /** Liest eine gemalte Bodenkarte: Kies, Erde, Pflaster oder Laub, Spuren. */
