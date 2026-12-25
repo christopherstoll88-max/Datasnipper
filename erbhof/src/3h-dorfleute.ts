@@ -31,6 +31,9 @@ function dorfStelle(ort: string, stuben: readonly StubenOrt[]): DorfStelle {
 }
 function stubenStelle(S: StubenOrt, platz: string, haltung: string): DorfStelle & { y: number } { const i = +platz[1] - 1, n = STUBENPLATZ[S.id]?.[i]?.[SITZT.has(haltung) ? 0 : 1], q = S.plaetze.find(k => k.id === n) || S.plaetze[i % S.plaetze.length]; return { x: q.x, z: q.z, blick: q.blick, y: q.y + (SITZT.has(haltung) ? .28 : 0) }; }
 
+/** Bänke gibt es erst ab dem zweiten Dorfausbau, die Bühne ab dem zwölften. Vorher steht man dort, und niemand redet davon. */
+const ohneBank = (l: LeuteLage) => dorfStufe < 2 && l.art === 'platz' && l.ort.startsWith('bank'), satzPasst = (x: string) => dorfStufe > 1 || !/diese[r]? Bank/i.test(x);
+const dorfWoHier = (l: LeuteLage): string => ohneBank(l) ? dorfWo(l).replace('auf der Bank ', '') : l.ort === 'buehne' && l.art === 'platz' && dorfStufe < 12 ? 'auf dem Dorfplatz' : dorfWo(l);
 /** soll: wohin die Figur gerade will. Wechselt das, geht sie dorthin, statt zu springen. */
 const dorfGang = new Map<string, Laeufer & { soll: string }>();
 /** Zeigt alle, die gerade im Dorf sind. offen ist die Stube, in die man hineinsieht. Nimmt die Uhrzeit, wie sie ist: Wer unterwegs ist, geht zu Ende, auch wenn die Uhr steht. */
@@ -41,7 +44,7 @@ function dorfMenschen(w: HofWelt, zeit: number, dt: number, s: Spielstand, stube
     if (g.soll !== ziel) { g.soll = ziel; g.ziel = dorfWeg(g.x, g.z, zu.x, zu.z); } let h: Haltung = 'geht', y = 0, o: DorfStelle = g, innen = ''; const redet = spricht?.id === id;
     if (redet && g.ziel.length) { h = 'steht'; dreheZu(g, richtung(spricht!.zu[0] - g.x, spricht!.zu[2] - g.z), dt, 5); } else if (geh(g, dt, 1.05, 1.05)) {
       if (l.art === 'daheim') { dorfGang.delete(id); continue; } if (S && l.platz) { innen = l.ort; if (offen === l.ort) { const q = stubenStelle(S, l.platz, l.haltung); o = q; y = q.y; h = l.haltung as Haltung; } else { r.push({ id, x: S.vor.x, z: S.vor.z, y: DORF_Y, innen }); continue; } }
-      else { h = l.art === 'weg' ? 'steht' : l.haltung as Haltung; if (Math.hypot(zu.x - g.x, zu.z - g.z) < .9) { g.x += (zu.x - g.x) * Math.min(1, dt * 3); g.z += (zu.z - g.z) * Math.min(1, dt * 3); } if (l.art === 'stube' && SITZT.has(h)) h = 'steht'; dreheZu(g, redet && !SITZT.has(h) ? richtung(spricht!.zu[0] - g.x, spricht!.zu[2] - g.z) : zu.blick, dt, 5); }
+      else { h = l.art === 'weg' ? 'steht' : l.haltung as Haltung; if (Math.hypot(zu.x - g.x, zu.z - g.z) < .9) { g.x += (zu.x - g.x) * Math.min(1, dt * 3); g.z += (zu.z - g.z) * Math.min(1, dt * 3); } if ((l.art === 'stube' || ohneBank(l)) && SITZT.has(h)) h = 'steht'; dreheZu(g, redet && !SITZT.has(h) ? richtung(spricht!.zu[0] - g.x, spricht!.zu[2] - g.z) : zu.blick, dt, 5); }
     }
     const sitzt = SITZT.has(h), m = w.menschStelle({ id: 'dorf' + id, bild: KOPFBILD[id], x: o.x, z: o.z, blick: o.blick, haltung: h, phase: h === 'geht' ? g.phase : zeit + i, ...(redet ? { miene: spricht!.miene, spricht: 1, blickZu: spricht!.zu } : {}) }, zeit + i * 1.7); if (innen) m.position.y = y; else if (sitzt) m.position.y -= .15; r.push({ id, x: o.x, z: o.z, y: innen ? y : hoehe(o.x, o.z) - (sitzt ? .17 : 0), innen });
   } return r;
@@ -49,4 +52,4 @@ function dorfMenschen(w: HofWelt, zeit: number, dt: number, s: Spielstand, stube
 /** Wen ein Tipp auf den Schirm meint: die nächste Figur im Umkreis von 44 Punkten. Wer in einem geschlossenen Haus ist, zählt nicht. */
 function dorfTipp(w: HofWelt, l: DorfFigur[], x: number, y: number, offen = ''): string { let best = '', m = 44; for (const q of l) { if (q.innen && q.innen !== offen) continue; const [a, b] = w.aufSchirm(q.x, q.y + .7, q.z), d = Math.hypot(a - x, (b - y) * .75); if (d < m) { m = d; best = q.id; } } return best; }
 /** Zuruf im Vorbeigehen, passend zu Ort, Tageszeit und Wetter. */
-const dorfZuruf = (s: Spielstand, id: string, n: number): string | undefined => { const l = dorfLage(s, id).satz; return l.length ? l[n % l.length] : undefined; };
+const dorfZuruf = (s: Spielstand, id: string, n: number): string | undefined => { const l = dorfLage(s, id).satz.filter(satzPasst); return l.length ? l[n % l.length] : undefined; };
