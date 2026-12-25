@@ -91,7 +91,7 @@ class Hofleben {
     if (o.gastgeber) { const h = s.bauten.find(b => b.art === 'gutshaus') || s.bauten.find(b => b.art === 'haus'); if (h) w.menschStelle({ id: 'gastgeber', bild: o.gastgeber, x: h.x + h.w / 2, z: h.y + h.h + .7, blick: richtung(this.ich.x - h.x, this.ich.z - h.y), haltung: 'winkt', phase: zeit }, zeit); }
     w.raeumeAuf(); if (this.team.size > 40) this.team.clear();
     this.tierSchritt(s, dt, zeit, o.ruhe);
-    if (s.projekte.includes('bahn') && s.min > 480 && s.min < 1200) { if (!this.bahn) { this.bahn = kleinbahn(); w.sz.add(this.bahn); } const L = HOFBREITE + 60, x = -30 + (o.ruhe ? 12 : zeit * 2.6 % (L + 90)); this.bahn.visible = x < HOFBREITE + 30; this.bahn.position.set(x, .06, 18.58); } else if (this.bahn) { w.sz.remove(this.bahn); leere(this.bahn); this.bahn = null; }
+    if (s.projekte.includes('bahn') && s.min > 480 && s.min < 1200) { if (!this.bahn) { this.bahn = kleinbahn(); w.sz.add(this.bahn); } const L = HOFBREITE + 60, x = -30 + (o.ruhe ? 12 : zeit * 2.6 % (L + 90)); this.bahn.visible = x < HOFBREITE + 30; this.bahn.position.set(x, .06, 16.38); } else if (this.bahn) { w.sz.remove(this.bahn); leere(this.bahn); this.bahn = null; }
   }
   /** Lässt ein Weidepferd weitermachen: ausruhen, gehen, spielen, sich pflegen lassen. Liefert die Haltung dazu. */
   private weideSchritt(s: Spielstand, p: Pferd, q: Weidepferd, b: Bau, st: PferdStimmung, dt: number, zeit: number, ruhe: boolean, halt: boolean, nass: boolean, jz: number): Pose {

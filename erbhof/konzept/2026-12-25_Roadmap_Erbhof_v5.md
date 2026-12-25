@@ -4,7 +4,7 @@ Stand 25.12.2026, Christopher Stoll
 
 16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.
 
-Die Schritte 1 und 2 sind im Spiel.
+Die Schritte 1, 2, 3 und 4 sind im Spiel.
 
 ## So sieht das Spiel jetzt aus
 
@@ -57,7 +57,7 @@ Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis f
 
 ## Die 16 Schritte
 
-Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 3 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
+Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 5 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
 
 ### 1. Das Tal im neuen Licht
 
@@ -124,7 +124,7 @@ Geprüft am 25.12.2026:
 
 ### 3. Pferde, die leben
 
-Grafik, April 2027. Kann sofort beginnen.
+Grafik, im Spiel seit 25.12.2026.
 
 Man sieht einem Pferd an, wie es ihm geht und welche Rasse es ist.
 
@@ -141,9 +141,17 @@ Fertig, wenn:
 - Eine Bildtafel zeigt alle 21 Rassen, unterscheidbar am Umriss
 - Zehn Pferde in Nahansicht bleiben in der Grenze von 400.000 Dreiecken
 
+Geprüft am 25.12.2026:
+
+- Erfüllt: Fußfolge aller Gangarten Bild für Bild geprüft, dazu Übergänge, Kurven und Ruhebewegungen, bei 60 und 15 Bildern je Sekunde
+- Erfüllt: Bildtafel mit allen 21 Rassen, jede am Umriss zu unterscheiden
+- Erfüllt: Zehn Pferde in Nahansicht: 341.954 Dreiecke in Mittel, 109.098 in Niedrig
+
+![Pferde, die leben](roadmap/paare/s3.jpg)
+
 ### 4. Jedes Pferd ein Charakter
 
-Spielprinzip, Mai und Juni 2027. Baut auf Schritt 3 auf.
+Spielprinzip, im Spiel seit 25.12.2026.
 
 Zwei Pferde mit gleichen Werten fühlen sich verschieden an.
 
@@ -159,6 +167,14 @@ Fertig, wenn:
 - Jede Vorliebe lässt sich in höchstens drei Spieltagen herausfinden
 - 40 Teile Sattelzeug sind am Pferd zu sehen
 - Kapitel 9 ist von Stufe 9 aus durchspielbar
+
+Geprüft am 25.12.2026:
+
+- Erfüllt: 1.296 Pferde kennengelernt: jede Vorliebe spätestens am dritten Spieltag bekannt
+- Erfüllt: 61 Teile Sattelzeug sitzen am Pferd: 12 Sättel, 11 Trensen, 16 Schabracken, 12 Paar Gamaschen, 10 Halfter
+- Erfüllt: Kapitel 9 von Stufe 9 aus durchgespielt: acht Szenen in 14 Spieltagen
+
+![Jedes Pferd ein Charakter](roadmap/paare/s4.jpg)
 
 ### 5. Dorf und Leute
 
@@ -218,7 +234,7 @@ Fertig, wenn:
 
 ### 8. Die Fohlenschule
 
-Spielprinzip, November und Dezember 2027. Baut auf Schritt 3 und 4 auf.
+Spielprinzip, November und Dezember 2027. Kann sofort beginnen.
 
 Ein Fohlen von der ersten Stunde bis zum ersten Ritt begleiten.
 
@@ -346,7 +362,7 @@ Fertig, wenn:
 
 ### 15. Das Schloss als Bühne
 
-Grafik, Oktober 2028. Baut auf Schritt 3 und 5 auf.
+Grafik, Oktober 2028. Baut auf Schritt 5 auf.
 
 Aus dem Ort auf dem Hügel wird der schönste Platz im Spiel.
 
@@ -387,7 +403,7 @@ Fertig, wenn:
 | --- | --- | --- |
 | Licht und Himmel | Tages- und Jahreszeiten sind klar verschieden; Gewitter, Lichterfest und Feuerwerk fehlen | 7, 15 |
 | Wasser und Wiese | Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen | 9 |
-| Pferde | Körper und Farben stimmen; Fell glänzt wie Kunststoff, das Gesicht bleibt starr | 3, 8 |
+| Pferde | Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht; das Fohlen wächst noch in Sprüngen | 8 |
 | Menschen | Eigene Gesichter und Frisuren, aber eine Miene für alles | 5, 15 |
 | Landschaft | Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen | 9, 11 |
 | Winter | Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht | 7 |
@@ -398,11 +414,11 @@ Fertig, wenn:
 
 | Umfang | Heute | Ende 2028 |
 | --- | --- | --- |
-| Kapitel | 8 | 12 |
+| Kapitel | 9 | 12 |
 | Talwochen | 8 | 104 |
 | Pferderassen | 21 | 45 |
 | Gebiete zum Reiten | das ganze Tal mit Dorf, Buchenwald und Flussauen | dazu Küste und Moor |
-| Neue Spielprinzipien | – | 8 |
+| Neue Spielprinzipien | 2 | 8 |
 | Bauten und Dekorationen | 63 | 103 |
 | Tierarten neben den Pferden | 5 | 37 |
 

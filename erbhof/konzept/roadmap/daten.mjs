@@ -1,5 +1,5 @@
 // Fahrplan für 24 Monate. Aus dieser Datei entstehen die Seite und das Dokument (bauen.mjs).
-export const STAND = '25.12.2026', VERSION = 4;
+export const STAND = '25.12.2026', VERSION = 5;
 
 export const SCHRITTE = [
   { nr: 1, art: 'Bild', zeit: 'Januar 2027', titel: 'Das Tal im neuen Licht', sym: 'sonne',
@@ -16,11 +16,15 @@ export const SCHRITTE = [
   { nr: 3, art: 'Bild', zeit: 'April 2027', titel: 'Pferde, die leben', sym: 'pferde',
     ziel: 'Man sieht einem Pferd an, wie es ihm geht und welche Rasse es ist.',
     inhalt: ['Fell mit Glanz, Winterfell, Staub und Schweiß; eigener Körperbau je Rasse', 'Augen, Ohren, Nüstern und Maul zeigen die Stimmung', 'Alle Gangarten mit richtiger Fußfolge und klaren Übergängen', 'Mähne und Schweif schwingen mit; offen, geflochten, eingedreht oder als Stehmähne', 'Zwölf Ruhebewegungen, darunter Grasen, Wälzen, Dösen mit entlastetem Hinterbein und gegenseitige Fellpflege', 'Fohlen, Jungpferd und altes Pferd mit eigenen Proportionen'],
-    fertig: ['Die Fußfolge jeder Gangart ist Bild für Bild geprüft', 'Eine Bildtafel zeigt alle 21 Rassen, unterscheidbar am Umriss', 'Zehn Pferde in Nahansicht bleiben in der Grenze von 400.000 Dreiecken'], braucht: [] },
+    fertig: ['Die Fußfolge jeder Gangart ist Bild für Bild geprüft', 'Eine Bildtafel zeigt alle 21 Rassen, unterscheidbar am Umriss', 'Zehn Pferde in Nahansicht bleiben in der Grenze von 400.000 Dreiecken'], braucht: [],
+    erledigt: '25.12.2026', geprueft: [[true, 'Fußfolge aller Gangarten Bild für Bild geprüft, dazu Übergänge, Kurven und Ruhebewegungen, bei 60 und 15 Bildern je Sekunde'], [true, 'Bildtafel mit allen 21 Rassen, jede am Umriss zu unterscheiden'], [true, 'Zehn Pferde in Nahansicht: 341.954 Dreiecke in Mittel, 109.098 in Niedrig']],
+    bilder: [['rassen', 'Alle 21 Rassen mit Umriss'], ['galopp', 'Galopp auf der Landstraße'], ['ruhe', 'Zwölf Ruhebewegungen'], ['laune', 'Acht Launen'], ['alter', 'Vom Fohlen zum alten Pferd'], ['fell', 'Sommerfell, Winterfell, Staub, Schweiß'], ['frisuren', 'Vier Mähnen'], ['gesicht', 'Augen, Nüstern und Maul']] },
   { nr: 4, art: 'Spiel', zeit: 'Mai und Juni 2027', titel: 'Jedes Pferd ein Charakter', sym: 'herz',
     ziel: 'Zwei Pferde mit gleichen Werten fühlen sich verschieden an.',
     inhalt: ['Vorlieben für Leckerli, Kraulstelle, Gelände und Wetter; man findet sie durch Ausprobieren heraus', 'Freundschaften und Rangordnung auf der Koppel; die Nachbarbox beeinflusst die Laune', 'Eigenwille beim Reiten: eilig, müde, neugierig oder wasserscheu; mit Vertrauen wird es leichter', 'Freiarbeit am Boden als neues Geschicklichkeitsspiel: Haltung und Abstand statt Takt', 'Sattelkammer: Sattel, Trense, Schabracke, Gamaschen, Halfter und Frisur einzeln wählbar; nach der Arbeit wird abgesattelt', 'Kapitel 9, „Der siebte Umschlag“: In Adelheids Adressbuch fehlt eine Seite'],
-    fertig: ['Jede Vorliebe lässt sich in höchstens drei Spieltagen herausfinden', '40 Teile Sattelzeug sind am Pferd zu sehen', 'Kapitel 9 ist von Stufe 9 aus durchspielbar'], braucht: [2, 3] },
+    fertig: ['Jede Vorliebe lässt sich in höchstens drei Spieltagen herausfinden', '40 Teile Sattelzeug sind am Pferd zu sehen', 'Kapitel 9 ist von Stufe 9 aus durchspielbar'], braucht: [2, 3],
+    erledigt: '25.12.2026', geprueft: [[true, '1.296 Pferde kennengelernt: jede Vorliebe spätestens am dritten Spieltag bekannt'], [true, '61 Teile Sattelzeug sitzen am Pferd: 12 Sättel, 11 Trensen, 16 Schabracken, 12 Paar Gamaschen, 10 Halfter'], [true, 'Kapitel 9 von Stufe 9 aus durchgespielt: acht Szenen in 14 Spieltagen']],
+    bilder: [['sattelkammer', 'Sattelkammer'], ['kraulen', 'Lieblingsstelle finden'], ['freiarbeit', 'Freiarbeit im Longierzirkel'], ['zeug-sattel', 'Zwölf Sättel'], ['zeug-schabracke', 'Sechzehn Schabracken'], ['zeug-trense', 'Elf Trensen']] },
   { nr: 5, art: 'Bild', zeit: 'Juli 2027', titel: 'Dorf und Leute', sym: 'dorf',
     ziel: 'Das Dorf wird ein Ort, an dem man ankommt, absteigt und jemanden trifft.',
     inhalt: ['Gesichter mit Mimik, greifende Hände, Kleidung mit Falten, zwölf Frisuren', 'Richtiger Sitz: Leichttraben, Aussitzen, leichter Sitz über dem Sprung', 'Gasthaus, Schule, Schmiede, Kirche, Bahnhof und Markt zum Hingehen', 'Häuser öffnen sich wie ein Puppenhaus', 'Die Dorfbewohner haben einen Tagesablauf', 'Die eigene Figur bekommt mehr Auswahl bei Größe, Frisur, Brille und Kleidung'],
@@ -100,7 +104,7 @@ export const PROBEN = [
 export const GRAFIK = [
   ['Licht und Himmel', 'Tages- und Jahreszeiten sind klar verschieden; Gewitter, Lichterfest und Feuerwerk fehlen', '7, 15'],
   ['Wasser und Wiese', 'Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen', '9'],
-  ['Pferde', 'Körper und Farben stimmen; Fell glänzt wie Kunststoff, das Gesicht bleibt starr', '3, 8'],
+  ['Pferde', 'Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht; das Fohlen wächst noch in Sprüngen', '8'],
   ['Menschen', 'Eigene Gesichter und Frisuren, aber eine Miene für alles', '5, 15'],
   ['Landschaft', 'Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen', '9, 11'],
   ['Winter', 'Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht', '7'],
@@ -109,7 +113,7 @@ export const GRAFIK = [
 ];
 
 export const BESTAND = [
-  ['Kapitel', '8', '12'], ['Talwochen', '8', '104'], ['Pferderassen', '21', '45'], ['Gebiete zum Reiten', 'das ganze Tal mit Dorf, Buchenwald und Flussauen', 'dazu Küste und Moor'], ['Neue Spielprinzipien', '', '8'], ['Bauten und Dekorationen', '63', '103'], ['Tierarten neben den Pferden', '5', '37'],
+  ['Kapitel', '9', '12'], ['Talwochen', '8', '104'], ['Pferderassen', '21', '45'], ['Gebiete zum Reiten', 'das ganze Tal mit Dorf, Buchenwald und Flussauen', 'dazu Küste und Moor'], ['Neue Spielprinzipien', '2', '8'], ['Bauten und Dekorationen', '63', '103'], ['Tierarten neben den Pferden', '5', '37'],
 ];
 
 export const GRUENDE = [
