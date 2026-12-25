@@ -11,7 +11,7 @@ const flussBreit = (x: number) => 2.3 + 3.3 * glatt(79, 88, x) * glatt(109, 101,
 const strecke = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => { const t = klemm(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1); return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t); };
 const kleinWolken = merkWolken(0), bergWolken = merkWolken(3), grasWolken = merkWolken(6, 512, 256);
 const GRAEBEN = HUERDEN.filter(h => h.art === 'graben').map(h => ({ ...h, c: Math.cos(h.dreh), s: Math.sin(h.dreh) })), INSELFURT = HUERDEN.find(h => h.id === 'insel')!;
-const TERRASSEN = [[...LICHTUNG_ORT, 6.5], [...GARTEN_ORT, .8], [...WARTE_ORT, 6.3]];
+const TERRASSEN = [[...LICHTUNG_ORT, 6.5], [...GARTEN_ORT, .3], [...WARTE_ORT, 6.3]];
 /** Halbe Breite der Grabenböschung. Weich genug, dass Netz und Hufe zusammenpassen. */
 const GRABEN_R = .9;
 /** Wegbett: Quer liegt jeder Weg eben, längs folgt er dem geglätteten Hang. So reitet man am Schlosshügel nicht schief und der Weg sieht angelegt aus. */
