@@ -45,7 +45,8 @@ function weltStoff(s: { uniforms: Record<string, THREE.IUniform>; vertexShader?:
   Object.assign(s.uniforms, WELTLICHT); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WELT_GLSL).replace('#include <lights_fragment_begin>', SCHATTEN_GLSL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LAMPEN_GLSL).replace('#include <fog_fragment>', DUNST_GLSL);
 }
 
-interface Lampe { x: number; y: number; z: number; s: number }
+/** feuer: flackert. */
+interface Lampe { x: number; y: number; z: number; s: number; feuer?: boolean }
 /** Fasst dicht stehende Lichter zusammen, damit eine Hauswand mit sechs Fenstern als ein Schein zählt. */
 function lampenGruppen(l: Lampe[], weite = 1.7): Lampe[] {
   const m = new Map<string, Lampe & { n: number }>(); for (const q of l) { const k = [q.x, q.y * .8, q.z].map(v => Math.floor(v / weite)).join(), a = m.get(k); if (a) { a.x += q.x * q.s; a.y += q.y * q.s; a.z += q.z * q.s; a.n += q.s; } else m.set(k, { x: q.x * q.s, y: q.y * q.s, z: q.z * q.s, s: 0, n: q.s }); }
@@ -56,11 +57,11 @@ function lampenAus(...os: THREE.Object3D[]): Lampe[] { const l: Lampe[] = [], v 
 /** Wählt die nächsten Lampen zum Blickpunkt. Am Rand der Auswahl werden sie leiser, damit beim Schieben nichts springt. */
 const lampenWahl: Lampe[] = [];
 function lampenNah(l: Lampe[], x: number, z: number): void {
-  const d = l.map(q => ({ q, d: Math.hypot(q.x - x, q.z - z) })).sort((a, b) => a.d - b.d), g = d[LAMPEN_ZAHL]?.d ?? 1e9; lampenWahl.length = 0; for (let i = 0; i < Math.min(LAMPEN_ZAHL, d.length); i++) lampenWahl.push({ ...d[i].q, s: d[i].q.s * (g > 1e8 ? 1 : glatt(g, g * .72, d[i].d)) });
+  const d = (LICHTERFEST.lampen.length ? [...l, ...LICHTERFEST.lampen] : l).map(q => ({ q, d: Math.hypot(q.x - x, q.z - z) })).sort((a, b) => a.d - b.d), g = d[LAMPEN_ZAHL]?.d ?? 1e9; lampenWahl.length = 0; for (let i = 0; i < Math.min(LAMPEN_ZAHL, d.length); i++) lampenWahl.push({ ...d[i].q, s: d[i].q.s * (g > 1e8 ? 1 : glatt(g, g * .72, d[i].d)) });
 }
 const lampenV = new THREE.Vector3();
 function lampenStellen(cam: THREE.Camera, sonne: THREE.Vector3): void {
-  const m = cam.matrixWorldInverse; for (let i = 0; i < LAMPEN_ZAHL; i++) { const q = lampenWahl[i]; if (!q) { WELTLICHT.uLF.value[i].setRGB(0, 0, 0); WELTLICHT.uLP.value[i].set(0, 0, -999, 1); continue; } lampenV.set(q.x, q.y, q.z).applyMatrix4(m); WELTLICHT.uLP.value[i].set(lampenV.x, lampenV.y, lampenV.z, 5.6); WELTLICHT.uLF.value[i].setRGB(2.5 * q.s, 1.16 * q.s, .36 * q.s); }
+  const m = cam.matrixWorldInverse; for (let i = 0; i < LAMPEN_ZAHL; i++) { const q = lampenWahl[i]; if (!q) { WELTLICHT.uLF.value[i].setRGB(0, 0, 0); WELTLICHT.uLP.value[i].set(0, 0, -999, 1); continue; } lampenV.set(q.x, q.y, q.z).applyMatrix4(m); WELTLICHT.uLP.value[i].set(lampenV.x, lampenV.y, lampenV.z, 5.6); const t = WETTERWERT.uZeit.value * 9 + i * 2, s = q.s * (q.feuer ? .86 + .1 * Math.sin(t) + .08 * Math.sin(t * 2.3) : 1); WELTLICHT.uLF.value[i].setRGB(2.5 * s, 1.16 * s, .36 * s); }
   WELTLICHT.uSV.value.copy(sonne).normalize().transformDirection(m);
 }
 
