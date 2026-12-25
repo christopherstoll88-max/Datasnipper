@@ -269,6 +269,9 @@ namespace Ton {
       if (hol(name, true)) los(); else { offen = [name, t + .5, los]; if (!fest) rechne(4); }
     });
 
+    // Der Donner gehört zum Blitz: nah ein Schlag, fern ein Grollen
+    window.addEventListener('donner', sicher((e: Event) => { if (!wach() || !an.toene) return; const { abstand, laut: l } = (e as CustomEvent<{ abstand: number; laut: number }>).detail; spiele('donner' + +(abstand > 1500), jetzt() + .004, .75 * l * (um.drinnen ? .5 : 1), z(.96, 1.04), z(0, 8) | 0, true); }));
+
     // Umgebung
     const umgebung = sicher((o: OrtTon) => {
       um = { ...o, wald: eins(o.wald), wasser: eins(o.wasser), dorf: eins(o.dorf), jz: klemm(o.jz | 0, 0, 3) }; if (!c || tot) return;
@@ -286,10 +289,11 @@ namespace Ton {
       const fahrt = t - ritZeit < .4 && um.reitet ? eins(rt.tempo / 6.5) ** 1.4 : 0, [w, ruhig, nass] = { sonne: [.3, 1, 0], wolken: [.45, 1, 0], regen: [.6, .2, .8], gewitter: [1, 0, 1], schnee: [.35, .1, 0], nebel: [.08, .5, 0] }[um.wetter], boe = .5 + .28 * sin(t * .31) + .22 * sin(t * .83 + 1.7), drin = um.drinnen ? .5 : 1;
       schicht('wind', ((.02 + .09 * w) * (.45 + .8 * boe) * (1 - .35 * wald) + .16 * fahrt) * drin, .7 + .6 * w * boe + 1.2 * fahrt, .5); schicht('blaetter', wald * [.055, .07, .06, .012][jz] * (.25 + .9 * w * boe + .35 * boe) * drin, .94 + .1 * boe); schicht('bach', .13 * wasser ** 1.5 * (jz === 3 ? .55 : 1) * drin, 1.06 - .16 * wasser);
       schicht('regen', nass * (.1 + .05 * wald) * (um.drinnen ? 1.3 : 1), wald > .5 ? .92 : 1, 1.2); schicht('grillen', nass || jz !== 1 ? 0 : glatt(U - 170, U - 50, m) * .02 * (1 - .6 * wald) * (1 - .5 * dorf) * drin); schicht('stimmen', dorf ** 1.6 * tag * (nass ? .3 : 1) * .045 * drin);
+      if (nass === 1) { hol('donner0'); hol('donner1'); }
       // Name, Fassungen, Lust (0 bis 1, häufiger und lauter), Pausen von bis, Pegel
       for (const [n, arten, lust, kurz, lang, p] of [
         ['amsel', 5, max(rot * .9, tag * .3) * [1, .75, .05, 0][jz] * ruhig, 2.5, 7, .075], ['meise', 3, tag * [.8, .55, .4, .45][jz] * ruhig, 5, 15, .05], ['kuckuck', 1, jz ? 0 : tag * (.3 + .7 * wald) * ruhig, 14, 40, .05], ['fink', 2, wald * tag * [1, .7, .08, 0][jz] * ruhig, 4, 11, .06],
-        ['kauz', 1, nacht * (.3 + .7 * wald) * max(ruhig, .3), 9, 26, .075], ['huhn', 3, dorf * tag * max(ruhig, .25), 3, 11, .05], ['donner', 2, +(nass === 1), 6, 24, .9],
+        ['kauz', 1, nacht * (.3 + .7 * wald) * max(ruhig, .3), 9, 26, .075], ['huhn', 3, dorf * tag * max(ruhig, .25), 3, 11, .05],
       ] as const) {
         if (lust < .04) wann[n] = 0; else if (!wann[n]) { wann[n] = t + z(.4, kurz); for (let i = 0; i < arten; i++) hol(n + i); } else if (t > wann[n]) { const name = n + (z(0, arten) | 0); spiele(name, t, p * z(.35, 1) * (.5 + .5 * lust) * drin, z(.97, 1.03), z(0, 8) | 0); wann[n] = t + (lager.get(name)?.duration || 0) + z(kurz, lang) / lust; }
       }

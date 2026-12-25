@@ -86,7 +86,8 @@ const bodenLinie = (g: CanvasRenderingContext2D, p: [number, number][], b: numbe
 const fleck = (g: CanvasRenderingContext2D, x: number, z: number, r: number, a = 1, r2 = r) => { g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x, z, r, r2, 0, 0, 7); g.fill(); };
 /** Zwei Fahrspuren links und rechts der Mitte, leicht geschwungen. */
 function spurPaar(p: [number, number][], ab: number, zitter = .08): [number, number][][] {
-  const r: [number, number][][] = [[], []]; let n = 0; for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], l = Math.hypot(bx - ax, bz - az), ox = -(bz - az) / l, oz = (bx - ax) / l; for (let s = 0; s < l; s += .5, n++) for (const k of [0, 1]) { const w = (k ? ab : -ab) + (wolke(n * .13, k * 3 + ax) - .5) * zitter * 4; r[k].push([ax + (bx - ax) * s / l + ox * w, az + (bz - az) * s / l + oz * w]); } } return r;
+  const r: [number, number][][] = [[], []]; for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], l = Math.hypot(bx - ax, bz - az), ox = -(bz - az) / l, oz = (bx - ax) / l; for (let s = 0; s < l; s += .5) for (const k of [0, 1]) { const x = ax + (bx - ax) * s / l, z = az + (bz - az) * s / l, w = (k ? ab : -ab) + (wolke(x * .26 + z * .37, k * 3) - .5) * zitter * 4; // nach dem Ort, damit Hof und Tal dieselbe Rinne malen
+      r[k].push([x + ox * w, z + oz * w]); } } return r;
 }
 const STRASSE: [number, number][] = [[-130, STRASSE_Z], [170, STRASSE_Z]];
 const dorfWege = (): Ort[][] => WEGE.filter(w => w.id !== 'strasse').map(w => w.p);
@@ -160,7 +161,7 @@ function bodenStoff(w: BodenWerte, fein: boolean, kachel?: Record<string, THREE.
       vec4 streu(vec2 p,float dichte,float gr,float bu){vec2 c=floor(p),f=fract(p)-.5;float a=hs2(c),b=hs2(c+17.3),w=hs2(c+5.1)*6.283;if(a>dichte)return vec4(0.);f-=(vec2(hs2(c+3.7),hs2(c+9.2))-.5)*.5;f=vec2(f.x*cos(w)+f.y*sin(w),-f.x*sin(w)+f.y*cos(w));float d=length(f*vec2(1.,2.1-gr))/(.16+.1*b);vec3 k=b<.34?uLaub[0]:b<.67?uLaub[1]:uLaub[2];if(bu>hs2(c+31.7))k=b<.34?vec3(.42,.2,.07):b<.67?vec3(.55,.3,.11):vec3(.27,.13,.06);return vec4(k*(.7+.5*hs2(c+1.9))*(1.-.35*smoothstep(.09,.0,abs(f.y)*3.)),1.-smoothstep(.8,1.05,d));}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec2 w=vWP.xz;float di=length(vViewPosition),steil=smoothstep(.8,.6,vWN.y);vec4 no=texture2D(uWK,w*.31),ng=texture2D(uWK,w*.037+.2);float d1=texture2D(uDetail,w*.42).r,d2=texture2D(uDetail,w.yx*.09+.3).r,nn=no.r*.5+no.g*.5-.42;
-      vec2 tu=(w-uTM.xy)/uTM.zw+.5,hu=(w-uHM.xy)/uHM.zw+.5;float ti=${kachel ? 'max(step(abs(tu.x-.5),.497),step(abs(w.y-14.67),2.))' : 'step(abs(tu.x-.5),.497)'}*step(abs(tu.y-.5),.497),hi=step(abs(hu.x-.5),.495)*step(abs(hu.y-.5),.495);vec4 T=texture2D(uTal,tu)*ti,H=texture2D(uHof,hu)*hi,F=texture2D(uFeld,tu)*ti;
+      vec2 tu=(w-uTM.xy)/uTM.zw+.5,hu=(w-uHM.xy)/uHM.zw+.5;float ti=${kachel ? 'max(step(abs(tu.x-.5),.497),step(abs(w.y-14.67),2.))' : 'step(abs(tu.x-.5),.497)'}*step(abs(tu.y-.5),.497),hi=smoothstep(.495,.42,abs(hu.x-.5))*step(abs(hu.y-.5),.495);vec4 T=texture2D(uTal,tu)*ti,H=texture2D(uHof,hu)*hi,F=texture2D(uFeld,tu)*ti;
       vec3 c=diffuseColor.rgb*(.5+.72*d1)*(.72+.42*d2);c=mix(c,c*vec3(1.28,1.1,.6),smoothstep(.4,.75,ng.g)*.36);c*=mix(vec3(.72,.8,.7),vec3(1.22,1.16,1.),smoothstep(.12,.72,no.r));c=mix(c,F.rgb*(.55+.5*d1)*(.8+.42*no.r),F.a);
       float hof=max(H.g,T.a),e=rauh(max(T.g,H.g),nn),k=rauh(max(T.r,H.r),nn*1.1),pl=rauh(H.b,nn*.7),kd=texture2D(uKies,w*.714).r,kg=texture2D(uKies,w*.27+.4).r,sp=max(T.a,H.a),rr=smoothstep(.25,.75,sp+nn*.5*sp)*max(e,k),hf=0.,pfu=0.,ho=d1*.012;
       ${fein ? 'hf=texture2D(uHuf,w*.5).r*smoothstep(.25,.6,max(H.g,T.a))*(1.-pl)*smoothstep(30.,12.,di);' : ''}

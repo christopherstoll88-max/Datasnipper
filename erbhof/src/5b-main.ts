@@ -261,7 +261,7 @@ const wer = o.wer ? o.wer === 'tante' ? 'Großtante Adelheid' : o.wer === 'raben
     if (!halt && (rittUhr += dt) > 4) { rittUhr = 0; gib('zeit', 1); rittSichern(); rittLeiste(); if (s.min >= 1230 && !gewarnt) { gewarnt = true; melde('Gleich wird es dunkel. Um halb zehn trägt dich ' + r.p.name + ' nach Hause.'); } if (s.min >= 1290 && !kurs) { rittEnde('weg', 'Es ist dunkel geworden. '); return; } }
     const nah = Math.hypot(Math.max(-r.x, 0, r.x - breite(s)), Math.max(-r.z, 0, r.z - 14)) < 34; if (nah) leben.schritt(s, dt, zeit, { bild: ichBild(s), haltung: 'steht', ruhe, ohne: r.p.id }); else { if (Math.hypot(r.x - DORF_ORT[0], r.z - DORF_ORT[1]) < 48) dorfMenschen(welt, zeit, dt, s); welt.raeumeAuf(); }
     const andere = andereReiter(dt, r.x, r.z); paar!.stelle({ x: r.x, y: r.y + r.sprungY, z: r.z, blick: r.blick, gang: r.bildGang, phase: r.phase, tempo: r.v, hand: r.hand, sprungT: r.sprung?.t, steigung: r.sprung ? 0 : r.steigung, neigung: r.neigung, seit: r.schaut > 0 && r.reiz ? klemm(winkel(richtung(r.reiz[0] - r.x, r.reiz[1] - r.z) - r.blick), -.8, .8) : klemm(lenkung() * -.35, -.4, .4), kopf: r.schaut > 0 ? -.35 : 0 }, zeit, dt, klemm(1 - r.p.bed.sauber / 55, 0, 1)); paar!.f.schweiss(r.warm);
-    if (r.v > 2.2 && !r.sprung && Math.random() < dt * r.v * 2.2 && r.boden !== 'pflaster' && r.boden !== 'holz') (r.boden === 'wasser' ? spritz : staub).dazu(r.x - Math.cos(r.blick) * .4, r.y + .06, r.z + Math.sin(r.blick) * .4, r.boden === 'wasser' ? 1.5 : .7); staub.schritt(dt, .6); spritz.schritt(dt, 1.6); funkelR.f?.schritt(dt, 1);
+    if (r.v > 2.2 && !r.sprung && Math.random() < dt * r.v * 2.2 && r.boden !== 'pflaster' && r.boden !== 'holz') (r.boden === 'wasser' ? spritz : WETTERWERT.uSchnee.value > .4 ? pulver : staub).dazu(r.x - Math.cos(r.blick) * .4, r.y + .06, r.z + Math.sin(r.blick) * .4, r.boden === 'wasser' ? 1.5 : .7); staub.schritt(dt, .6); pulver.schritt(dt, .5); spritz.schritt(dt, 1.6); funkelR.f?.schritt(dt, 1);
     if (!vorrat) vorrat = kartenVorrat(2); lageMelden(); const zeichen = rittFunde(dt); if (!ritt) return; rittWesen(); { let nah = 10; r.reiz = null; for (const q of [...zeichen, ...andere]) { const d = Math.hypot(q.x - r.x, q.z - r.z); if (d < nah && d > .8 && !('art' in q && !['fund', 'hufeisen'].includes(q.art))) { nah = d; r.reiz = [q.x, q.z]; } } } welt.reiter = r; rkam.stelle(welt.cam, r, dt, hochkant()); fahrt.wende(welt.cam, dt, r.x, r.y, r.z); welt.umgebung(r.x, r.z, true, 4); dorfWelt.schritt(r.x, r.z, zeit, dt, 3); hausSchritt(dt, r.x, r.z); welt.zeichneRitt(s.min, jahreszeit(s), s.wetter, { x: r.x, z: r.z, blick: r.blick, fern: 60 });
     kursSchritt(dt); if (!ritt) return; const wn = aufWiese() ? 'Turnierwiese' : revierName(r.x, r.z, s.name); if (wn !== revier) { revier = wn; rittLeiste(); } klang.ritt({ gang: gangVon(r.v), phase: phaseVon(paar!.f), boden: r.sprung ? 'gras' : r.boden, tempo: r.v }); rittUeber(dt, andere, zeichen);
   }
@@ -349,7 +349,7 @@ const wer = o.wer ? o.wer === 'tante' ? 'Großtante Adelheid' : o.wer === 'raben
     b.p.h.forEach((q, i) => { if (b.wahl === i) ring(q.x, q.z, 1.55); zahl(q.x, q.z, String(i + 1), b.wahl === i); }); for (const n of ['start', 'ziel'] as const) { const [x, z] = b.p[n]; if (b.wahl === n) ring(x, z, 1.7); const [u, v] = welt.aufSchirm(x, hoehe(x, z) + 2.3, z); blase(u, v, n === 'start' ? 'Start' : 'Ziel', 'name'); }
   }
   document.querySelectorAll<HTMLElement>('#ritt [data-s],#pbau [data-s]').forEach(e => { e.outerHTML = sym(e.dataset.s!); });
-  const staub = new Funken(welt.sz, '#d8c49a', .2, 60), spritz = new Funken(welt.sz, '#dff0f6', .17, 60); let sicherOben = 0;
+  const staub = new Funken(welt.sz, '#d8c49a', .2, 60), spritz = new Funken(welt.sz, '#dff0f6', .17, 60), pulver = new Funken(welt.sz, '#eef4fb', .2, 60); let sicherOben = 0;
 
   // ---- Knöpfe
   function aktion(a: string) {
@@ -494,10 +494,10 @@ const wer = o.wer ? o.wer === 'tante' ? 'Großtante Adelheid' : o.wer === 'raben
     gitterAn(!!setzen); if (setzen) { const al = s.bauten.find(b => b.id === setzen!.id), i = al || BAUTEN[setzen.art]; welt.setze(setzen.art, setzen.x, setzen.y, i.w, i.h, passt(s, setzen.x, setzen.y, i.w, i.h, setzen.id), s, al); }
     const j = jobs[0]; if (j?.phase === 'tun') { const o = pferd(s, j.id) ? leben.pferdOrt(s, j.id) : null; if (o) dreheZu(ich, richtung(o[0] - ich.x, o[1] - ich.z), dt); else dreheZu(ich, Math.PI / 2, dt); }
     leben.schritt(w, dialog && laeuft ? dt * .5 : dt, zeit, { bild: modus === 'besuch' || laeuft ? ichBild(s) : ichBild(s), haltung: j?.phase === 'tun' ? 'arbeitet' : 'steht', halt: j?.phase === 'tun' || j && Math.hypot(ort(j)[0] - ich.x, ort(j)[1] - ich.z) < 2.5 ? j.id : undefined, ruhe, gastgeber: besuch ? kartenBild(besuch.k.bild) : undefined });
-    if (w.wetter === 'gewitter' && !ruhe) { if (Math.random() < dt * .09) welt.licht.blitz = 1; } welt.licht.blitz = Math.max(0, welt.licht.blitz - dt * 5); welt.kamera(zeit); fahrt.wende(welt.cam, dt, kam.x, 0, kam.z); welt.umgebung(kam.x, kam.z, false, 3); dorfWelt.schritt(kam.x, kam.z, zeit, dt, 2); welt.zeichne(laeuft ? w.min : bereit ? klemm(w.min, 420, 1150) : 1085, jahreszeit(w), w.wetter); ueber(dt);
+    welt.kamera(zeit); fahrt.wende(welt.cam, dt, kam.x, 0, kam.z); welt.umgebung(kam.x, kam.z, false, 3); dorfWelt.schritt(kam.x, kam.z, zeit, dt, 2); welt.zeichne(laeuft ? w.min : bereit ? klemm(w.min, 420, 1150) : 1085, jahreszeit(w), w.wetter); ueber(dt);
   }
   function bild(t: number) {
-    requestAnimationFrame(bild); const roh = (t - letzte) / 1000 || 0, dt = Math.min(.1, roh); letzte = t; zeit += dt; WETTERWERT.uZeit.value = ruhe ? 5 : zeit; maleBilder(s, mini ? 3 : 9);
+    requestAnimationFrame(bild); const roh = (t - letzte) / 1000 || 0, dt = Math.min(.1, roh); letzte = t; zeit += dt; WETTERWERT.uZeit.value = ruhe ? 5 : zeit; SPUREN.tag(spielTag(s)); maleBilder(s, mini ? 3 : 9);
     if (meldT > 0 && (meldT -= dt) <= 0) $('meld').className = ''; if ((sek += dt) > .4) { sek = 0; maleRate(); male(); pruefe(); } if ((sich += dt) > 4) { sich = 0; if (laeuft) void netz.raus(s); } messe(roh);
     zeichneAlles(dt); if (buehne.verschmutzt) zeichneAlles(1e-4); klangUmgebung();
   }

@@ -33,7 +33,7 @@ function landKloetze(s: Spielstand): Klotz[] {
   l.push(...gedreht(SCHLOSS_ORT[0], SCHLOSS_ORT[2], .16, SCHLOSS_KAESTEN), ...(dorfStufe < 7 ? [{ x: MUEHLE[0], z: MUEHLE[1], r: 1.35 }] : []), { x: WARTE_TURM[0], z: WARTE_TURM[1], r: 1.2 });
   for (const [x, z, d] of fernHoefe()) l.push(...gedreht(x, z, d, [[0, 0, 2.7, 1.7], [2.75, .1, 1.8, 3.1]]));
   for (const b of BRUECKEN) if (b.id !== 'schloss' || s.stufe > 3 || s.projekte.includes('allee')) for (const k of [-1, 1]) l.push({ x: b.x + k * b.b, z: b.z, r: b.l, b: .1, t: b.l * 2, dreh: 0 });
-  for (const z of zaunListe()) l.push({ x: z.x, z: z.z, r: z.l / 2, b: z.l, t: .12, dreh: z.dreh }); for (const z of WIESENZAUN) l.push({ x: z.x + Math.sin(z.dreh) * .1, z: z.z + Math.cos(z.dreh) * .1, r: z.l / 2, b: z.l, t: .4, dreh: z.dreh }); l.push(...turnierKloetze()); for (const w of WEGWEISER) l.push({ x: w.x, z: w.z, r: .12 }); for (const o of SEHENSWERT) l.push({ x: o.x, z: o.z, r: o.r });
+  l.push(...LICHTERFEST.kloetze()); for (const z of zaunListe()) l.push({ x: z.x, z: z.z, r: z.l / 2, b: z.l, t: .12, dreh: z.dreh }); for (const z of WIESENZAUN) l.push({ x: z.x + Math.sin(z.dreh) * .1, z: z.z + Math.cos(z.dreh) * .1, r: z.l / 2, b: z.l, t: .4, dreh: z.dreh }); l.push(...turnierKloetze()); for (const w of WEGWEISER) l.push({ x: w.x, z: w.z, r: .12 }); for (const o of SEHENSWERT) l.push({ x: o.x, z: o.z, r: o.r });
   return l;
 }
 /** Wegweiser an den Abzweigen: Standort und wohin die Bretter zeigen. */
