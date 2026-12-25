@@ -13,6 +13,10 @@ const WELTLICHT = {
 };
 /** Derselbe Wert unter dem Namen des Wetters, damit ihn auch Stoffe finden, die nur WETTERWERT einbinden. */
 Object.assign(WETTERWERT, { uWind: WELTLICHT.uWind });
+/** Raureif: x wie viel nachts gefroren ist, y wie weit die Sonne ihn schon weggetaut hat. In Vorschaubildern und Stuben ist uAlt 0, dort bleibt alles blank. */
+const REIF = new THREE.Vector2(), REIF_AUS = new THREE.Vector2(), REIF_U = { get value() { return WETTERWERT.uAlt.value ? REIF : REIF_AUS; } };
+/** Liegt oben auf allem, was draußen steht, in feinen Flecken. Wände bekommen nur einen Hauch, und was zur Sonne zeigt, taut zuerst. */
+const REIF_GLSL = `if(uReif.x>.004){vec3 rw=cameraPosition-vViewPosition*mat3(viewMatrix),rg=normal;\n#ifndef FLAT_SHADED\nrg=vNormal;\n#endif\nfloat rh=dot(rg,viewMatrix[1].xyz);\n#ifdef DOUBLE_SIDED\nrh=abs(rh);\n#endif\nfloat rd=smoothstep(.1,1.25,uReif.x*1.15-uReif.y*(.35+.9*max(dot(rg,uSV),0.))+(texture2D(uWK,rw.xz*.83+rw.y*.61).r-.5)*1.1)*mix(.25,1.,smoothstep(-.1,.6,rh));diffuseColor.rgb=mix(diffuseColor.rgb,max(diffuseColor.rgb,vec3(.62,.72,.8)),rd*.5);\n#ifdef STANDARD\nroughnessFactor=mix(roughnessFactor,.8,rd);\n#endif\n}\n`;
 /** boeBei: wie stark die Bö gerade an dieser Stelle drückt, 0 bis 1. Böen laufen mit dem Wind durchs Tal. windLokal: Windrichtung im Raum einer gedrehten Pflanze. */
 const WIND_GLSL = 'uniform vec4 uWind;float boeBei(vec2 p){float a=dot(p,uWind.xy)-uWind.w,b=dot(p,vec2(-uWind.y,uWind.x));return clamp((.5+.5*sin(a*.23+sin(b*.14+uWind.w*.02)*1.7))*(.62+.38*sin(a*.07+b*.05+2.))+.12*sin(a*.9+b*.4),0.,1.);}\n#ifdef USE_INSTANCING\nvec3 windLokal(){vec3 l=(vec4(uWind.x,0.,uWind.y,0.)*instanceMatrix).xyz;return l/max(length(l),.001);}\n#else\nvec3 windLokal(){return vec3(uWind.x,0.,uWind.y);}\n#endif\n';
 /** Nebel über dem Fluss: vom Boden aus, über dem Wasser am dichtesten, in Schwaden. Der Sehstrahl wird auf den Streifen um den Fluss gekürzt und dort an vier Stellen befragt, die ersten drei Schritt vor dem Auge bleiben frei. Liefert, wie viel er verdeckt. */
@@ -42,6 +46,7 @@ const fahnenUv = (i: number, j: number, hinten = false): number[] => hinten ? [2
 function tuch(f: Form, farbe: string, a: V3, b: V3, c: V3, d: V3, i: number, j: number): void { const n = (z: number): V3[] => [0, 1, 2, 3].map(() => [0, 0, z]); f.viereck('glatt', farbe, a, b, c, d, fahnenUv(i, j), [1, 1, 1, 1], n(1)); f.viereck('glatt', farbe, b, a, d, c, fahnenUv(i, j, true), [1, 1, 1, 1], n(-1)); }
 function weltStoff(s: { uniforms: Record<string, THREE.IUniform>; vertexShader?: string; fragmentShader: string }, fahnen = false): void {
   if (fahnen && s.vertexShader) { s.uniforms.uZeit = WETTERWERT.uZeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uZeit;' + WIND_GLSL).replace('#include <project_vertex>', FAHNEN_GLSL); }
+  if (s.uniforms.uSchnee && !s.uniforms.uDach) { s.uniforms.uReif = REIF_U; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uReif;').replace(/#include <lights_(physical|lambert)_fragment>/, q => REIF_GLSL + q); }
   Object.assign(s.uniforms, WELTLICHT); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WELT_GLSL).replace('#include <lights_fragment_begin>', SCHATTEN_GLSL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LAMPEN_GLSL).replace('#include <fog_fragment>', DUNST_GLSL);
 }
 
