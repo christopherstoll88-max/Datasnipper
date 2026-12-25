@@ -5,8 +5,8 @@
 type SchulArt = 'sanft' | 'klar' | 'frech';
 type TalentId = 'seele' | 'lehrer' | 'trittsicher' | 'springfeder' | 'taenzer' | 'spassvogel' | 'fels' | 'spuernase';
 /** stand: die sechs Abschnitte, 0 bis 100. art: wie oft auf welche Art geübt wurde. neig: wohin der Charakter zieht, in der Reihenfolge von CHARAKTERE.
- *  heute gilt nur für den Tag in tag. pate: Hof der Patin, patTag: Tag ihrer letzten Übung. amme: Stute, die das Fohlen angenommen hat. */
-interface Schule { stand: number[]; art: Record<SchulArt, number>; neig: number[]; tag: number; heute: number; pate?: string; patTag?: number; amme?: string; talent?: TalentId }
+ *  heute gilt nur für den Tag in tag. pate: Hof der Patin, patTag und pflTag: Tag ihrer letzten Übung und Pflege. amme: Stute, die das Fohlen angenommen hat. */
+interface Schule { stand: number[]; art: Record<SchulArt, number>; neig: number[]; tag: number; heute: number; pate?: string; patTag?: number; pflTag?: number; amme?: string; talent?: TalentId }
 interface Pferd { schule?: Schule }
 /** paten: Dienste als Patin auf fremden Höfen, an einem Tag. Einträge „hof:pferd:u“ für eine Übung, „…:p“ für Pflege. */
 interface Spielstand { paten?: { tag: number; an: string[] } }
@@ -85,28 +85,31 @@ function ueben(s: Spielstand, p: Pferd, i: number, art: SchulArt, guete: number)
 
 /** Brief der Patin an den Hof des Fohlens. was: Pflege oder die Art der Übung. id ist einmalig, damit nichts doppelt zählt. */
 interface Patenbrief { id: string; hof: string; von: string; pid: string; was: 'pflege' | SchulArt; guete: number }
+/** In der Post reist der Dienst einer Patin im Feld angebot: Hof|Fohlen|Dienst|Güte in Prozent. */
+const patenAngebot = (hof: string, pid: string, was: string, guete: number) => [kurz(hof, 60), kurz(pid, 12), kurz(was, 8), Math.round(zahlR(guete, 0, 1) * 100)].join('|');
+const patenbriefAus = (b: { id: string; von: string; angebot?: string }): Patenbrief => { const [hof = '', pid = '', was = '', g = 0] = String(b.angebot || '').split('|'); return { id: b.id, von: b.von, hof, pid, was: was as Patenbrief['was'], guete: zahlR(+g / 100, 0, 1) }; };
 const istPatin = (p: Pferd, hof: string) => !!hof && p.schule?.pate === hof;
 /** Ernennt einen Hof zur Patin, '' beendet die Patenschaft. Liefert den Grund, wenn es nicht geht. */
 function patin(p: Pferd, hof: string): string | null { if (hof && !inSchule(p)) return p.schule?.talent ? 'Hat ausgelernt' : 'Schon erwachsen'; if (!hof) { if (p.schule) delete p.schule.pate; return null; } (p.schule ||= schuleNeu()).pate = hof; return null; }
 /** Auf dem Hof des Fohlens: eine Übung oder Pflege der Patin, einmal je Tag und zusätzlich zu den eigenen beiden. */
 function patenuebung(s: Spielstand, p: Pferd, b: Patenbrief): Antwort {
   const q = p.schule, von = kurz(b.von, 16) || 'Jemand', g = zahlR(b.guete, 0, 1); if (!q || !istPatin(p, b.hof)) return { f: 'Keine Patenschaft' }; if (b.was !== 'pflege' && q.patTag === s.tag) return { f: 'Die Patin war heute schon da' };
-  if (b.was === 'pflege') { const { plus, bind } = pferdWirkung(s, p); plus('sauber', 25); plus('laune', 6); bind(1); return { t: `${von} hat ${p.name} geputzt und gekrault.` }; }
+  if (b.was === 'pflege') { if (q.pflTag === s.tag) return { f: 'Heute schon geputzt' }; q.pflTag = s.tag; const { plus, bind } = pferdWirkung(s, p); plus('sauber', 25); plus('laune', 6); bind(1); return { t: `${von} hat ${p.name} geputzt und gekrault.` }; }
   if (!(b.was in SCHULARTEN)) return { f: 'Unbekannt' }; const i = schulStufe(p), h = schulHindernis(s, p, i, true); if (h) return { f: h }; q.patTag = s.tag; const r = ueben(s, p, i, b.was, g); return { t: `${von} hat mit ${p.name} geübt: ${SCHULSTUFEN[i].name}. ${r.t}`, w: r.w };
 }
 /** Was fremde Höfe von einem Patenfohlen sehen dürfen. Gehört in die Karte des Hofs, denn Fohlen stehen dort sonst nicht. */
 interface Patenkind { pferd: ReturnType<typeof pferdAussehen>; pate: string; stand: number[]; charakter: string; offen: boolean }
 const patenkinder = (s: Spielstand): Patenkind[] => s.pferde.filter(p => p.schule?.pate && inSchule(p)).slice(0, 4).map(p => ({ pferd: pferdAussehen(p), pate: p.schule!.pate!, stand: [...p.schule!.stand], charakter: p.charakter, offen: p.schule!.patTag !== s.tag }));
-const patenkindSauber = (k: Patenkind): Patenkind => ({ pferd: pferdAussehen(k.pferd as unknown as Pferd), pate: kurz(k.pate, 40), stand: [0, 1, 2, 3, 4, 5].map(i => Math.round(zahlR(k.stand?.[i], 0, 100))), charakter: CHARAKTERE.includes(k.charakter) ? k.charakter : 'mutig', offen: !!k.offen });
+const patenkindSauber = (k: Patenkind): Patenkind => ({ pferd: pferdAussehen(k.pferd as unknown as Pferd), pate: kurz(k.pate, 60), stand: [0, 1, 2, 3, 4, 5].map(i => Math.round(zahlR(k.stand?.[i], 0, 100))), charakter: CHARAKTERE.includes(k.charakter) ? k.charakter : 'mutig', offen: !!k.offen });
 
 /** Fremde und alte Stände: Nur eine heile Schule bleibt. */
 function schuleSauber(q: Schule | undefined): Schule | undefined {
   if (!q || typeof q !== 'object' || !Array.isArray(q.stand)) return undefined; const n = (l: unknown, k: number, b: number) => Array.from({ length: k }, (_, i) => zahlR((l as number[] | undefined)?.[i], 0, b)), a = (q.art || {}) as Record<SchulArt, number>, r = schuleNeu(Math.floor(zahlR(q.tag, 0, 1e6)));
   r.stand = n(q.stand, 6, 100).map(Math.round); r.neig = n(Array.isArray(q.neig) ? q.neig : [], 5, 99); for (const k of Object.keys(r.art) as SchulArt[]) r.art[k] = Math.floor(zahlR(a[k], 0, 999)); r.heute = Math.floor(zahlR(q.heute, 0, SCHUL_AM_TAG));
-  const pate = kurz(q.pate, 40); if (pate) r.pate = pate; if (typeof q.patTag === 'number' && isFinite(q.patTag)) r.patTag = Math.floor(q.patTag); if (/^p\d{1,7}$/.test(String(q.amme))) r.amme = q.amme; if (typeof q.talent === 'string' && q.talent in TALENTE) r.talent = q.talent; return r;
+  const pate = kurz(q.pate, 60); if (pate) r.pate = pate; if (typeof q.patTag === 'number' && isFinite(q.patTag)) r.patTag = Math.floor(q.patTag); if (typeof q.pflTag === 'number' && isFinite(q.pflTag)) r.pflTag = Math.floor(q.pflTag); if (/^p\d{1,7}$/.test(String(q.amme))) r.amme = q.amme; if (typeof q.talent === 'string' && q.talent in TALENTE) r.talent = q.talent; return r;
 }
 /** Beim Umzug auf einen anderen Hof bleibt das Gelernte, Patin und Amme bleiben zurück. */
-const schulMit = (p: Pferd): { schule?: Schule } => { const q = schuleSauber(p.schule); if (!q) return {}; delete q.pate; delete q.patTag; delete q.amme; if (q.stand.some(v => v < SCHUL_REICHT)) delete q.talent; return { schule: q }; };
+const schulMit = (p: Pferd): { schule?: Schule } => { const q = schuleSauber(p.schule); if (!q) return {}; delete q.pate; delete q.patTag; delete q.pflTag; delete q.amme; if (q.stand.some(v => v < SCHUL_REICHT)) delete q.talent; return { schule: q }; };
 function schuleLaden(s: Spielstand): Spielstand {
   for (const p of [...(s.pferde || []), ...(s.angebote || []).map(a => a.pferd)]) if (p && 'schule' in p) { const q = schuleSauber(p.schule); if (q) p.schule = q; else delete p.schule; }
   if ('paten' in s && !(s.paten && typeof s.paten.tag === 'number' && Array.isArray(s.paten.an))) delete s.paten; return s;
@@ -119,11 +122,11 @@ const PATEN_AM_TAG = 4;
 const patenHindernis = (s: Spielstand, hof: string, pid: string, was: string): string | null => { const l = s.paten?.tag === s.tag ? s.paten.an : [], k = `${hof}:${pid}:${was === 'pflege' ? 'p' : 'u'}`; return s.tut < TUT_ENDE ? 'Frau Petersen wartet noch' : s.min + SCHUL_MIN > 1320 ? 'Heute zu spät' : l.includes(k) ? 'Heute schon da gewesen' : l.length >= PATEN_AM_TAG ? 'Genug besucht für heute' : null; };
 Object.assign(BEFEHLE, {
   schule: (s, pid: string, i: number, art: SchulArt, guete: number) => { const p = pferd(s, pid), g = schulHindernis(s, p, i); if (g || !p) return { f: g || 'Kein Pferd' }; if (!(art in SCHULARTEN)) return { f: 'Unbekannt' }; vergeht(s, SCHUL_MIN); const q = p.schule ||= schuleNeu(s.tag); if (q.tag !== s.tag) { q.tag = s.tag; q.heute = 0; } q.heute++; return ueben(s, p, i, art, zahlR(guete, 0, 1)); },
-  patin: (s, pid: string, hof = '') => { const p = pferd(s, pid), h = kurz(hof, 40); if (!p) return { f: 'Kein Pferd' }; const g = patin(p, h); return g ? { f: g } : { t: h ? `${p.name} hat jetzt eine Patin.` : `${p.name} lernt wieder nur bei dir.` }; },
+  patin: (s, pid: string, hof = '') => { const p = pferd(s, pid), h = kurz(hof, 60); if (!p) return { f: 'Kein Pferd' }; const g = patin(p, h); return g ? { f: g } : { t: h ? `${p.name} hat jetzt eine Patin.` : `${p.name} lernt wieder nur bei dir.` }; },
   /** Kommt nur mit einem Brief, den der Server geprüft hat. */
   patenbrief: (s, b: Patenbrief) => { if (!b || s.briefe.includes(b.id)) return { f: 'Schon gelesen' }; s.briefe.push(b.id); if (s.briefe.length > 120) s.briefe.shift(); const p = pferd(s, String(b.pid)); return p ? patenuebung(s, p, b) : { f: 'Das Fohlen wohnt nicht mehr hier' }; },
   /** Auf dem Hof der Patin: zählt den Dienst und kostet Zeit. Der Server schreibt daraus den Patenbrief. */
-  patendienst: (s, hof: string, pid: string, was: string, _guete: number) => { const h = kurz(hof, 40), k = kurz(pid, 12); if (!h || !k || was !== 'pflege' && !(was in SCHULARTEN)) return { f: 'Unbekannt' }; const g = patenHindernis(s, h, k, was); if (g) return { f: g }; vergeht(s, SCHUL_MIN); if (s.paten?.tag !== s.tag) s.paten = { tag: s.tag, an: [] }; s.paten!.an.push(`${h}:${k}:${was === 'pflege' ? 'p' : 'u'}`); zaehl(s, 'patin'); if (s.paten!.an.length < 3) ruf(s, 1); return { t: was === 'pflege' ? 'Das Fohlen glänzt. Zu Hause werden sie sich wundern.' : 'Die Übung ist auf dem Weg zum anderen Hof.' }; },
+  patendienst: (s, hof: string, pid: string, was: string, _guete: number) => { const h = kurz(hof, 60), k = kurz(pid, 12); if (!h || !k || was !== 'pflege' && !(was in SCHULARTEN)) return { f: 'Unbekannt' }; const g = patenHindernis(s, h, k, was); if (g) return { f: g }; vergeht(s, SCHUL_MIN); if (s.paten?.tag !== s.tag) s.paten = { tag: s.tag, an: [] }; s.paten!.an.push(`${h}:${k}:${was === 'pflege' ? 'p' : 'u'}`); zaehl(s, 'patin'); if (s.paten!.an.length < 3) ruf(s, 1); return { t: was === 'pflege' ? 'Das Fohlen glänzt. Zu Hause werden sie sich wundern.' : 'Die Übung ist auf dem Weg zum anderen Hof.' }; },
 } as typeof BEFEHLE);
 
 // ---------------------------------------------------------------- Talente wirken an den Befehlen, die es schon gibt
