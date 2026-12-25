@@ -255,7 +255,7 @@ class Moewen {
   l: Moewe[] = []; private stangen: Platz[] = []; private ruf = 3;
   constructor(private h: Herde, private n: number) {
     // Pfahlreihen der Buhnen, die Molenkante und ihr Kopf
-    for (const u of [205, 232, 259, 286]) for (let q = 1; q > -33; q -= 1.9) { const [x, z] = kOrt(u, q); this.stangen.push({ x, y: kHoehe(x, z) + 1, z, pfahl: true }); }
+    for (const u of BUHNEN) buhnenLage(u).forEach((m, i) => { if (i % 5 === 2) this.stangen.push({ x: m.elements[12], y: m.elements[13] + .012, z: m.elements[14], pfahl: true }); });
     for (let q = 4; q > -45; q -= 2.3) for (const u of [18.2, 21.8]) { const [x, z] = kOrt(u, q); this.stangen.push({ x, y: Math.max(kHoehe(x, z), KAI_Y), z, pfahl: true }); }
     for (let i = 0; i < n; i++) this.l.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, b: 0, roll: 0, nick: 0, art: 'fliegt', t: 0, s: rausch(i * 3.3 + 7), g: 1.08 + .14 * rausch(i * 9.7), auf: 1, bein: 0, ph: i * 1.7, fl: 0, cx: 0, cz: 0, R: 9, H: 5, um: 1, p: null, kopf: 0, kopfZ: 0, hals: .3, halsZ: .3, schritt: 0, lauf: 0, alarm: 0, rest: 0 });
   }
