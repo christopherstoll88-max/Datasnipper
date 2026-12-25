@@ -195,7 +195,7 @@ function stellePferd(f: PferdFigur, o: Pose, zeit: number, dtVon?: number) {
   // Weg seit dem letzten Bild in Pferdemaßen, damit stehende Hufe an ihrem Platz bleiben
   let wx = f.position.x, wz = f.position.z, wb = f.rotation.y; const e = f.parent; if (e && !(e instanceof THREE.Scene)) { const c = Math.cos(e.rotation.y), n = Math.sin(e.rotation.y), x = wx * e.scale.x, z = wz * e.scale.z; wx = e.position.x + x * c + z * n; wz = e.position.z - x * n + z * c; wb += e.rotation.y; }
   const cb = Math.cos(wb), sb = Math.sin(wb), ddx = wx - S.px, ddz = wz - S.pz; let gx = (ddx * cb - ddz * sb) / s, gz = (ddx * sb + ddz * cb) / sq, db = Math.atan2(Math.sin(wb - S.blick), Math.cos(wb - S.blick)); S.px = wx; S.pz = wz; S.blick = wb; const fern = Math.abs(gx) + Math.abs(gz) > 3 || Math.abs(db) > 1.2; if (neu || fern) gx = gz = db = 0;
-  if (dt > 0) { S.bewegt = Math.abs(gx) + Math.abs(gz) > 2e-4 ? .4 : S.bewegt - dt; const q = 1 - Math.exp(-dt * 12), v0 = S.vx; S.vx += (gx / dt - S.vx) * q; S.vz += (gz / dt - S.vz) * q; S.vd += (db / dt - S.vd) * q; const br = klemm(-(S.vx - v0) / dt / 11, 0, 1); S.brems += (br - S.brems) * (1 - Math.exp(-dt * (br > S.brems ? 14 : 5))); }
+  if (dt > 0) { S.bewegt = Math.abs(gx) + Math.abs(gz) > 2e-4 || Math.abs(db) > .9 * dt || o.gang === 'piaffe' ? .4 : S.bewegt - dt; const q = 1 - Math.exp(-dt * 12), v0 = S.vx; S.vx += (gx / dt - S.vx) * q; S.vz += (gz / dt - S.vz) * q; S.vd += (db / dt - S.vd) * q; const br = klemm(-(S.vx - v0) / dt / 11, 0, 1); S.brems += (br - S.brems) * (1 - Math.exp(-dt * (br > S.brems ? 14 : 5))); }
   let dp = o.phase - S.phase; dp -= Math.round(dp); if (neu || dp < 0) dp = 0; S.phase = o.phase;
 
   // Gangwechsel: den Taktpunkt suchen, in dem die Beine am ehesten schon so stehen
