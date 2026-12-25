@@ -97,8 +97,9 @@ function blattTextur(art: LaubArt): THREE.Texture {
   const d = g.getImageData(0, 0, c.width, c.height); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] < 8) d.data[i] = d.data[i + 1] = d.data[i + 2] = 170; g.putImageData(d, 0, 0); t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; texturen.set(k, t); return t;
 }
 /** Schnee liegt oben auf Ast und Nadel: weiß wird, wo dicht darüber, in Richtung Himmel, nichts mehr auf der Karte ist. Wo oben ist, verrät die Höhe von Bildpunkt zu Bildpunkt. */
-const schneelast = (nadel: boolean): string => `if(uSchnee>0.){float sy=dot(viewMatrix[1].xyz,-vViewPosition),hx=dFdx(sy),hy=dFdy(sy);vec2 du=dFdx(vMapUv),dv=dFdy(vMapUv);float de=du.x*dv.y-du.y*dv.x;vec2 up=vec2(hx*dv.y-hy*du.y,du.x*hy-dv.x*hx)*sign(de);float ul=length(up);up=ul>0.?up/ul:vec2(0.,1.);
- float o1=texture2D(map,vMapUv+up*.026).a,o2=texture2D(map,vMapUv+up*.062).a,la=max(1.-smoothstep(.2,.6,o1),.${nadel ? '3' : '55'}*(1.-smoothstep(.1,.5,o2)))*(.72+.28*smoothstep(-.5,.5,vOben));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),uSchnee*la*smoothstep(46.,20.,length(vViewPosition))*.94+uSchnee*smoothstep(20.,46.,length(vViewPosition))*${nadel ? '.34' : '.5'});}`;
+const schneelast = (nadel: boolean): string => `if(uSchnee>0.){float sd=length(vViewPosition),sf=smoothstep(20.,46.,sd);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),uSchnee*sf*${nadel ? '.34' : '.5'});vec2 du=dFdx(vMapUv),dv=dFdy(vMapUv);float sy=dot(viewMatrix[1].xyz,-vViewPosition),hx=dFdx(sy),hy=dFdy(sy);
+ if(diffuseColor.a>.25&&sf<.85){vec2 up=vec2(hx*dv.y-hy*du.y,du.x*hy-dv.x*hx)*sign(du.x*dv.y-du.y*dv.x);float ul=length(up);up=ul>0.?up/ul:vec2(0.,1.);float la=1.-smoothstep(.2,.6,textureGrad(map,vMapUv+up*.03,du,dv).a);${nadel ? '' : 'if(sd<14.)la=max(la,.55*(1.-smoothstep(.1,.5,textureGrad(map,vMapUv+up*.062,du,dv).a)));'}
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),uSchnee*la*(1.-sf)*(.7+.24*smoothstep(-.5,.5,vOben)));}}`;
 /** Licht, das von hinten durch Blätter und Halme scheint. */
 const BLATTLICHT = { value: new THREE.Color(.4, .4, .4) };
 const blattStoffe = new Map<string, THREE.MeshStandardMaterial>();

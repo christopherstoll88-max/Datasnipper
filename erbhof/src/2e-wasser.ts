@@ -74,9 +74,9 @@ const SPIEGEL = {
 const FLACH_GLSL = 'float hs2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float ns2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs2(i),hs2(i+vec2(1.,0.)),f.x),mix(hs2(i+vec2(0.,1.)),hs2(i+vec2(1.,1.)),f.x),f.y);}';
 /** Eis: wie dick es an der Stelle ist (0 offen, 1 fest), dazu Risse, Reif und Schneewehen. rand ist 1 am Ufer und 0 in der Mitte. */
 const EIS_GLSL = `vec2 zelle(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;vec2 m=vec2(0.);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(float(x),float(y)),r=g+vec2(hs2(i+g),hs2(i+g+17.3))*.8+.1-f;float d=dot(r,r);if(d<a){a=d;m=r;}}for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(float(x),float(y)),r=g+vec2(hs2(i+g),hs2(i+g+17.3))*.8+.1-f,u=r-m;float l=dot(u,u);if(l>.001)b=min(b,dot(.5*(m+r),u/sqrt(l)));}return vec2(b,sqrt(a));}
-vec3 eisFarbe(vec2 q,vec3 hi,float rand,float nah){float tr=ns2(q*.9+4.)*.6+ns2(q*3.1)*.4;vec2 kn=(vec2(ns2(q*2.6),ns2(q*2.6+9.))-.5)*.5,z1=zelle(q*.62+kn),z2=zelle(q*1.7+kn*1.4+3.);float w=.006+.016*ns2(q*1.9)+.014*(1.-nah),ri=smoothstep(w+.012,w*.5,z1.x)*(.55+.45*ns2(q*2.3+7.))+smoothstep(.03,.008,z2.x)*smoothstep(.45,.65,ns2(q*.8+31.))*.5*nah;
+vec3 eisFarbe(vec2 q,vec3 hi,float rand,float nah,float fern){float tr=ns2(q*.9+4.)*.6+ns2(q*3.1)*.4;float ri=0.,we=smoothstep(.42,.62,rand*.72+ns2(q*1.3+20.)*.46+ns2(q*5.)*.12-.06);if(we<.95&&fern<34.){vec2 kn=(vec2(ns2(q*2.6),ns2(q*2.6+9.))-.5)*.5;float w=.006+.016*ns2(q*1.9)+.014*(1.-nah);ri=smoothstep(w+.012,w*.5,zelle(q*.62+kn).x)*(.55+.45*ns2(q*2.3+7.));float fe=smoothstep(.45,.65,ns2(q*.8+31.))*nah;if(fe>.02)ri+=smoothstep(.03,.008,zelle(q*1.7+kn*1.4+3.).x)*.5*fe;}
  vec3 c=mix(vec3(.2,.34,.42),vec3(.5,.66,.74),tr);c=mix(c,hi,.3);c=mix(c,vec3(.86,.93,.97),clamp(ri,0.,1.)*.8);c+=vec3(.05)*smoothstep(.62,.8,ns2(q*17.))*nah;
- float we=smoothstep(.42,.62,rand*.72+ns2(q*1.3+20.)*.46+ns2(q*5.)*.12-.06);return mix(c,vec3(.86,.9,.96)*(.93+.1*ns2(q*9.)),we);}`;
+ return mix(c,vec3(.86,.9,.96)*(.93+.1*ns2(q*9.)),we);}`;
 const wasserStoffe = new Map<string, THREE.ShaderMaterial>();
 /** Fluss mit Strömung, Tiefe und Schaum am Ufer; Teich mit stehenden Wellen. Beide spiegeln, was darüber liegt. */
 function wasserStoff(art: 'fluss' | 'teich'): THREE.ShaderMaterial {
@@ -91,8 +91,8 @@ function wasserStoff(art: 'fluss' | 'teich'): THREE.ShaderMaterial {
     ${fluss ? 'float nah=smoothstep(34.,10.,length(cameraPosition-p)),wz=ns2(q*vec2(5.,7.)+vec2(-uZeit*.5,0.)),li=smoothstep(.016,.03,wt)*smoothstep(.075,.035,wt)*smoothstep(.3,.6,wz)+smoothstep(.1,.12,wt+sin(uZeit*.5+q.x*.6)*.03)*smoothstep(.15,.125,wt+sin(uZeit*.5+q.x*.6)*.03)*smoothstep(.5,.75,wz)*.55;li+=smoothstep(.05,.1,vT)*smoothstep(.26,.14,vT)*smoothstep(.66,.8,ns2(q*vec2(2.6,7.)+vec2(-uZeit*.9,0.))*.6+ns2(q*vec2(9.,15.)+vec2(-uZeit*1.6,0.))*.45)*.5;c=mix(c,vec3(.82,.9,.88)*uHell,li*.7*nah*(1.-uSchnee));' : ''}
     float eis=0.;if(uSchnee>.01){float na=smoothstep(26.,9.,length(cameraPosition-p));${fluss
       // Der Fluss friert vom Ufer her zu, in der Strömung und an der Furt bleibt eine Rinne offen
-      ? 'float fu=smoothstep(5.5,2.5,abs(p.x+10.)),st=smoothstep(74.,86.,p.x)*smoothstep(112.,104.,p.x),kante=vT+(ns2(q*vec2(1.1,1.6))-.5)*.16+(ns2(q*5.)-.5)*.05;float dick=mix(mix(.24,.08,fu),2.,st);eis=uSchnee*smoothstep(dick+.012,dick-.012,kante);c=mix(c,vec3(.9,.95,.98)*uHell,uSchnee*smoothstep(.03,.0,abs(kante-dick-.006))*.8*na);if(eis>0.)c=mix(c,eisFarbe(q,hi,1.-smoothstep(.05,.3,vT),na)*uHell,eis*.96);'
-      : 'eis=uSchnee;c=mix(c,eisFarbe(q*1.5,hi,smoothstep(.36,.0,vR),na)*vec3(.72,.77,.85)*uHell,eis*.97);'}}
+      ? 'float fu=smoothstep(5.5,2.5,abs(p.x+10.)),st=smoothstep(74.,86.,p.x)*smoothstep(112.,104.,p.x),kante=vT+(ns2(q*vec2(1.1,1.6))-.5)*.16+(ns2(q*5.)-.5)*.05;float dick=mix(mix(.24,.08,fu),2.,st);eis=uSchnee*smoothstep(dick+.012,dick-.012,kante);c=mix(c,vec3(.9,.95,.98)*uHell,uSchnee*smoothstep(.03,.0,abs(kante-dick-.006))*.8*na);if(eis>0.)c=mix(c,eisFarbe(q,hi,1.-smoothstep(.05,.3,vT),na,length(cameraPosition-p))*uHell,eis*.96);'
+      : 'eis=uSchnee;c=mix(c,eisFarbe(q*1.5,hi,smoothstep(.36,.0,vR),na,length(cameraPosition-p))*vec3(.72,.77,.85)*uHell,eis*.97);'}}
     float d=length(cameraPosition-p);c=mix(c,uNebF,smoothstep(uNebN,uNebW,d));if(uSchw.x>.01)c=mix(c,uDunstF,talNebel(cameraPosition,p)*.94);gl_FragColor=vec4(c,${fluss ? 'clamp(max(smoothstep(.0,.045,wt)*.42+smoothstep(.03,.3,wt)*.56,max(li*.8*nah,eis*smoothstep(0.,.03,wt))),0.,1.)' : '1.'});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
