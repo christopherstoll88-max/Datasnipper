@@ -396,7 +396,7 @@ class Drachen {
 function* gischtBild(): Generator<void, THREE.DataTexture> {
   const N = 128, d = new Uint8Array(N * 3 * N * 4), z = (i: number) => rausch(i * 1.91 + 5), tab = Float32Array.from({ length: 1024 }, (_, i) => rausch(i * 3.7 + 3)), g2 = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), h = (p: number, q: number) => tab[p * 37 + q * 101 & 1023]; return misch(misch(h(i, j), h(i + 1, j), a), misch(h(i, j + 1), h(i + 1, j + 1), a), b); };
   const wolk: [number, number, number][] = []; for (let i = 0; i < 26; i++) { const a = z(i + 800) * 6.283, r = Math.sqrt(z(i + 900)) * .23; wolk.push([.5 + Math.cos(a) * r, .5 + Math.sin(a) * r, .11 + z(i + 950) * .14]); }
-  for (let y = 0; y < N; y++) { if (y && y % 32 === 0) yield; for (let x = 0; x < N; x++) {
+  for (let y = 0; y < N; y++) { if (y && y % 6 === 0) yield; for (let x = 0; x < N; x++) {
     const u = (x + .5) / N, v = (y + .5) / N, dx = (u - .5) * 2, w = Math.atan2(dx, v), r = Math.hypot(dx, v), rand = .52 + .3 * g2(w * 2.6 + 9, 2.5) + .2 * g2(w * 8 + 30, 7.5), ader = .55 * g2(w * 9 + 60, r * 2.2) + .45 * g2(w * 23 + 90, r * 4.5), flock = g2(u * 13, v * 13) * .55 + g2(u * 27 + 40, v * 27) * .45;
     // Unten geschlossener Schleier, nach außen Adern und Lappen, am Rand lose Tropfen
     const f = glatt(rand, rand * .45, r) * (.2 + .8 * glatt(.3, .72, ader)) * (.55 + .45 * flock) * glatt(1.35, .95, Math.abs(w));
