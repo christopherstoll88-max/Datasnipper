@@ -1,4 +1,4 @@
-// Fell, Langhaar, Auge und Leder in einem Stoff. Alle Zeichnungen rechnen in der Grundform, darum sitzen Blesse, Stiefel und Schecken bei jeder Rasse richtig.
+// Fell, Langhaar, Auge und Hufe in einem Stoff. Alle Zeichnungen rechnen in der Grundform, darum sitzen Blesse, Stiefel und Schecken bei jeder Rasse richtig.
 
 const RAUSCH_GLSL = `float hsh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float nse(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hsh(i),hsh(i+vec3(1,0,0)),f.x),mix(hsh(i+vec3(0,1,0)),hsh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hsh(i+vec3(0,0,1)),hsh(i+vec3(1,0,1)),f.x),mix(hsh(i+vec3(0,1,1)),hsh(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -13,7 +13,7 @@ const HAARLICHT = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 
 const muskelGLSL = () => RILLEN.map(([ax, ay, bx, by, b, t]) => { const dx = bx - ax, dy = by - ay; return `{vec2 e=r.xy-${vecGL([ax, ay])};float h=clamp(dot(e,${vecGL([dx / (dx * dx + dy * dy), dy / (dx * dx + dy * dy)])}),0.,1.);e-=${vecGL([dx, dy])}*h;h=2.*h-1.;h*=h;mk+=${zahlGL(t * 60)}*exp(-dot(e,e)*${zahlGL(1 / (b * b * 1.3))})*(1.-h*h);}`; }).join('');
 
 function fellStoff(): THREE.MeshStandardMaterial {
-  const f = (v: number) => ({ value: v }), c = () => ({ value: new THREE.Color() }), u: FellWerte = { uFell: c(), uMaehne: c(), uHalfter: c(), uDecke: c(), uIris: c(), uHaut: c(), uBeine: { value: new THREE.Vector4() }, uKopf: f(0), uMuster: f(0), uPunkt: f(0), uDreck: f(0), uSaat: f(0), uWind: f(0), uLid: f(0), uNuester: f(0), uSchweiss: f(0), uGrau: f(0), uFlaum: f(0), uWinter: FELL_WINTER, uAuge: { value: new THREE.Vector3() }, uAugeA: { value: new THREE.Vector3(1, 0, 0) }, uSchwung: { value: new THREE.Vector3() }, uLot: { value: new THREE.Vector4() } };
+  const f = (v: number) => ({ value: v }), c = () => ({ value: new THREE.Color() }), u: FellWerte = { uFell: c(), uMaehne: c(), uHalfter: c(), uIris: c(), uHaut: c(), uBeine: { value: new THREE.Vector4() }, uKopf: f(0), uMuster: f(0), uPunkt: f(0), uDreck: f(0), uSaat: f(0), uWind: f(0), uLid: f(0), uNuester: f(0), uSchweiss: f(0), uGrau: f(0), uFlaum: f(0), uWinter: FELL_WINTER, uAuge: { value: new THREE.Vector3() }, uAugeA: { value: new THREE.Vector3(1, 0, 0) }, uSchwung: { value: new THREE.Vector3() }, uLot: { value: new THREE.Vector4() } };
   const m = new THREE.MeshStandardMaterial({ roughness: .5, metalness: 0, side: THREE.DoubleSide }); m.userData.u = u;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); weltStoff(s);
@@ -27,7 +27,7 @@ function fellStoff(): THREE.MeshStandardMaterial {
         if(skinIndex.x>3.5&&skinIndex.x<6.5||art.x>11.5&&art.x<12.5)th=0.;float sn=sin(th),cs=cos(th);transformed.xy+=l*.75*vec2(-sn,1.-cs);
         vec3 w=uSchwung*min(1.,l*3.5);w+=vec3(cos(uWind*.8+vR.y*4.+vHaar.x*9.),0.,sin(uWind+vR.y*5.+vR.x*3.+vHaar.z*9.))*.018*min(1.,l*2.);w*=t*(.4+.6*t)*st;transformed+=vec3(w.x*cs+w.y*sn,w.y*cs-w.x*sn,w.z);}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vArt,vHaar;varying vec3 vR;uniform vec3 uFell,uMaehne,uHalfter,uDecke,uIris,uHaut;uniform vec4 uBeine;uniform float uKopf,uMuster,uPunkt,uDreck,uSaat,uSchweiss,uGrau,uFlaum,uWinter;
+      varying vec4 vArt,vHaar;varying vec3 vR;uniform vec3 uFell,uMaehne,uHalfter,uIris,uHaut;uniform vec4 uBeine;uniform float uKopf,uMuster,uPunkt,uDreck,uSaat,uSchweiss,uGrau,uFlaum,uWinter;
       float gRau,gSchein,gHoch,gAn,gEx,gSpek;vec3 gT,gGl,gGl2,gLicht;${RAUSCH_GLSL}
       vec3 strich(vec3 L,vec3 V,vec3 N){vec3 H=normalize(L+V);float a=dot(normalize(gT+N*.1),H),b=dot(normalize(gT-N*.16),H);return gGl*pow(max(0.,1.-a*a),gEx)+gGl2*pow(max(0.,1.-b*b),gEx*.22);}`)
       .replace('#include <lights_physical_pars_fragment>', HAARLICHT)
@@ -77,10 +77,6 @@ function fellStoff(): THREE.MeshStandardMaterial {
       }else if(z<2.5){float be=r.x>-.2?(r.z>0.?uBeine.x:uBeine.y):(r.z>0.?uBeine.z:uBeine.w),hu=step(.02,be);if(uMuster>1.5&&uMuster<2.5)hu=step(.5,nse(vec3(atan(r.z-.155*sign(r.z),r.x)*3.,0.,uSaat)));c=mix(vec3(.05,.042,.038),vec3(.42,.32,.22),hu);c*=(.85+.3*nse(vec3(r.x*60.,r.y*9.,r.z*60.)))*(1.-.12*sin(r.y*190.+2.*nse(r*20.)));c*=mix(.7,1.,smoothstep(.0,.03,r.y));c=mix(c,vec3(.2,.15,.1),.35*smoothstep(.03,0.,r.y));if(r.y<.002)c=vec3(.09,.07,.055);gRau=.62;gSpek=.5;gSchein=.3;c*=hell;}
       else if(z<3.5){vec3 v=normalize(vec3(r.xy,abs(r.z))-${vecGL(AUGE_M)});float a=dot(v,${vecGL(AUGE_A)}),o=dot(v,${vecGL(AUGE_O)}),i=length(vec2(a*.92,o));vec3 ir=uIris*(.55+.7*nse(vec3(atan(o,a)*9.,i*9.,1.)))*mix(1.25,.45,smoothstep(.2,.7,i));float pu=smoothstep(1.12,.88,length(vec2(a/.4,o/.19)));c=mix(ir,vec3(.004,.003,.004),pu);c=mix(c,mix(vec3(.028,.018,.015),vec3(.4,.34,.3),smoothstep(.86,1.,abs(a))*.6),smoothstep(.72,.8,i));c*=mix(.35,1.,smoothstep(.62,.2,o));gRau=.06;gSchein=0.;
         vec3 vd=normalize(vViewPosition),hn=normalize(vd+normalize((viewMatrix*vec4(.25,.95,.15,0.)).xyz)*.75);gLicht=vec3(1.,.98,.94)*smoothstep(.1,.4,abs(dot(fn,vd)))*(smoothstep(.985,.992,dot(fn*(dot(fn,vd)<0.?-1.:1.),hn))*.95+.06*smoothstep(.75,1.,dot(fn,hn)));}
-      else if(z<4.5){c=uHalfter*(.86+.2*sin((vR.x+vR.y)*300.)*smoothstep(.004,.001,fern));gRau=.75;gSchein=.4;}
-      else if(z<5.5){c=vec3(.14,.055,.025)*(.85+.3*fbm(r*30.));gRau=.4;gSchein=.6;}
-      else if(z<6.5){c=hell<.5?mix(uDecke*.45,vec3(.9,.75,.4),.35):uDecke*(.92+.08*sin((r.x+r.y)*120.)*sin((r.x-r.y)*120.));gRau=.95;gSchein=.4;}
-      else if(z<7.5){c=vec3(.7);gRau=.25;gSchein=1.;}
       else if(z<10.5){c=uHalfter;gRau=.6;}
       else if(z<13.5){c=mix(vec3(.02,.007,.007),vec3(.27,.1,.095),smoothstep(.3,1.15,hell))*(.85+.3*nse(r*80.));gRau=.3;gSchein=0.;}
       else if(z<14.5){float a=vHaar.x*2.,k=vHaar.w*26.+floor(fract(a)*2.)*.5,q=abs(fract(k+abs(fract(a)-.5)*1.1)-.5)*2.,sc=smoothstep(.45,.12,fwidth(vHaar.w)*26.+fwidth(vHaar.x)*1.6);q=mix(.55,q,sc);c=uMaehne*hell*mix(mix(.42,.7,smoothstep(.1,.6,uMaehne.g)),1.03,smoothstep(.05,.6,q))*(.84+.3*nse(vec3(vHaar.x*90.,vHaar.w*20.+q*2.,1.)));gHoch=smoothstep(0.,.7,q)*.012*sc;gRau=.55;gSpek=.5;gSchein=.8;}
