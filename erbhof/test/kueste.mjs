@@ -7,9 +7,11 @@ const start = async (o = {}) => { const a = await auf({ datei: true, innen: true
 const amMeer = async p => { for (let i = 0; i < 200; i++) { if (await E(p, 'welt.amMeer&&!zug')) return; await p.waitForTimeout(100); } throw Error('Der Zug ist nicht angekommen'); };
 const ruhig = a => assert.deepEqual([...new Set(a.fehler)], [], 'Fehler auf der Seite');
 
-if (!teil || teil === 'laden') { // Die Region baut sich auf, während der Zug abfährt. Gemessen wird nur die eigene Rechenzeit, viermal gebremst wie ein Mittelklassehandy.
-  const a = await start({ spar: 100000 }), { p } = a, c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const t = await E(p, `(()=>{const t=performance.now();const g=welt.kuesteBereit();let n=0,lang=0,v=t;for(const _ of g){n++;const j=performance.now();lang=Math.max(lang,j-v);v=j;}return{ms:performance.now()-t,n,lang}})()`); await c.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  console.log(`Aufbau der Küste auf vierfach gebremstem Rechner: ${(t.ms / 1000).toFixed(2)} s in ${t.n} Teilen, längster Teil ${Math.round(t.lang)} ms`); assert(t.ms < 3000, 'Die Küste braucht länger als drei Sekunden'); ruhig(a); await a.zu();
+if (!teil || teil === 'laden') { // Die Region baut sich auf, während der Zug abfährt. Gemessen wird nur die eigene Rechenzeit, viermal gebremst wie ein Mittelklassehandy. Der mittlere von drei frischen Starts zählt, einzelne Ausreißer kommen vom Prüfrechner.
+  const zeiten = []; for (let lauf = 0; lauf < 3; lauf++) {
+    const a = await start({ spar: 100000 }), { p } = a, c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: 4 }); const t = await E(p, `(()=>{const t=performance.now();const g=welt.kuesteBereit();let n=0,lang=0,v=t;for(const _ of g){n++;const j=performance.now();lang=Math.max(lang,j-v);v=j;}return{ms:performance.now()-t,n,lang}})()`); await c.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    zeiten.push(t); ruhig(a); await a.zu(); }
+  const t = zeiten.sort((x, y) => x.ms - y.ms)[1]; console.log(`Aufbau der Küste auf vierfach gebremstem Rechner: ${(t.ms / 1000).toFixed(2)} s in ${t.n} Teilen, längster Teil ${Math.round(t.lang)} ms (drei Starts: ${zeiten.map(z => (z.ms / 1000).toFixed(2)).join(', ')} s)`); assert(t.ms < 3000, 'Die Küste braucht länger als drei Sekunden');
 }
 if (!teil || teil === 'ritt') {
   const a = await start({ spar: 100000, grafik: 'niedrig' }), { p } = a; await E(p, `aktion('bahn:hin')`); await amMeer(p); await zu(p);

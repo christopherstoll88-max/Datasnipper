@@ -61,18 +61,22 @@ function kBodenArt(x: number, z: number): Bodenart {
 
 /** Wie dicht hier Strandhafer steht, 0 bis 1, und ob dahinter Marschwiese beginnt. */
 function kBewuchs(x: number, z: number, y = kHoehe(x, z)): [number, number] {
-  const u = x - KU, q = z - kLin(x); if (q < 14 || u > 790) return [0, 0]; const n = kHuegel(x * .1 + 3, z * .1), m = kWolken(x * .23, z * .23), wiese = u < 74 || u > 735 ? weich(17, 24, q) * weich(3, 0, u > 735 && q < 22 ? 4 : 0) : weich(66, 72, q);
-  let frei = weich(.7, 2, Math.abs(q - duenenweg(u))); if (q < 44) for (const g of DUENENGASSEN) if (Math.abs(u - g) < 4) frei = Math.min(frei, weich(.8, 2.4, Math.abs(u - g))); if (u < 74) { frei = Math.min(frei, weich(9.5, 11, Math.hypot((x - KSTATION[0]) * .8, z - 49))); if (q < 40 && u < 34) frei = 0; if (Math.abs(u - 60) < 8) for (let i = 1; i < 4; i++) frei = Math.min(frei, weich(.95, 1.9, strecke(x, z, ...KUESTENWEGE[0].p[i], ...KUESTENWEGE[0].p[i + 1])));
-    const hf = KUESTENWEGE.find(w => w.id === 'khafen')!.p; if (u < 52) for (let i = 1; i < hf.length; i++) frei = Math.min(frei, weich(1.35, 2.2, strecke(x, z, ...hf[i - 1], ...hf[i])));
-    if (x < KPRELL[0] + 2 && Math.abs(z - KPRELL[1]) < 34) for (let s = 0; s < KG_L; s += 8) { const a = kGleis(s), b = kGleis(s + 8); frei = Math.min(frei, weich(.75, 1.5, strecke(x, z, a[0], a[2], b[0], b[2]))); } }
-  if (Math.hypot(x - TURM_ORT[0], z - TURM_ORT[1]) < 7) frei = 0; if (SEE_TIEF(x, z)) frei = 0; const halm = klemm(weich(1.15, 2, y) * .95 + weich(.42, .6, n) * .7, 0, 1) * weich(.3, .52, m * .6 + n * .4) * weich(15, 22, q) * (1 - wiese); return [Math.max(halm, wiese * .8) * frei, wiese];
+  const u = x - KU, q = z - kLin(x); if (q < 14 || u > 790) return [0, 0]; const wiese = u < 74 || u > 735 ? weich(17, 24, q) * weich(3, 0, u > 735 && q < 22 ? 4 : 0) : weich(66, 72, q);
+  if (SEE_TIEF(x, z) || q < 40 && u < 34 || u > 735 && Math.hypot(x - TURM_ORT[0], z - TURM_ORT[1]) < 7) return [0, wiese];
+  let frei = q < 60 ? weich(.7, 2, Math.abs(q - duenenweg(u))) : 1; if (q < 44) for (const g of DUENENGASSEN) if (Math.abs(u - g) < 4) frei = Math.min(frei, weich(.8, 2.4, Math.abs(u - g)));
+  if (u < 74) {
+    frei = Math.min(frei, weich(9.5, 11, Math.hypot((x - KSTATION[0]) * .8, z - 49))); if (Math.abs(u - 60) < 8) for (let i = 1; i < 4; i++) frei = Math.min(frei, weich(.95, 1.9, strecke(x, z, ...KBOHLEN[i], ...KBOHLEN[i + 1])));
+    if (u < 52 && frei > 0) for (let i = 1; i < KPFLASTER.length; i++) frei = Math.min(frei, weich(1.35, 2.2, strecke(x, z, ...KPFLASTER[i - 1], ...KPFLASTER[i])));
+    if (frei > 0 && x < KPRELL[0] + 2 && Math.abs(z - KPRELL[1]) < 34) { if (!kSchienen.length) for (let s = 0; s <= KG_L; s += 8) { const g = kGleis(s); kSchienen.push([g[0], g[2]]); } for (let i = 1; i < kSchienen.length; i++) frei = Math.min(frei, weich(.75, 1.5, strecke(x, z, ...kSchienen[i - 1], ...kSchienen[i]))); }
+  }
+  if (frei <= 0) return [0, wiese]; let halm = 0; if (wiese < 1) { const n = kHuegel(x * .1 + 3, z * .1), m = kWolken(x * .23, z * .23); halm = klemm(weich(1.15, 2, y) * .95 + weich(.42, .6, n) * .7, 0, 1) * weich(.3, .52, m * .6 + n * .4) * weich(15, 22, q) * (1 - wiese); } return [Math.max(halm, wiese * .8) * frei, wiese];
 }
 /** Bett des Priels: Dort wächst nichts. */
 const SEE_TIEF = (x: number, z: number): boolean => { const q = z - kLin(x); return q < 66 && Math.abs(x - prielX(q)) < 5.4; };
 /** Wie sehr hier Pflaster liegt: Kai, Mole, Hafenstraße, Bahnsteig und der Hof um den Turm. */
-const KPFLASTER = KUESTENWEGE.find(w => w.id === 'khafen')!.p, KTURMWEG = KUESTENWEGE.find(w => w.id === 'kturm')!.p;
+const KPFLASTER = KUESTENWEGE.find(w => w.id === 'khafen')!.p, KTURMWEG = KUESTENWEGE.find(w => w.id === 'kturm')!.p, KBOHLEN = KUESTENWEGE.find(w => w.id === 'kstrand')!.p, kSchienen: Ort[] = [];
 function kPflaster(x: number, z: number): number {
-  const u = x - KU, q = z - kLin(x); if (u > 735) { let d = Math.hypot(x - TURM_ORT[0], z - TURM_ORT[1]) - 6; for (let i = 0; i < KTURMWEG.length - 1; i++) d = Math.min(d, strecke(x, z, ...KTURMWEG[i], ...KTURMWEG[i + 1]) - .6); return weich(.7, -.5, d); } if (u > 74) return 0;
+  const u = x - KU, q = z - kLin(x); if (u > 735) { let d = Math.hypot(x - TURM_ORT[0], z - TURM_ORT[1]) - 6; for (let i = 0; i < KTURMWEG.length - 1; i++) d = Math.min(d, strecke(x, z, ...KTURMWEG[i], ...KTURMWEG[i + 1]) - .6); return weich(.7, -.5, d); } if (u > 74 || q > 70) return 0;
   let d = Math.max(Math.abs(x - KSTATION[0] - 1) - 8.6, Math.abs(z - 48) - 1.6); for (let i = 0; i < KPFLASTER.length - 1; i++) d = Math.min(d, strecke(x, z, ...KPFLASTER[i], ...KPFLASTER[i + 1]) - 1.5); d = Math.min(d, Math.max(u - 30, KAI - q, q - KAI - 13)); if (u >= MOLE[0] - .3 && u <= MOLE[1] + .4 && q > MOLE_ENDE) d = Math.min(d, q - KAI); return weich(.7, -.5, d);
 }
 class Kuestenkarte implements TeppichKarte {
