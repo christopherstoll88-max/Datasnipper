@@ -304,7 +304,7 @@ Fertig, wenn:
 Geprüft am 25.12.2026:
 
 - Erfüllt: Auf einem vierfach gebremsten Rechner steht die Küste nach 2,3 Sekunden
-- Erfüllt: Im schnellsten Tempo dauert der Ritt bei Flut 3 Minuten 4 und bei Ebbe 3 Minuten 19
+- Erfüllt: Im schnellsten Tempo dauert der Ritt bei Flut 3 Minuten und bei Ebbe 3 Minuten 12
 - Erfüllt: Rechner und Handy am selben Server: Beide Reiterinnen sind am Strand und sehen einander
 
 ![Die Küste](roadmap/paare/s9.jpg)

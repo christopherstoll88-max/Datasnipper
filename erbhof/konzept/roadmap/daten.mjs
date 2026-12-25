@@ -53,7 +53,7 @@ export const SCHRITTE = [
     ziel: 'Die Kleinbahn fährt weiter als bisher: Am Ende der Strecke liegt das Meer.',
     inhalt: ['Neue Region mit Strand, Dünen, Leuchtturm, Fischerhafen und Watt', 'Ebbe und Flut verändern, wo man reiten kann', 'Wellen, Gischt an den Pferdebeinen, nasser Sand mit Spuren', 'Möwen, Robben, Strandhafer und Sturmhimmel', 'Bahnhof mit Pferdewagen als Verbindung zum Tal'],
     fertig: ['Die Region lädt auf dem Handy in höchstens drei Sekunden', 'Ein Ritt am Wasser entlang dauert vom Bahnhof zum Leuchtturm mindestens zwei Minuten', 'Zwei Höfe treffen sich am Strand'], braucht: [1, 2],
-    erledigt: '25.12.2026', geprueft: [[true, 'Auf einem vierfach gebremsten Rechner steht die Küste nach 2,3 Sekunden'], [true, 'Im schnellsten Tempo dauert der Ritt bei Flut 3 Minuten 4 und bei Ebbe 3 Minuten 19'], [true, 'Rechner und Handy am selben Server: Beide Reiterinnen sind am Strand und sehen einander']],
+    erledigt: '25.12.2026', geprueft: [[true, 'Auf einem vierfach gebremsten Rechner steht die Küste nach 2,3 Sekunden'], [true, 'Im schnellsten Tempo dauert der Ritt bei Flut 3 Minuten und bei Ebbe 3 Minuten 12'], [true, 'Rechner und Handy am selben Server: Beide Reiterinnen sind am Strand und sehen einander']],
     bilder: [['saum', 'Ausritt am Wassersaum'], ['handy', 'Strand, Dünen und Karte am Handy'], ['bahnhof', 'Bahnhof Möwenhörn mit Pferdewagen'], ['hafen', 'Fischerhafen'], ['robben', 'Robben auf der Sandbank'], ['duenen', 'Dünen mit Strandhafer'], ['turm', 'Leuchtturm'], ['sturm', 'Gewitter über dem Strand']] },
   { nr: 10, art: 'Spiel', zeit: 'Februar und März 2028', titel: 'Wanderritte', sym: 'koffer',
     ziel: 'Mit gepackten Satteltaschen mehrere Tage unterwegs sein.',
