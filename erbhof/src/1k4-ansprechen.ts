@@ -39,9 +39,9 @@ function dorfGespraech(s: Spielstand, id: string, zahl = 3): DorfZeile[] {
 const dorfDa = (s: Spielstand, id: string, noch = 0) => dorfBekannt(s, id) && dorfLage(s, id).art !== 'daheim' && dorfLage(s, id, Math.min(1318, s.min + noch)).art !== 'daheim';
 /** Was noch niemand über ein Pferd weiß. */
 const tippOffen = (s: Spielstand) => s.pferde.flatMap(p => (Object.keys(TIPPSATZ) as Exclude<Vorliebe, 'bah'>[]).filter(v => !weiss(p, v)).map(v => [p.id, v] as [string, Exclude<Vorliebe, 'bah'>]));
-/** Sucht aus, worum jemand heute bittet. An einem von vier Tagen ist es ein Tipp, sofern es noch etwas zu wissen gibt. */
+/** Sucht aus, worum jemand heute bittet: reihum, damit sich nichts am nächsten Tag wiederholt. An einem von vier Tagen ist es ein Tipp, sofern es noch etwas zu wissen gibt. */
 function gefallenWahl(s: Spielstand, id: string): DorfTag {
-  const o = tippOffen(s), l = DORFGEFALLEN[id], ab = tagWurf(s.tag, id + 'gefallen', l.length); if (o.length && tagWurf(s.tag, id + 'tipp', 4) === 0) { const [p, v] = o[tagWurf(s.tag, id + 'was', o.length)]; return { a: -1, s: 0, p, v }; }
+  const o = tippOffen(s), l = DORFGEFALLEN[id], ab = s.tag + tagWurf(0, id + 'gefallen', l.length); if (o.length && tagWurf(s.tag, id + 'tipp', 4) === 0) { const [p, v] = o[tagWurf(s.tag, id + 'was', o.length)]; return { a: -1, s: 0, p, v }; }
   for (let i = 0; i < l.length; i++) { const a = (ab + i) % l.length, g = l[a]; if (g.art !== 'bringen') return { a, s: 0 }; if (dorfDa(s, g.an, 60)) return { a, s: 0, an: g.an }; } return { a: l.length - 1, s: 0 };
 }
 /** Der Tipp in Worten. Bleiben nur noch zwei ähnliche Möglichkeiten, legt sich die Person fest. */

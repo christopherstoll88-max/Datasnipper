@@ -63,7 +63,7 @@ function motivZu(was: string, w: number, h: number, s: Spielstand): HTMLCanvasEl
   const [art, ...r] = was.split(':'), id = r.join(':'), alle = () => [...s.pferde, ...s.markt, ...s.angebote.map(a => a.pferd)].find(p => p.id === id);
   switch (art) {
     case 'kopf': case 'ganz': case 'freikopf': case 'freiganz': { const p = alle(); return p ? motivPferd(pferdBild(p), w, h, art.endsWith('kopf') ? 'kopf' : 'ganz', art[0] === 'f') : null; } case 'zeug': return zeugMotiv(id, w, h); case 'anprobe': { const p = pferd(s, r[0]); return p ? motivPferd(anprobe(p, r[1]), w, h, 'ganz', true) : null; } case 'frisur': { const p = pferd(s, r[0]); return p ? motivPferd({ ...anprobe(p, 'h_hof'), frisur: r[1] as Frisur }, w, h) : null; }
-    case 'figur': return motivFigur(id, w, h, s); case 'ich': return motivIch(id, w, h, s); case 'bau': return motivBau(id, w, h, s); case 'mensch': return motivKopf(id, w, h, s);
+    case 'figur': return motivFigur(id, w, h, s); case 'ich': return motivIch(id, w, h, s); case 'bau': return motivBau(id, w, h, s); case 'mensch': return motivKopf(r[0], w, h, s, (r[1] as Miene) || 'ruhig');
     case 'kraft': { const k = s.personal.concat(s.bewerber).find(x => x.id === id); return k ? motivMensch(kraftBild(k), w, h) : null; } case 'kind': return motivMensch(kindBild(id), w, h); case 'hof': { const k = netz.tal.hoefe.find(x => x.id === id); return k ? motivMensch(kartenBild(k.bild), w, h) : null; }
     case 'handel': { const p = netz.tal.markt.find(x => x.id === id)?.pferd; return p ? motivPferd({ ...pferdBild(p), id: 'x' }, w, h, 'ganz') : null; } case 'rang': { const p = netz.tal.rang.pferde[+id]?.pferd; return p ? motivPferd({ ...pferdBild(p as unknown as Pferd), id: 'x' }, w, h) : null; }
     case 'hengst': { const v = deckhengste(s)[+id], f = v && FARBEN[farbName(v.gene)]; return v ? motivPferd(pferdBild({ fell: f[0], maehne: f[1], rasse: v.rasse, name: v.name, id: v.name, ...(v.zeichen ? { zeichen: v.zeichen } : {}) }), w, h, 'ganz') : null; } case 'farbe': return motivPferd(pferdBild({ fell: FARBEN[id][0], maehne: FARBEN[id][1], id: 'f' }), w, h, 'ganz');
@@ -96,7 +96,7 @@ function gleiche(a: Node, n: Node) {
 
 // ---------------------------------------------------------------- Blätter
 
-type BlattArt = 'pferd' | 'bau' | 'bauen' | 'brett' | 'reiten' | 'pferde' | 'dorf' | 'tal' | 'hof' | 'menue' | 'ziele' | 'gast' | 'parcours' | 'kurs';
+type BlattArt = 'pferd' | 'bau' | 'bauen' | 'brett' | 'reiten' | 'pferde' | 'dorf' | 'tal' | 'hof' | 'menue' | 'ziele' | 'gast' | 'parcours' | 'kurs' | 'leute';
 type Blatt = { art: BlattArt; id?: string } | null;
 interface BlattHtml { titel: string; kopf?: string; html: string }
 
@@ -161,6 +161,6 @@ function blattHtml(s: Spielstand, bl: NonNullable<Blatt>, wahl: Record<string, s
   switch (bl.art) {
     case 'pferd': { const p = pferd(s, bl.id!); return p ? pferdBlatt(s, p, wahl) : { titel: '', html: '' }; } case 'bau': { const b = s.bauten.find(x => x.id === bl.id); return b ? bauBlatt(s, b) : { titel: '', html: '' }; }
     case 'bauen': return bauenBlatt(s, wahl); case 'gast': return gastBlatt(s, bl.id!); case 'ziele': return zieleBlatt(s); case 'brett': return brettBlatt(s, wahl); case 'reiten': return reitenBlatt(s, wahl); case 'pferde': return pferdeBlatt(s, wahl); case 'dorf': return dorfBlatt(s, wahl);
-    case 'tal': return talBlatt(s, wahl); case 'hof': return hofBlatt(s, bl.id!); case 'menue': return menueBlatt(s, wahl); case 'parcours': return parcoursBlatt(s, wahl); case 'kurs': return kursBlatt(s, bl.id!, wahl, s.ritt && pferd(s, s.ritt.p));
+    case 'tal': return talBlatt(s, wahl); case 'leute': return leuteBlatt(s, bl.id!, wahl); case 'hof': return hofBlatt(s, bl.id!); case 'menue': return menueBlatt(s, wahl); case 'parcours': return parcoursBlatt(s, wahl); case 'kurs': return kursBlatt(s, bl.id!, wahl, s.ritt && pferd(s, s.ritt.p));
   }
 }
