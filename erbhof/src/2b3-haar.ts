@@ -1,7 +1,7 @@
 // Langhaar: Mähne, Schopf, Schweif und Behang aus breiten Bahnen, die das Fell im Shader in Strähnen teilt. Dazu Zöpfe, Turnierknoten und Stehmähne.
 // Bahnen liegen in mehreren Lagen übereinander. Jeder Punkt kennt u (Meter quer zum Haar), t (Wurzel 0, Spitze 1), eine Zufallszahl und l (Meter ab der Wurzel).
 
-/** Zonen: 0 Fell, 1 Langhaar, 2 Huf, 3 Auge, 4 Halfter, 5 Leder, 6 Decke, 7 Metall, 10 Band, 11 Lid, 12 Behang, 13 Maul innen, 14 Zopf, 15 Wimper, 16 Zahn, 17 heller Rand der Stehmähne, 18 Ohr */
+/** Zonen: 0 Fell, 1 Langhaar, 2 Huf, 3 Auge, 10 Band in der Farbe des Halfters, 11 Lid, 12 Behang, 13 Maul innen, 14 Zopf, 15 Wimper, 16 Zahn, 17 heller Rand der Stehmähne, 18 Ohr */
 interface Teil { p: number[]; ur: number[]; n: number[]; art: number[]; haar: number[]; si: number[]; sw: number[]; i: number[]; gr: number[] }
 const teil = (): Teil => ({ p: [], ur: [], n: [], art: [], haar: [], si: [], sw: [], i: [], gr: [] });
 /** Zusatz je Punkt: lid Drehwinkel beim Schließen, winter nur im Winterfell sichtbar, gr Gruppe (1 Ohr, 2 Auge), ur Lage in der Grundform. */

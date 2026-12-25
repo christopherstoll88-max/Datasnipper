@@ -4,7 +4,7 @@
 
 const PFERD_MASS = .5;
 type Frisur = 'offen' | 'geflochten' | 'gedreht' | 'steh';
-interface PferdBild { fell: string; maehne: string; blesse: boolean; socken: boolean; halfter: string; groesse?: number; rasse?: string; id?: string; name?: string; zeichen?: Abzeichen; frisur?: Frisur; alter?: number; fohlen?: number }
+interface PferdBild { fell: string; maehne: string; blesse: boolean; socken: boolean; halfter: string; groesse?: number; rasse?: string; id?: string; name?: string; zeichen?: Abzeichen; frisur?: Frisur; alter?: number; fohlen?: number; zeug?: Partial<Record<Zeugart, ZeugTeil>> }
 
 // Knochen: [Elternteil, Drehpunkt] der Grundform. Je Rasse und Alter gilt PferdFigur.gelenk.
 const PK: [number, V3][] = [[-1, [0, 1.2, 0]], [0, [.46, 1.36, 0]], [1, [.75, 1.63, 0]], [2, [.99, 1.93, 0]], [0, [-.85, 1.45, 0]], [4, [-1.0, 1.16, 0]], [5, [-1.02, .82, 0]],
@@ -149,11 +149,6 @@ function schlauch(h: HautNetz, ringe: [V3, number, number?][], n: number, zone: 
 
 /** Netzdichte: 0 einfach, 1 normal, 2 für nahe Bilder, 3 für weit weg. */
 type Detail = 0 | 1 | 2 | 3;
-/** Riemen, der auf der Oberfläche liegt: Punkte werden auf das Pferd geschoben. */
-function riemen(h: Teil, form: Koerper, w: (p: V3) => Gewicht, pkt: V3[], b: number, zone: number, plus = .008, fein = 5) {
-  const P3 = new THREE.CatmullRomCurve3(pkt.map(p => new THREE.Vector3(...p))).getPoints((pkt.length - 1) * fein).map(v => form.auf([v.x, v.y, v.z], plus));
-  bahn(h, P3.map((p, i) => { const a = P3[Math.max(0, i - 1)], c = P3[Math.min(P3.length - 1, i + 1)], t = normV([c[0] - a[0], c[1] - a[1], c[2] - a[2]]), n = form.n(...p), s = normV([t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]]), g = w(p); return [{ p: plusV(plusV(p, s, -b), n, -.006), n: normV(plusV(n, s, -.8)), w: g }, { p: plusV(p, s, -b * .7), n, w: g }, { p: plusV(p, s, b * .7), n, w: g }, { p: plusV(plusV(p, s, b), n, -.006), n: normV(plusV(n, s, .8)), w: g }]; }), zone);
-}
 /** Auge in der Grundform: Mitte, Halbmesser, Achse vom inneren zum äußeren Winkel, oben, nach außen. Der Shader rechnet mit denselben Zahlen. */
 const AUGE_M = kopfP(.152, .032, .0695), AUGE_RP = .0405, AUGE_A: V3 = normV([.84, -.476, -.24]), AUGE_N: V3 = normV([.158, -.215, .98]), AUGE_O: V3 = normV([AUGE_N[1] * AUGE_A[2] - AUGE_N[2] * AUGE_A[1], AUGE_N[2] * AUGE_A[0] - AUGE_N[0] * AUGE_A[2], AUGE_N[0] * AUGE_A[1] - AUGE_N[1] * AUGE_A[0]]);
 /** Nüster in Kopfmaßen (s, h, z). */
@@ -211,27 +206,6 @@ function koerperKern(d: Detail): Kern {
   } else { const m = pferdForm.raster(MASSE[d]); if (d < 2) rundeMaul(m); for (let i = 0; i < m.p.length; i += 3) { const p: V3 = [m.p[i], m.p[i + 1], m.p[i + 2]]; punktT(h, p, [m.n[i], m.n[i + 1], m.n[i + 2]], 0, 1, gewichtP(p)); } for (const v of m.i) h.i.push(v); kopfTeile(h, d); hufe(h, d); }
   k = kernAus(h); pferdKern.set(d, k); return k;
 }
-const zeugKern = new Map<string, Kern>();
-/** Halfter und Sattelzeug auf der Grundform. */
-function zeug(was: 'halfter' | 'sattel', d: Detail): Kern {
-  const zl = d === 3 ? 0 : d, key = was + zl; let k = zeugKern.get(key); if (k) return k; const a = teil(), nur = (p: V3): Gewicht => p[0] > .98 ? [[3, 1]] : gewichtP(p), f = zl === 2 ? 5 : zl ? 3 : 2;
-  const ring = (s: number, oben: number, unten: number, b: number): V3[] => Array.from({ length: 11 }, (_, i) => { const w = i / 10 * Math.PI * 2, c = Math.cos(w); return kopfP(s + (c < 0 ? .02 * c : 0), c > 0 ? c * oben : c * unten, Math.sin(w) * b); }), metall = (m: V3, r: number, s: number) => bahn(a, Array.from({ length: zl === 2 ? 11 : 7 }, (_, i, ) => { const w = i / (zl === 2 ? 10 : 6) * Math.PI * 2; return Array.from({ length: 5 }, (_, j): BahnPunkt => { const q = j / 4 * Math.PI * 2, n: V3 = [Math.sin(w) * Math.cos(q), Math.cos(w) * Math.cos(q), Math.sin(q) * s]; return { p: plusV(plusV(m, [Math.sin(w), Math.cos(w), 0], r), n, .0055), n, w: [[3, 1]] }; }); }), 7);
-  if (was === 'halfter') { riemen(a, pferdForm, nur, ring(.385, .09, .12, .09), .014, 4, .008, f); for (const s of [1, -1]) { riemen(a, pferdForm, nur, [kopfP(.375, -.02, s * .08), kopfP(.28, -.03, s * .1), kopfP(.14, -.05, s * .12), kopfP(.04, -.02, s * .11), [.985, 2.045, s * .07]], .012, 4, .008, f); riemen(a, pferdForm, nur, [kopfP(.27, -.03, s * .1), kopfP(.26, -.12, s * .08), kopfP(.25, -.19, 0)], .012, 4, .008, f); metall(kopfP(.38, -.025, s * .083), .014, s); } riemen(a, pferdForm, nur, [[.985, 2.045, .07], [.965, 2.075, 0], [.985, 2.045, -.07]], .013, 4, .008, f); }
-  else {
-    const rumpf: Gewicht = [[0, 1]], RU = new PferdForm([RUMPF], [MUSKELN[0], MUSKELN[3], MUSKELN[5]]), dn = zl === 2 ? [10, 18] : zl ? [7, 12] : [5, 8];
-    bahn(a, Array.from({ length: dn[0] + 1 }, (_, i) => { const x = .33 - i / dn[0] * .66; let p: V3 = [x, 1.7, 0]; p = RU.auf(p, .016); const l: BahnPunkt[] = [], r: BahnPunkt[] = [], halb = dn[1] / 2, tief = .56 * (1 - .12 * Math.abs(i / dn[0] * 2 - 1) ** 4), rand = i === 0 || i === dn[0]; for (let j = 0; j <= halb; j++) { const n = RU.n(...p, .015); if (j) { const g = normV(plusV([0, -1, 0], n, n[1])); let q = plusV(p, normV([0, g[1] - (j === 1 ? 0 : 0), g[2] + (j === 1 ? .9 : .1)]), tief / halb); q = RU.auf([x, q[1], q[2]], .016); p = [x, q[1], q[2]]; } const hell = rand || j === halb ? .1 : 1; l.push({ p, n, w: rumpf, hell }); if (j) r.unshift({ p: [p[0], p[1], -p[2]], n: [n[0], n[1], -n[2]], w: rumpf, hell }); } return [...r, ...l]; }), 6);
-    // Sitz: tief in der Mitte, vorn der Zwiesel, hinten der Kranz. Eine Fläche, die an den Seiten bis unter das Sattelblatt läuft.
-    const si = zl === 2 ? [16, 12] : zl ? [10, 8] : [7, 6], sitzH = (t: number) => pferdKurve([[0, .062], [.1, .088], [.24, .066], [.48, .04], [.7, .056], [.88, .098], [.97, .112], [1, .07]], t), sitzB = (t: number) => pferdKurve([[0, .03], [.1, .06], [.35, .092], [.7, .135], [.9, .145], [1, .1]], t); for (const unten of [0, 1]) bahn(a, Array.from({ length: si[0] + 1 }, (_, i) => { const t = i / si[0], x = .235 - t * .46, o = RU.auf([x, 1.7, 0], 0)[1]; return Array.from({ length: si[1] + 1 }, (_, j): BahnPunkt => { const w = j / si[1] * 2 - 1, z = w * (sitzB(t) + (unten ? .035 : .012 * (1 - Math.abs(w)))), q = RU.auf([x, o - Math.abs(z) * .25, z], .02), rund = 1 - Math.abs(w) ** 2.6, e: V3 = unten ? [q[0], q[1] + .012, q[2]] : [x, misch(q[1], o + sitzH(t), rund), z]; return { p: e, n: normV([.5 * (sitzH(Math.min(1, t + .04)) - sitzH(Math.max(0, t - .04))) / .0368 * rund, 1, w * 1.1 * Math.abs(w)]), w: rumpf, hell: unten ? .75 : 1.05 }; }); }), 5);
-    const gurt = (i: number): V3 => { const w = Math.PI * .5 - i / 12 * Math.PI * 2; return [.24, 1.2 + Math.sin(w) * .45, Math.cos(w) * .36]; }; riemen(a, RU, () => rumpf, Array.from({ length: 13 }, (_, i) => gurt(i)), .03, 5, .02, zl === 2 ? 3 : 2);
-    for (const s of [1, -1]) {
-      riemen(a, RU, () => rumpf, [[.1, 1.44, s * .3], [.1, 1.3, s * .36], [.1, 1.12, s * .4], [.1, 1.05, s * .4]], .013, 5, .066, f); bahn(a, Array.from({ length: zl ? 13 : 9 }, (_, i) => { const w = i / (zl ? 12 : 8) * Math.PI * 2, m: V3 = [.1 + Math.sin(w) * .055, .99 + Math.cos(w) * .075 * (Math.cos(w) < 0 ? .8 : 1), s * .375]; return Array.from({ length: 5 }, (_, j): BahnPunkt => { const q = j / 5 * Math.PI * 2, n: V3 = [Math.sin(w) * Math.cos(q), Math.cos(w) * Math.cos(q), Math.sin(q)]; return { p: plusV(m, n, .009), n, w: rumpf }; }); }), 7, 1, true);
-      const bl = zl ? [8, 6] : [4, 4]; bahn(a, Array.from({ length: bl[0] + 1 }, (_, i) => { const t = i / bl[0], y = 1.565 - t * .5, br = (.12 + .045 * Math.sin(t * Math.PI * .8)) * (i === bl[0] ? .62 : 1), mx = .03 + t * .07; return Array.from({ length: bl[1] + 1 }, (_, j): BahnPunkt => { const w = j / bl[1] * 2 - 1, p = RU.auf([mx + w * br, y, s * (.11 + t * .25)], .036 - Math.abs(w) ** 6 * .012 - (i === bl[0] ? .01 : 0)); return { p, n: RU.n(...p), w: rumpf, hell: Math.abs(w) > .99 ? .8 : 1 }; }); }), 5);
-      riemen(a, pferdForm, nur, [kopfP(.47, -.01, s * .07), kopfP(.33, -.02, s * .09), kopfP(.15, -.055, s * .12), kopfP(.04, -.02, s * .11), [.985, 2.045, s * .06]], .01, 5, .012, f); metall(kopfP(.485, -.012, s * .066), .022, s);
-    }
-    riemen(a, pferdForm, nur, ring(.41, .085, .11, .08), .012, 5, .012, f); riemen(a, pferdForm, nur, [kopfP(.035, -.02, .11), kopfP(.04, .04, .1), kopfP(.045, .1, .05), kopfP(.045, .11, 0), kopfP(.045, .1, -.05), kopfP(.04, .04, -.1), kopfP(.035, -.02, -.11)], .012, 5, .013, f); riemen(a, pferdForm, nur, [[.985, 2.045, .07], [.965, 2.075, 0], [.985, 2.045, -.07]], .012, 5, .01, f);
-  }
-  k = kernAus(a); zeugKern.set(key, k); return k;
-}
 
 // ---------------------------------------------------------------- Vom Grundkörper zum einzelnen Pferd
 
@@ -246,17 +220,17 @@ function packe3(l: { p: ArrayLike<number>; n: ArrayLike<number>; ur: ArrayLike<n
   for (const t of l) { const c = t.p.length / 3; p.set(t.p as number[], o * 3); for (let i = 0; i < c; i++) { const a = i * 3, d = i * 4, e = (o + i) * 4, x = t.n[a], y = t.n[a + 1], w = t.n[a + 2], h = 127 / (Math.sqrt(x * x + y * y + w * w) || 1); n[e] = x * h; n[e + 1] = y * h; n[e + 2] = w * h; for (let k = 0; k < 3; k++) ur[e + k] = klemm(t.ur[a + k] / 2.5, -1, 1) * 32767; art[e] = t.art[d]; art[e + 1] = b(t.art[d + 1] / 2); art[e + 2] = b(t.art[d + 2] / 2); art[e + 3] = b(t.art[d + 3]); haar[e] = b(t.haar[d]); haar[e + 1] = b(t.haar[d + 1]); haar[e + 2] = b(t.haar[d + 2]); haar[e + 3] = b(t.haar[d + 3] / 1.4); let rest = 255; for (let k = 3; k >= 0; k--) { si[e + k] = t.si[d + k]; const g = k ? Math.min(rest, Math.round(t.sw[d + k] * 255)) : rest; sw[e + k] = g; rest -= g; } } for (let i = 0; i < t.i.length; i++) idx[q++] = t.i[i] + o; o += c; }
   const g = new THREE.BufferGeometry(), A = (k: string, f: THREE.TypedArray, s: number, no = false) => g.setAttribute(k, new THREE.BufferAttribute(f, s, no)); A('position', p, 3); A('normal', n, 4, true); A('ur', ur, 4, true); A('art', art, 4); A('haar', haar, 4, true); A('skinIndex', si, 4); A('skinWeight', sw, 4, true); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
 }
-interface PferdNetze { koerper: THREE.BufferGeometry; halfter: THREE.BufferGeometry; sattel: THREE.BufferGeometry; gelenk: V3[]; bau: Koerperbau; sitz: V3; auge: V3; nuester: V3; gebiss: V3; D: Verformung }
+interface PferdNetze { koerper: THREE.BufferGeometry; gelenk: V3[]; bau: Koerperbau; auge: V3; nuester: V3; D: Verformung }
 const pferdNetze = new Map<string, PferdNetze>(), pferdKenn3 = (b: PferdBild) => [b.rasse && RASSE_BAU[b.rasse] ? b.rasse : '', reifeVon(b), frisurVon(b)].join();
 /** Netze für Rasse, Alter und Frisur in einer Dichte. Einmal gebaut, teilen sie sich alle Pferde dieser Art. */
 function pferdNetz(d: Detail, bild: PferdBild): PferdNetze {
   const key = d + pferdKenn3(bild); let r = pferdNetze.get(key); if (r) { pferdNetze.delete(key); pferdNetze.set(key, r); return r; }
   const b = bauVon(bild), D = verformung(b), frisur = frisurVon(bild), flaum = (bild.fohlen || 0) > 2 ? 1 : 0, zwei = bild.rasse === 'Fjordpferd' && !flaum, stueck = (k: Kern) => ({ ...verformt(k, D, b), ur: k.p, art: k.art, haar: k.haar, si: k.si, sw: k.sw, i: k.i }), fern = [stueck(koerperKern(3)), haarTeil(3, b, frisur, D, flaum, zwei)], eigen = d === 3 ? fern : [stueck(koerperKern(d)), haarTeil(d, b, frisur, D, flaum, zwei)];
   const koerper = packe3(d === 3 ? fern : [...eigen, ...fern]), alle = eigen.reduce((a, t) => a + t.i.length, 0), ganz = koerper.index!.count; koerper.userData.schatten = [alle, d === 3 ? 0 : alle, d === 3 ? alle : ganz - alle]; koerper.setDrawRange(0, alle);
-  const gelenk = PK.map((k, i) => D(...k[1], i === 3 || i > 20 ? 1 : 0)), sg = schweifGelenke(b, D); gelenk[0] = [...PK[0][1]]; gelenk[4] = sg[0]; gelenk[5] = sg[1]; gelenk[6] = sg[2]; const s = D(-.02, 1.527, 0, 0), au = D(...AUGE_M, 1), nu = D(...NUESTER, 1), bi = D(...kopfP(.485, -.012, .075), 1);
-  r = { koerper, halfter: packe3([stueck(zeug('halfter', d))]), sattel: packe3([stueck(zeug('sattel', d))]), gelenk, bau: b, sitz: [s[0], s[1] + .085, 0], auge: au, nuester: nu, gebiss: [bi[0] - gelenk[3][0], bi[1] - gelenk[3][1], bi[2]], D }; pferdNetze.set(key, r);
+  const gelenk = PK.map((k, i) => D(...k[1], i === 3 || i > 20 ? 1 : 0)), sg = schweifGelenke(b, D); gelenk[0] = [...PK[0][1]]; gelenk[4] = sg[0]; gelenk[5] = sg[1]; gelenk[6] = sg[2];
+  r = { koerper, gelenk, bau: b, auge: D(...AUGE_M, 1), nuester: D(...NUESTER, 1), D }; pferdNetze.set(key, r);
   // Speicher begrenzen: das am längsten nicht gebrauchte Netz geht. Wer es noch zeigt, behält es im Hauptspeicher und lädt es neu.
-  if (pferdNetze.size > 60) { const [k, alt] = pferdNetze.entries().next().value!; pferdNetze.delete(k); alt.koerper.dispose(); alt.halfter.dispose(); alt.sattel.dispose(); } return r;
+  if (pferdNetze.size > 60) { const [k, alt] = pferdNetze.entries().next().value!; pferdNetze.delete(k); alt.koerper.dispose(); } return r;
 }
 
 // ---------------------------------------------------------------- Figur
@@ -264,7 +238,7 @@ function pferdNetz(d: Detail, bild: PferdBild): PferdNetze {
 /** Fohlen sind im Verhältnis kleiner, als die Spielregel sagt: neugeboren knapp zwei Drittel der späteren Höhe. groesse kommt aus gr(p). */
 const fohlenHoehe = (b: PferdBild) => b.fohlen ? (1 - .36 * Math.min(1, b.fohlen / 6)) / Math.max(.4, 1 - .045 * b.fohlen) : 1;
 class PferdFigur extends THREE.Group {
-  knochen: THREE.Bone[] = []; stoffe = fellStoff(); koerper: THREE.SkinnedMesh; fein: Detail; halfter: THREE.SkinnedMesh; sattel: THREE.SkinnedMesh; sitz = new THREE.Group(); key = ''; private art = ''; private innen = new THREE.Group(); private netz!: PferdNetze;
+  knochen: THREE.Bone[] = []; stoffe = fellStoff(); zeugstoff = zeugStoff(); koerper: THREE.SkinnedMesh; fein: Detail; halfter: THREE.SkinnedMesh; sattel: THREE.SkinnedMesh; sitz = new THREE.Group(); key = ''; private art = ''; private innen = new THREE.Group(); private netz!: PferdNetze; private zeug: Partial<Record<Zeugart, ZeugTeil>> = {};
   /** Lage der Gelenke in Ruhe, in Pferdemaßen vor PFERD_MASS. Reihenfolge wie PK. */
   gelenk: V3[] = PK.map(k => [...k[1]] as V3);
   /** Gesicht: lid 0 offen bis 1 zu, nuester 0 ruhig bis 1 weit. Das Maul öffnet Knochen 23, die Ohren sind Knochen 21 und 22. */
@@ -275,14 +249,19 @@ class PferdFigur extends THREE.Group {
   gebiss: V3 = [.3, -.33, .07];
   constructor(public bild: PferdBild, d: Detail = 1) {
     super(); this.fein = d; this.add(this.innen); PK.forEach(([e]) => { const b = new THREE.Bone(); this.knochen.push(b); if (e >= 0) this.knochen[e].add(b); else this.innen.add(b); });
-    const sk = new THREE.Skeleton(this.knochen, PK.map(() => new THREE.Matrix4())), leer = new THREE.BufferGeometry(), mach = () => { const m = new THREE.SkinnedMesh(leer, this.stoffe); (m as unknown as { teilt: boolean }).teilt = true; m.receiveShadow = true; m.frustumCulled = false; this.innen.add(m); m.bind(sk, new THREE.Matrix4()); return m; };
-    this.koerper = mach(); this.koerper.castShadow = true; schattenAn(this.koerper); this.koerper.onBeforeRender = () => this.ausdruck(); this.halfter = mach(); this.sattel = mach(); this.sattel.visible = false; this.knochen[0].add(this.sitz); this.faerbe(bild);
+    const sk = new THREE.Skeleton(this.knochen, PK.map(() => new THREE.Matrix4())), leer = new THREE.BufferGeometry(), mach = (st: THREE.Material) => { const m = new THREE.SkinnedMesh(leer, st); (m as unknown as { teilt: boolean }).teilt = true; m.receiveShadow = true; m.frustumCulled = false; this.innen.add(m); m.bind(sk, new THREE.Matrix4()); return m; };
+    this.koerper = mach(this.stoffe); this.koerper.castShadow = true; schattenAn(this.koerper); this.koerper.onBeforeRender = () => this.ausdruck(); this.halfter = mach(this.zeugstoff); this.sattel = mach(this.zeugstoff); this.sattel.visible = false; this.knochen[0].add(this.sitz); this.faerbe(bild);
   }
   /** Netze, Gelenke und Größe passend zu Rasse, Alter und Frisur. */
   private forme() {
-    const n = this.netz = pferdNetz(this.fein, this.bild), u = this.stoffe.userData.u as FellWerte; this.koerper.geometry = n.koerper; this.halfter.geometry = n.halfter; this.sattel.geometry = n.sattel; const art = pferdKenn3(this.bild) + this.bild.groesse; if (art === this.art) return; this.art = art; this.gelenk = n.gelenk.map(g => [...g] as V3); this.gebiss = n.gebiss;
-    this.gelenk.forEach((g, i) => { const e = PK[i][0], q = e < 0 ? [0, 0, 0] : this.gelenk[e]; this.knochen[i].position.set(g[0] - q[0], g[1] - q[1], g[2] - q[2]); this.koerper.skeleton.boneInverses[i].makeTranslation(-g[0], -g[1], -g[2]); }); this.sitz.position.set(n.sitz[0] - n.gelenk[0][0], n.sitz[1] - n.gelenk[0][1], 0);
+    const n = this.netz = pferdNetz(this.fein, this.bild), u = this.stoffe.userData.u as FellWerte; this.koerper.geometry = n.koerper; this.sattle(); const art = pferdKenn3(this.bild) + this.bild.groesse; if (art === this.art) return; this.art = art; this.gelenk = n.gelenk.map(g => [...g] as V3);
+    this.gelenk.forEach((g, i) => { const e = PK[i][0], q = e < 0 ? [0, 0, 0] : this.gelenk[e]; this.knochen[i].position.set(g[0] - q[0], g[1] - q[1], g[2] - q[2]); this.koerper.skeleton.boneInverses[i].makeTranslation(-g[0], -g[1], -g[2]); });
     (u.uAuge.value as THREE.Vector3).set(...n.auge); const w = kopfWinkel(n.bau), c = Math.cos(w), s = Math.sin(w); (u.uAugeA.value as THREE.Vector3).set(AUGE_A[0] * c - AUGE_A[1] * s, AUGE_A[0] * s + AUGE_A[1] * c, AUGE_A[2]); this.innen.scale.setScalar(PFERD_MASS * (this.bild.groesse || 1) * fohlenHoehe(this.bild)); this.updateMatrixWorld(true);
+  }
+  /** Netze des Sattelzeugs, dazu Sitzfläche und Zügelansatz, wie Sattel und Zaum sie vorgeben. */
+  private sattle() {
+    const n = this.netz, z = this.zeug, teile = (l: Zeugart[]) => l.filter(a => z[a] && z[a]!.form !== 'keine').map(a => [a, z[a]!.form] as [Zeugart, string]); this.halfter.geometry = zeugNetz(this.fein, this.bild, teile(['halfter']), n); this.sattel.geometry = zeugNetz(this.fein, this.bild, teile(['schabracke', 'sattel', 'trense', 'gamaschen']), n);
+    const [x, hoch] = sattelSitz(z.sattel?.form), s = n.D(x, rumpfOben(x), 0, 0), g = n.D(...kopfP(...(GEBISSE[z.trense?.form || ''] || GEBISSE.englisch)), 1); this.sitz.position.set(s[0] - n.gelenk[0][0], s[1] + hoch - n.gelenk[0][1], 0); this.gebiss = [g[0] - n.gelenk[3][0], g[1] - n.gelenk[3][1], g[2]];
   }
   private fleck: THREE.Mesh | null = null;
   /** Echter Schatten oder nur ein weicher Fleck am Boden. */
@@ -290,9 +269,9 @@ class PferdFigur extends THREE.Group {
   /** Wechselt die Netzdichte, Haltung und Farbe bleiben. */
   dichte(d: Detail) { if (d === this.fein) return; this.fein = d; this.forme(); }
   faerbe(b: PferdBild, dreck = 0, decke = '#f5f0e4') {
-    const key = [b.fell, b.maehne, b.halfter, decke, Math.round(dreck * 8), JSON.stringify(b.zeichen), b.blesse, b.socken, pferdKenn3(b), b.groesse].join(); if (key === this.key) return; this.key = key; this.bild = b; this.forme(); const u = this.stoffe.userData.u as FellWerte, z = abzeichenVon(b), hell = (h: string) => { const c = farbe3(h); return c[0] * .3 + c[1] * .6 + c[2] * .1; }, creme = farbe3(b.fell), blass = hell(b.fell) > .5 && creme[0] - creme[2] > .16 && hell(b.maehne) > .25, reife = reifeVon(b);
+    const key = [b.fell, b.maehne, b.halfter, decke, Math.round(dreck * 8), JSON.stringify(b.zeichen), b.blesse, b.socken, pferdKenn3(b), b.groesse, zeugKenn(b.zeug)].join(); if (key === this.key) return; this.key = key; this.bild = b; this.zeug = zeugVon(b, decke); faerbeZeug(this.zeugstoff, this.zeug); if (b.zeug) { const { halfter, ...rest } = b.zeug; this.halfter.visible = !!halfter; this.sattel.visible = Object.values(rest).some(t => t && t.form !== 'keine'); } this.forme(); const u = this.stoffe.userData.u as FellWerte, z = abzeichenVon(b), hell = (h: string) => { const c = farbe3(h); return c[0] * .3 + c[1] * .6 + c[2] * .1; }, creme = farbe3(b.fell), blass = hell(b.fell) > .5 && creme[0] - creme[2] > .16 && hell(b.maehne) > .25, reife = reifeVon(b);
     (u.uFell.value as THREE.Color).set(b.fell); (u.uMaehne.value as THREE.Color).set(b.maehne); for (const k of ['uFell', 'uMaehne']) { const c = u[k].value as THREE.Color, m = Math.max(c.r, c.g, c.b), g = c.r * .35 + c.g * .5 + c.b * .15, w = .2 + .2 * glatt(.15, .45, g); c.setRGB(misch(c.r, g * 1.12, w), misch(c.g, g, w), misch(c.b, g * .82, w)); if (m > .5) c.multiplyScalar((.5 + (m - .5) * .5) / m); } // Weißes Fell bleibt unter der Sonne zeichnend
-    (u.uHalfter.value as THREE.Color).set(b.halfter); (u.uDecke.value as THREE.Color).set(decke); (u.uHaut.value as THREE.Color).set(blass ? '#b98a80' : '#3d3433'); (u.uIris.value as THREE.Color).set(blass ? '#7fa3bd' : hell(b.fell) < .04 ? '#4a2b16' : '#7a4a22'); (u.uBeine.value as THREE.Vector4).set(...(z.beine as [number, number, number, number])); u.uKopf.value = z.kopf; u.uMuster.value = z.muster; u.uPunkt.value = hell(b.maehne) < hell(b.fell) * .55 && z.muster !== 1 ? 1 : 0; u.uDreck.value = klemm(dreck, 0, 1); u.uSaat.value = [...(b.id || b.name || 'x')].reduce((a, c) => a + c.charCodeAt(0) * 1.7, 0) % 37;
+    (u.uHalfter.value as THREE.Color).set(b.halfter); (u.uHaut.value as THREE.Color).set(blass ? '#b98a80' : '#3d3433'); (u.uIris.value as THREE.Color).set(blass ? '#7fa3bd' : hell(b.fell) < .04 ? '#4a2b16' : '#7a4a22'); (u.uBeine.value as THREE.Vector4).set(...(z.beine as [number, number, number, number])); u.uKopf.value = z.kopf; u.uMuster.value = z.muster; u.uPunkt.value = hell(b.maehne) < hell(b.fell) * .55 && z.muster !== 1 ? 1 : 0; u.uDreck.value = klemm(dreck, 0, 1); u.uSaat.value = [...(b.id || b.name || 'x')].reduce((a, c) => a + c.charCodeAt(0) * 1.7, 0) % 37;
     u.uGrau.value = reife === 'a2' ? 1 : reife === 'a1' ? .55 : 0; u.uFlaum.value = reife[0] === 'f' ? +reife[1] / 6 : 0;
   }
   /** Schweiß von 0 trocken bis 1 klatschnass: dunkle, glänzende Stellen an Hals, Schulter, Sattellage und Flanke. */
