@@ -10,11 +10,12 @@ const reite = (p, v) => p.evaluate(v => { const L = kurs.lauf, r = ritt, S = vor
 const insZiel = async (p, v) => { const w = await reite(p, v); await warte(p, () => !document.querySelector('#dialog').hidden && kurs?.lauf.vorbei, null, 60000); await p.evaluate(() => { delete ritt.schritt; }); return { w, titel: await text(p, '#dialog h2'), inhalt: await text(p, '#dialog') }; };
 const knopf = (p, was) => p.evaluate(was => { const b = [...document.querySelectorAll('#dialog [data-d]')].find(q => q.innerText.trim() === was); b?.click(); return !!b; }, was), sekunden = z => Math.floor(z * 10 + 1e-6) / 10;
 /** Doppelt so schnell: je zwei Schritte der Spur werden einer. */
+const RUHE = `for(let i=0,q;i<30&&!q;i++){mit(s,['zeit',30]);if(q=naechsteNeuheit(s))mit(s,['neues',q.id])}`; // Was heute erklärt würde, ist damit schon gehört, sonst platzt es in den Test
 const FALSCH = `(e=>{let w='';for(let i=0;i+3<e.w.length;i+=4)for(const o of [0,1])w+=String.fromCharCode(e.w.charCodeAt(i+o)+e.w.charCodeAt(i+o+2)-80);return {...e,w,ab:e.ab.map(n=>Math.round(n*5)/10)}})(vorreiterSpur(P,{v:4}))`;
 let p, q; try {
   // Beide spielen sechs Tage, dann legt A den Entwurf mit einem Befehl an
   await a.p.close(); const seite = async (w, h, mehr) => neueSeite(await br.newContext({ viewport: { width: w, height: h } }), '', { ...o, ...mehr }, a.fehler);
-  if (art === 'server') { const [sa, sb] = await Promise.all([spieler(url)('Anna', TAGE, 3, `mit(s,['parcoursmerken',0,${ENTWURF}]);`), spieler(url)('Bela', TAGE, 5)]); console.log('gespielt', uhr()); p = await seite(640, 360); await eintritt(url)(p, [...sa, ...STILL]); q = await seite(360, 640); await eintritt(url)(q, [...sb, ...STILL]); }
+  if (art === 'server') { const [sa, sb] = await Promise.all([spieler(url)('Anna', TAGE, 3, `mit(s,['parcoursmerken',0,${ENTWURF}]);${RUHE}`), spieler(url)('Bela', TAGE, 5, RUHE)]); console.log('gespielt', uhr()); p = await seite(640, 360); await eintritt(url)(p, [...sa, ...STILL]); q = await seite(360, 640); await eintritt(url)(q, [...sb, ...STILL]); }
   else {
     const spiel = (n, saat, noch = '') => raum({})(`(()=>{const s=neuesSpiel('${n}','#5a3a22','#eebf9b');s.saat=${saat};const p=spieler(s,.7);for(let i=0;i<${TAGE};i++)p.tag();${noch}return JSON.stringify(s)})()`);
     const ein = async (ich, stand, w, h) => { const x = await seite(w, h, { stand }); await x.exposeFunction('__amt', amt(ich)); await x.addInitScript(nachbau, ich); await eintritt('file://' + hier + 'dist/index.html')(x, STILL); return x; };
