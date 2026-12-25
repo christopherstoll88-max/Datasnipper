@@ -131,5 +131,5 @@ ${mdt(['Umfang', 'Heute', 'Ende 2028'], BESTAND.map(r => [r[0], r[1] || '–', r
 
 ${GRUENDE.map(g => `- ${g[0]}: ${g[1]} ([${new URL(g[2]).hostname.replace('www.', '')}](${g[2]}))`).join('\n')}
 `;
-fs.writeFileSync(hier + `../2026-12-24_Roadmap_Erbhof_v${VERSION}.md`, md.replaceAll('](paare/', '](roadmap/paare/'));
+fs.writeFileSync(hier + `../2026-12-25_Roadmap_Erbhof_v${VERSION}.md`, md.replaceAll('](paare/', '](roadmap/paare/'));
 console.log(Math.round(html.length / 1024) + ' KB', md.split(/\s+/).length + ' Wörter');

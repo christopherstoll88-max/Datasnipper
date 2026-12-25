@@ -207,9 +207,9 @@ function marktTag(s: Spielstand) {
   const frei = mische(MARKTPFERDE.filter(m => !s.pferde.some(p => p.name === m[0]))).slice(0, 3);
   s.markt = frei.map(m => {
     const r = (a: number, b: number) => Math.round(a + zufall() * (b - a));
-    return { id: 'p' + s.nr++, name: m[0], rasse: m[1], alter: r(5, 13), art: m[2], fell: m[3], maehne: m[4], blesse: zufall() > 0.5, socken: zufall() > 0.5, groesse: m[5], charakter: m[6],
+    return mitWesen({ id: 'p' + s.nr++, name: m[0], rasse: m[1], alter: r(5, 13), art: m[2], fell: m[3], maehne: m[4], blesse: zufall() > 0.5, socken: zufall() > 0.5, groesse: m[5], charakter: m[6],
       bed: bed(70, 70, 60, 55, 60, 90), bindung: 5, hufe: r(50, 90), wert: werte(r(35, 60), r(30, 50), r(25, 50), r(25, 50), r(20, 50)),
-      anlage: werte(r(65, 95), r(60, 95), r(60, 95), r(55, 95), r(55, 95)), ort: 'stall' as const, halfter: '#c0392b' };
+      anlage: werte(r(65, 95), r(60, 95), r(60, 95), r(55, 95), r(55, 95)), ort: 'stall' as const, halfter: '#c0392b' });
   });
 }
 const marktPreis = (p: Pferd) => Math.round((260 + WERTE.reduce((a, w) => a + p.wert[w] * 0.6 + p.anlage[w] * 0.3, 0)) / 10) * 10;
@@ -217,14 +217,14 @@ const marktPreis = (p: Pferd) => Math.round((260 + WERTE.reduce((a, w) => a + p.
 // ---------------------------------------------------------------- Handlungen
 
 type Handlung = 'futter' | 'wasser' | 'putzen' | 'fuehren' | 'ausritt' | 'boden' | 'misten' | 'maehen' | 'zaun'
-  | 'stunde' | 'auftrag' | 'runde' | 'raus' | 'einstell' | 'turnier' | 'fest' | 'kunst' | 'reise';
+  | 'stunde' | 'auftrag' | 'runde' | 'raus' | 'einstell' | 'turnier' | 'fest' | 'kunst' | 'reise' | 'freiarbeit';
 const HANDLUNG: Record<Handlung, { name: string; min: number }> = {
   futter: { name: 'Füttern', min: 10 }, wasser: { name: 'Tränken', min: 5 }, putzen: { name: 'Putzen', min: 20 },
   fuehren: { name: 'Führen', min: 5 }, ausritt: { name: 'Ausreiten', min: 60 }, boden: { name: 'Bodenarbeit', min: 40 },
   misten: { name: 'Misten', min: 30 }, maehen: { name: 'Heu machen', min: 60 }, zaun: { name: 'Zaun reparieren', min: 60 },
   stunde: { name: 'Reitstunde', min: 45 }, auftrag: { name: 'Auftrag', min: 60 },
   runde: { name: 'Stallrunde', min: 30 }, raus: { name: 'Alle raus oder rein', min: 15 }, einstell: { name: 'Einsteller versorgen', min: 40 }, turnier: { name: 'Turnier', min: 150 }, fest: { name: 'Fest', min: 240 },
-  kunst: { name: 'Lektion üben', min: 40 }, reise: { name: 'Reise', min: 420 },
+  kunst: { name: 'Lektion üben', min: 40 }, reise: { name: 'Reise', min: 420 }, freiarbeit: { name: 'Freiarbeit', min: 30 },
 };
 const ZAUN_PREIS = 60, STALL_PREIS = 150;
 
@@ -243,7 +243,7 @@ const reitGrund = (s: Spielstand, p: Pferd): string | null => mussRuhen(p) || (p
 function hindernis(s: Spielstand, h: Handlung, id: string, id2 = ''): string | null {
   if (s.min + dauer(s, h, id) > 1320) return 'Heute zu spät';
   const p = pferd(s, h === 'stunde' ? id2 : id), b = s.bauten.find(x => x.id === id);
-  if (p && istFohlen(p) && ['ausritt', 'boden', 'stunde', 'kunst', 'reise'].includes(h)) return 'Noch ein Fohlen';
+  if (p && istFohlen(p) && ['ausritt', 'boden', 'stunde', 'kunst', 'reise', 'freiarbeit'].includes(h)) return 'Noch ein Fohlen';
   if (p && s.ritt?.p === p.id) return 'Ist unterwegs';
   switch (h) {
     case 'futter': return !p ? 'Kein Pferd' : s.heu < 1 ? 'Kein Heu' : p.bed.futter > 88 ? 'Satt' : null;
@@ -283,10 +283,10 @@ function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): 
     case 'putzen': plus('sauber', 45 + 35 * guete + (fertig(s, 'wasch') ? 20 : 0)); plus('laune', 4 + 6 * guete); bind(1.5 + 1.5 * guete); t = `${p.name} glänzt.`; break;
     case 'fuehren': p.ort = p.ort === 'stall' ? 'koppel' : 'stall'; if (p.ort === 'koppel') plus('laune', 6); t = p.ort === 'koppel' ? `${p.name} ist auf der Koppel.` : `${p.name} steht in der Box.`; break;
     case 'ausritt':
-      rittWirkung(s, p, 1, guete, 1 + 2 * guete);
+      rittWirkung(s, p, 1, guete, 1 + 2 * guete); satteln(p);
       t = `Ausritt mit ${p.name}: ${Math.round(guete * 100)} %.`;
       if (guete > 0.95 && !s.heute.goldritt && zufall() < 0.4) { s.heute.goldritt = true; s.gold++; t += ' Goldhufeisen gefunden!'; }
-      t += erkunde(s, id2 || 'dorf', guete);
+      t += erkunde(s, id2 || 'dorf', guete) + (s.tut < TUT_ENDE - 1 ? '' : erlebe(s, p, 'gelaende', STRECKENART[id2 || 'dorf']) + erlebe(s, p, 'wetter', s.wetter)) + (s.stat.absatteln ? '' : ' Zum Schluss noch absatteln.');
       break;
     case 'boden': plus('bewegung', 18); plus('laune', p.charakter === 'stur' ? 1 : 4); bind(1 + 2 * guete); lern('gehorsam', 5 + 6 * guete); lern('rittig', 2 + 2 * guete); t = p.wert.gehorsam < p.anlage.gehorsam ? `${p.name} hat dazugelernt.` : `${p.name} kann das längst und macht trotzdem gern mit.`; break;
     case 'misten': b.mist = 0; t = 'Der Stall ist ausgemistet.'; break;
@@ -296,7 +296,7 @@ function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): 
       const g = kind!;
       const lohn = Math.round(g.lohn * (0.7 + 0.5 * (p.bed.laune + p.wert.gehorsam) / 200)) + (fertig(s, 'sattel') ? 5 : 0);
       geld(s, lohn); ruf(s, p.bed.laune > 65 ? 2 : 1); plus('bewegung', 20); plus('laune', -4); plus('sauber', -5); plus('futter', -4); p.hufe = klemm(p.hufe - 1.5);
-      lern('gehorsam', 0.5); t = `${g.name} strahlt. ${lohn} Taler.`; kindLernt(s, g.name); break;
+      lern('gehorsam', 0.5); satteln(p); t = `${g.name} strahlt. ${lohn} Taler.`; kindLernt(s, g.name); break;
     }
     case 'auftrag': {
       const a = s.auftraege.find(x => x.id === id)!; s.auftraege = s.auftraege.filter(x => x !== a);
@@ -354,7 +354,7 @@ function bauFertig(s: Spielstand, b: Bau) {
 function kaufPferd(s: Spielstand, id: string): string | null {
   const p = s.markt.find(x => x.id === id); if (!p) return 'Verkauft';
   if (s.pferde.length + s.traechtig.length >= boxen(s)) return 'Keine Box frei'; if (s.taler < marktPreis(p)) return 'Zu wenig Taler';
-  geld(s, -marktPreis(p)); s.markt = s.markt.filter(x => x !== p); s.pferde.push(p); ruf(s, 4); return null;
+  geld(s, -marktPreis(p)); s.markt = s.markt.filter(x => x !== p); einzug(s, p); s.pferde.push(p); ruf(s, 4); return null;
 }
 const HEU_KAUF = 6, HEU_VERKAUF = 4, SCHMIED = 45, TIERARZT = 70;
 
@@ -410,7 +410,7 @@ const SZENEN: (Szene & { wann: (s: Spielstand) => boolean })[] = [
   { id: 'n2', wer: 'nachbarin', wann: s => s.stufe === 1 && s.ansehen >= 80, titel: 'Fast geschafft', antworten: ['Ich bin bereit'],
     text: '„Die Kinder im Dorf fragen schon, wann es im Winter weitergeht. Mit einer Halle wärst du ein richtiger Reiterhof. Deine Großtante wäre stolz.“' },
 ];
-const naechsteSzene = (s: Spielstand): Szene | undefined => s.tut < TUT_ENDE ? undefined : SZENEN.find(z => !s.gesehen.includes(z.id) && z.wann(s)) || kapitelSzene(s);
+const naechsteSzene = (s: Spielstand): Szene | undefined => s.tut < TUT_ENDE ? undefined : SZENEN.find(z => !s.gesehen.includes(z.id) && z.wann(s)) || kapitelSzene(s) || umschlagSzene(s);
 
 interface Bericht { stufe: number; tag: number; ein: number; aus: number; ansehen: number; zeilen: string[]; halle: boolean }
 /** Nacht: Baustellen werden fertig, Bestellte kommen, ein neuer Tag beginnt um 6 Uhr. */
@@ -422,7 +422,7 @@ function schlafen(s: Spielstand): Bericht {
     ruf(s, r + (r > 0 ? dekoWert(s) / 3 : 0));
     z.push(r > 2 ? 'Die Pferde sind rundum zufrieden.' : r > 0 ? 'Den Pferden geht es gut.' : r === 0 ? 'Die Pferde hätten mehr Pflege verdient.' : 'Die Pferde wurden vernachlässigt. Das spricht sich herum.');
   }
-  abrechnung(s, z);
+  abrechnung(s, z); nachtruhe(s, z);
   const vorher = s.stufe, ber: Bericht = { stufe: 0, tag: s.tag, ein: s.heute.ein, aus: s.heute.aus, ansehen: Math.round(s.heute.ansehen), zeilen: z, halle: false };
   for (const b of s.bauten) {
     if (b.arbeit) { const neu = b.ok; bauFertig(s, b); z.push(neu ? `${BAUTEN[b.art].name} ist fertig gebaut.` : 'Das Stalldach ist dicht. Jetzt gibt es drei Boxen.'); if (b.art === 'halle') ber.halle = true; }

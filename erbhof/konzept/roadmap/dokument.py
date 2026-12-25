@@ -25,7 +25,7 @@ B=16.6
 fp=d.sections[0].footer.paragraphs[0]; fp.alignment=WD_ALIGN_PARAGRAPH.RIGHT
 def feld(p,code):
     r=OxmlElement('w:fldSimple'); r.set(qn('w:instr'),code); rr=OxmlElement('w:r'); t=OxmlElement('w:t'); t.text='1'; rr.append(t); r.append(rr); p._p.append(r)
-r=fp.add_run('Erbhof: Roadmap 2027 und 2028, 24.12.2026      '); feld(fp,'PAGE'); fp.add_run(' / '); feld(fp,'NUMPAGES')
+r=fp.add_run('Erbhof: Roadmap 2027 und 2028, 25.12.2026      '); feld(fp,'PAGE'); fp.add_run(' / '); feld(fp,'NUMPAGES')
 for r in fp.runs: r.font.size=Pt(8.5)
 def schatten(c,f):
     tp=c._tc.get_or_add_tcPr(); sh=OxmlElement('w:shd'); sh.set(qn('w:val'),'clear'); sh.set(qn('w:color'),'auto'); sh.set(qn('w:fill'),f); tp.append(sh)
