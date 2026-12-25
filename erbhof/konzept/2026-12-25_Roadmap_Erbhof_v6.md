@@ -4,7 +4,7 @@ Stand 25.12.2026, Christopher Stoll
 
 16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.
 
-Die Schritte 1, 2, 3 und 4 sind im Spiel.
+Die Schritte 1, 2, 3, 4, 5, 6 und 8 sind im Spiel.
 
 ## So sieht das Spiel jetzt aus
 
@@ -57,7 +57,7 @@ Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis f
 
 ## Die 16 Schritte
 
-Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 5 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
+Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 7 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
 
 ### 1. Das Tal im neuen Licht
 
@@ -178,7 +178,7 @@ Geprüft am 25.12.2026:
 
 ### 5. Dorf und Leute
 
-Grafik, Juli 2027. Kann sofort beginnen.
+Grafik, im Spiel seit 25.12.2026.
 
 Das Dorf wird ein Ort, an dem man ankommt, absteigt und jemanden trifft.
 
@@ -195,9 +195,17 @@ Fertig, wenn:
 - Sechs Gebäude sind von innen zu sehen
 - Jede Figur ist zu vier Tageszeiten an einem sinnvollen Ort
 
+Geprüft am 25.12.2026:
+
+- Erfüllt: Alle zehn Dorffiguren zeigen sieben Mienen: ruhig, freut sich, lacht, staunt, sorgt sich, traurig, streng
+- Erfüllt: Gasthaus, Schule, Schmiede, Kirche, Bäckerei und Bahnhof öffnen sich zum Hineingehen, höchstens 310.090 Dreiecke in Mittel und 88.400 in Niedrig
+- Erfüllt: Tagesablauf über 806.400 Lagen aus Tag, Uhrzeit, Wetter und Dorfstufe geprüft: jede Figur hat einen Ort, keiner ist doppelt besetzt
+
+![Dorf und Leute](roadmap/paare/s5.jpg)
+
 ### 6. Parcoursbau und Geisterritte
 
-Spielprinzip, August und September 2027. Kann sofort beginnen.
+Spielprinzip, im Spiel seit 25.12.2026.
 
 Eigene Parcours bauen, freigeben und gegen die Aufzeichnung anderer reiten.
 
@@ -212,6 +220,14 @@ Fertig, wenn:
 - Ein gebauter Parcours erscheint auf einem zweiten Gerät und lässt sich dort reiten
 - Gefälschte Zeiten werden abgelehnt
 - Zwölf fertige Parcours liegen als Vorbild bei
+
+Geprüft am 25.12.2026:
+
+- Erfüllt: Gerät A baut, reitet fehlerfrei und gibt frei, Gerät B findet den Parcours, reitet ihn mit der Mitreiterin und steht in der Rangliste, geprüft am Server und auf der Seite
+- Erfüllt: Eine doppelt so schnelle Aufzeichnung wird abgelehnt, der ehrliche Ritt auf demselben Weg zählt
+- Erfüllt: Zwölf Vorbilder liegen bei, acht auf dem Platz und vier im Gelände, jedes fehlerfrei zu reiten
+
+![Parcoursbau und Geisterritte](roadmap/paare/s6.jpg)
 
 ### 7. Herbststurm und tiefer Schnee
 
@@ -234,7 +250,7 @@ Fertig, wenn:
 
 ### 8. Die Fohlenschule
 
-Spielprinzip, November und Dezember 2027. Kann sofort beginnen.
+Spielprinzip, im Spiel seit 25.12.2026.
 
 Ein Fohlen von der ersten Stunde bis zum ersten Ritt begleiten.
 
@@ -250,6 +266,14 @@ Fertig, wenn:
 - Zwei gleich gezogene Fohlen unterscheiden sich nach verschiedener Erziehung
 - Der ganze Weg dauert höchstens zehn Spieltage
 - Eine Patenschaft klappt zwischen zwei Geräten
+
+Geprüft am 25.12.2026:
+
+- Erfüllt: Gleiche Eltern, verschiedene Erziehung: Sanft wird verschmust mit dem Talent Seelenpferd, klar wird mutig und trittsicher, frech wird verspielt und ein Spaßvogel
+- Erfüllt: Der Weg vom ersten Vertrauen bis zum ersten Ritt dauert acht bis zehn Spieltage, mit Patin sechs
+- Erfüllt: Rechner und Handy am selben Server: Patin eingeladen, gepflegt, geübt, beide Geräte haben denselben Stand
+
+![Die Fohlenschule](roadmap/paare/s8.jpg)
 
 ### 9. Die Küste
 
@@ -362,7 +386,7 @@ Fertig, wenn:
 
 ### 15. Das Schloss als Bühne
 
-Grafik, Oktober 2028. Baut auf Schritt 5 auf.
+Grafik, Oktober 2028. Kann sofort beginnen.
 
 Aus dem Ort auf dem Hügel wird der schönste Platz im Spiel.
 
@@ -380,7 +404,7 @@ Fertig, wenn:
 
 ### 16. Quadrille und Musikkür
 
-Spielprinzip, November und Dezember 2028. Baut auf Schritt 6 und 15 auf.
+Spielprinzip, November und Dezember 2028. Baut auf Schritt 15 auf.
 
 Acht Reiterinnen, eine Musik, ein Auftritt, auch wenn nicht alle zugleich da sind.
 
@@ -403,22 +427,22 @@ Fertig, wenn:
 | --- | --- | --- |
 | Licht und Himmel | Tages- und Jahreszeiten sind klar verschieden; Gewitter, Lichterfest und Feuerwerk fehlen | 7, 15 |
 | Wasser und Wiese | Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen | 9 |
-| Pferde | Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht; das Fohlen wächst noch in Sprüngen | 8 |
-| Menschen | Eigene Gesichter und Frisuren, aber eine Miene für alles | 5, 15 |
+| Pferde | Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht, Fohlen in fünf Größen; Zuschauer und große Vorführungen fehlen | 15 |
+| Menschen | Eigene Gesichter mit sieben Mienen, zwölf Frisuren, Kleidung mit Falten, richtiger Sitz; Publikum und Kostüme fehlen | 15 |
 | Landschaft | Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen | 9, 11 |
 | Winter | Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht | 7 |
-| Gebäude | Das Beste am heutigen Bild; innen nur im Schloss zu sehen | 5, 13 |
+| Gebäude | Schloss und sechs Häuser im Dorf sind von innen zu sehen; weitere Baustile für den eigenen Hof fehlen | 13 |
 | Klang | Hufschlag je Boden, Schnauben, Vögel, Wind, Regen und ein Musikthema; Stimmen und weitere Musik fehlen | in jedem Schritt |
 
 ## Umfang des Spiels
 
 | Umfang | Heute | Ende 2028 |
 | --- | --- | --- |
-| Kapitel | 9 | 12 |
+| Kapitel | 10 | 12 |
 | Talwochen | 8 | 104 |
 | Pferderassen | 21 | 45 |
 | Gebiete zum Reiten | das ganze Tal mit Dorf, Buchenwald und Flussauen | dazu Küste und Moor |
-| Neue Spielprinzipien | 2 | 8 |
+| Neue Spielprinzipien | 4 | 8 |
 | Bauten und Dekorationen | 63 | 103 |
 | Tierarten neben den Pferden | 5 | 37 |
 

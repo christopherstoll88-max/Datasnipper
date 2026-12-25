@@ -1,5 +1,5 @@
 // Fahrplan für 24 Monate. Aus dieser Datei entstehen die Seite und das Dokument (bauen.mjs).
-export const STAND = '25.12.2026', VERSION = 5;
+export const STAND = '25.12.2026', VERSION = 6;
 
 export const SCHRITTE = [
   { nr: 1, art: 'Bild', zeit: 'Januar 2027', titel: 'Das Tal im neuen Licht', sym: 'sonne',
@@ -28,11 +28,15 @@ export const SCHRITTE = [
   { nr: 5, art: 'Bild', zeit: 'Juli 2027', titel: 'Dorf und Leute', sym: 'dorf',
     ziel: 'Das Dorf wird ein Ort, an dem man ankommt, absteigt und jemanden trifft.',
     inhalt: ['Gesichter mit Mimik, greifende Hände, Kleidung mit Falten, zwölf Frisuren', 'Richtiger Sitz: Leichttraben, Aussitzen, leichter Sitz über dem Sprung', 'Gasthaus, Schule, Schmiede, Kirche, Bahnhof und Markt zum Hingehen', 'Häuser öffnen sich wie ein Puppenhaus', 'Die Dorfbewohner haben einen Tagesablauf', 'Die eigene Figur bekommt mehr Auswahl bei Größe, Frisur, Brille und Kleidung'],
-    fertig: ['Alle zehn Dorffiguren haben sechs Gesichtsausdrücke', 'Sechs Gebäude sind von innen zu sehen', 'Jede Figur ist zu vier Tageszeiten an einem sinnvollen Ort'], braucht: [1] },
+    fertig: ['Alle zehn Dorffiguren haben sechs Gesichtsausdrücke', 'Sechs Gebäude sind von innen zu sehen', 'Jede Figur ist zu vier Tageszeiten an einem sinnvollen Ort'], braucht: [1],
+    erledigt: '25.12.2026', geprueft: [[true, 'Alle zehn Dorffiguren zeigen sieben Mienen: ruhig, freut sich, lacht, staunt, sorgt sich, traurig, streng'], [true, 'Gasthaus, Schule, Schmiede, Kirche, Bäckerei und Bahnhof öffnen sich zum Hineingehen, höchstens 310.090 Dreiecke in Mittel und 88.400 in Niedrig'], [true, 'Tagesablauf über 806.400 Lagen aus Tag, Uhrzeit, Wetter und Dorfstufe geprüft: jede Figur hat einen Ort, keiner ist doppelt besetzt']],
+    bilder: [['platz', 'Dorfplatz'], ['mienen', 'Zehn Dorffiguren mit je sieben Mienen'], ['schule', 'Dorfschule'], ['schmiede', 'Hufschmiede'], ['kirche', 'Dorfkirche mit Orgel'], ['bahnhof', 'Bahnhof mit Zug'], ['handy', 'Bäckerei, Gespräch und Figur am Handy']] },
   { nr: 6, art: 'Spiel', zeit: 'August und September 2027', titel: 'Parcoursbau und Geisterritte', sym: 'turnier',
     ziel: 'Eigene Parcours bauen, freigeben und gegen die Aufzeichnung anderer reiten.',
     inhalt: ['24 Hindernisse, dazu Wasser, Wälle und Blumen, auf dem Außenplatz und im Gelände', 'Vor der Freigabe reitet man den eigenen Parcours selbst fehlerfrei', 'Beim Nachreiten galoppiert die beste oder eine befreundete Reiterin durchsichtig mit', 'Jede Woche gibt es einen Parcours für das ganze Tal', 'Bewertet wird mit drei festen Stempeln, Schwierigkeit und Zeit rechnet der Server'],
-    fertig: ['Ein gebauter Parcours erscheint auf einem zweiten Gerät und lässt sich dort reiten', 'Gefälschte Zeiten werden abgelehnt', 'Zwölf fertige Parcours liegen als Vorbild bei'], braucht: [2] },
+    fertig: ['Ein gebauter Parcours erscheint auf einem zweiten Gerät und lässt sich dort reiten', 'Gefälschte Zeiten werden abgelehnt', 'Zwölf fertige Parcours liegen als Vorbild bei'], braucht: [2],
+    erledigt: '25.12.2026', geprueft: [[true, 'Gerät A baut, reitet fehlerfrei und gibt frei, Gerät B findet den Parcours, reitet ihn mit der Mitreiterin und steht in der Rangliste, geprüft am Server und auf der Seite'], [true, 'Eine doppelt so schnelle Aufzeichnung wird abgelehnt, der ehrliche Ritt auf demselben Weg zählt'], [true, 'Zwölf Vorbilder liegen bei, acht auf dem Platz und vier im Gelände, jedes fehlerfrei zu reiten']],
+    bilder: [['bau', 'Bauansicht am Rechner'], ['handy', 'Bauen, eigene Parcours und Vorbilder am Handy'], ['geist', 'Sprung mit durchsichtiger Mitreiterin'], ['gelaende', 'Baumstamm im Gelände']] },
   { nr: 7, art: 'Bild', zeit: 'Oktober 2027', titel: 'Herbststurm und tiefer Schnee', sym: 'schnee',
     ziel: 'Wetter verändert Boden, Bäume und Tiere, nicht nur den Himmel.',
     inhalt: ['Schneedecke mit Huf- und Schlittenspuren, Raureif, zugefrorener Teich', 'Winterbäume mit richtigem Astwerk und Schneelast', 'Atemwolken, Winterfell und Decken', 'Fallendes Laub, Pfützen mit Spiegelung, Nebel im Flusstal', 'Gewitter mit Wind in Bäumen, Fahnen und Mähnen', 'Lichterfest mit Kerzen, Lichterketten und Feuerkörben'],
@@ -40,7 +44,9 @@ export const SCHRITTE = [
   { nr: 8, art: 'Spiel', zeit: 'November und Dezember 2027', titel: 'Die Fohlenschule', sym: 'huf',
     ziel: 'Ein Fohlen von der ersten Stunde bis zum ersten Ritt begleiten.',
     inhalt: ['Sechs Abschnitte: Vertrauen, Halfter, Führen, Hufe geben, Longe, Anreiten', 'Das Fohlen wächst sichtbar in fünf Größen', 'Die Erziehung prägt Charakter und ein besonderes Talent', 'Mutterstute und Spielgefährten helfen beim Lernen', 'Patenschaft: Eine andere Spielerin darf das Fohlen pflegen und ihm etwas beibringen', 'Kapitel 10, „Das Winterfohlen“'],
-    fertig: ['Zwei gleich gezogene Fohlen unterscheiden sich nach verschiedener Erziehung', 'Der ganze Weg dauert höchstens zehn Spieltage', 'Eine Patenschaft klappt zwischen zwei Geräten'], braucht: [3, 4] },
+    fertig: ['Zwei gleich gezogene Fohlen unterscheiden sich nach verschiedener Erziehung', 'Der ganze Weg dauert höchstens zehn Spieltage', 'Eine Patenschaft klappt zwischen zwei Geräten'], braucht: [3, 4],
+    erledigt: '25.12.2026', geprueft: [[true, 'Gleiche Eltern, verschiedene Erziehung: Sanft wird verschmust mit dem Talent Seelenpferd, klar wird mutig und trittsicher, frech wird verspielt und ein Spaßvogel'], [true, 'Der Weg vom ersten Vertrauen bis zum ersten Ritt dauert acht bis zehn Spieltage, mit Patin sechs'], [true, 'Rechner und Handy am selben Server: Patin eingeladen, gepflegt, geübt, beide Geräte haben denselben Stand']],
+    bilder: [['groessen', 'Fünf Größen eines Fohlens'], ['handy', 'Schulblatt, Longe und fertiges Talent am Handy'], ['halfter', 'Halfter'], ['hufe', 'Hufe geben'], ['longe', 'Longe'], ['anreiten', 'Anreiten']] },
   { nr: 9, art: 'Bild', zeit: 'Januar 2028', titel: 'Die Küste', sym: 'karte',
     ziel: 'Die Kleinbahn fährt weiter als bisher: Am Ende der Strecke liegt das Meer.',
     inhalt: ['Neue Region mit Strand, Dünen, Leuchtturm, Fischerhafen und Watt', 'Ebbe und Flut verändern, wo man reiten kann', 'Wellen, Gischt an den Pferdebeinen, nasser Sand mit Spuren', 'Möwen, Robben, Strandhafer und Sturmhimmel', 'Bahnhof mit Pferdewagen als Verbindung zum Tal'],
@@ -104,16 +110,16 @@ export const PROBEN = [
 export const GRAFIK = [
   ['Licht und Himmel', 'Tages- und Jahreszeiten sind klar verschieden; Gewitter, Lichterfest und Feuerwerk fehlen', '7, 15'],
   ['Wasser und Wiese', 'Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen', '9'],
-  ['Pferde', 'Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht; das Fohlen wächst noch in Sprüngen', '8'],
-  ['Menschen', 'Eigene Gesichter und Frisuren, aber eine Miene für alles', '5, 15'],
+  ['Pferde', 'Eigener Körperbau je Rasse, Fell mit Glanz, Staub und Winterfell, bewegliches Gesicht, Fohlen in fünf Größen; Zuschauer und große Vorführungen fehlen', '15'],
+  ['Menschen', 'Eigene Gesichter mit sieben Mienen, zwölf Frisuren, Kleidung mit Falten, richtiger Sitz; Publikum und Kostüme fehlen', '15'],
   ['Landschaft', 'Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen', '9, 11'],
   ['Winter', 'Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht', '7'],
-  ['Gebäude', 'Das Beste am heutigen Bild; innen nur im Schloss zu sehen', '5, 13'],
+  ['Gebäude', 'Schloss und sechs Häuser im Dorf sind von innen zu sehen; weitere Baustile für den eigenen Hof fehlen', '13'],
   ['Klang', 'Hufschlag je Boden, Schnauben, Vögel, Wind, Regen und ein Musikthema; Stimmen und weitere Musik fehlen', 'in jedem Schritt'],
 ];
 
 export const BESTAND = [
-  ['Kapitel', '9', '12'], ['Talwochen', '8', '104'], ['Pferderassen', '21', '45'], ['Gebiete zum Reiten', 'das ganze Tal mit Dorf, Buchenwald und Flussauen', 'dazu Küste und Moor'], ['Neue Spielprinzipien', '2', '8'], ['Bauten und Dekorationen', '63', '103'], ['Tierarten neben den Pferden', '5', '37'],
+  ['Kapitel', '10', '12'], ['Talwochen', '8', '104'], ['Pferderassen', '21', '45'], ['Gebiete zum Reiten', 'das ganze Tal mit Dorf, Buchenwald und Flussauen', 'dazu Küste und Moor'], ['Neue Spielprinzipien', '4', '8'], ['Bauten und Dekorationen', '63', '103'], ['Tierarten neben den Pferden', '5', '37'],
 ];
 
 export const GRUENDE = [
