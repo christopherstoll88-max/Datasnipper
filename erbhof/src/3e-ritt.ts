@@ -33,12 +33,11 @@ const GANG_V = [0, 1.05, 2.45, 4.4, 6.5], REIT_R = .42;
 /** Gang nach dem wirklichen Tempo, für Haltung, Klang und Netz. */
 const gangVon = (v: number): Gangart => v < .12 ? 0 : v < 1.8 ? 1 : v < 3.4 ? 2 : v < 5.35 ? 3 : 4, GANG_BILD: Gang[] = ['steht', 'schritt', 'trab', 'galopp', 'renn'];
 /** Schritte je Sekunde bei diesem Tempo. */
-const gangTakt = (v: number) => [0, .4 + v * .78, .95 + v * .23, 1.05 + v * .185, 1.3 + v * .155][gangVon(v)];
 type RittEreignis = { art: 'absprung' | 'landung' | 'wasser' | 'verweigert' | 'rand' | 'tief' | 'anlauf' | 'puste' | 'dorf' | 'eilig' | 'muede' | 'neugierig' | 'scheu' | 'mutig' | 'hoert'; h?: Huerde };
 
 /** Pferd und Reiterin unterwegs. schritt() rechnet ein Bild weiter, alles andere liest nur. */
 class Ritt {
-  x: number; z: number; blick: number; y = 0; v = 0; gang: Gangart = 0; phase = 0; puste = 1; neigung = 0; steigung = 0; boden: Bodenart = 'gras'; weite = 0; spruenge = 0;
+  x: number; z: number; blick: number; y = 0; v = 0; gang: Gangart = 0; phase = 0; puste = 1; /** Wie verschwitzt das Pferd ist, 0 bis 1 */ warm = 0; neigung = 0; steigung = 0; boden: Bodenart = 'gras'; weite = 0; spruenge = 0;
   sprung: { t: number; dauer: number; h: number } | null = null; zurueck = 0; ereignisse: RittEreignis[] = []; private weg = -1; private lenkt = 0; private klemmt = 0; private stumm = new Map<string, number>(); private zeit = 0; private nass = false; private dorf = false;
   /** Eigenart im Sattel. staerke 0 bis 1 sinkt im Lauf des Ritts, wenn man darauf eingeht. reiz ist, was das Pferd gerade sieht. */
   eigen = { art: 'keiner', staerke: 0 }; reiz: Ort | null = null; schaut = 0; private eigenT = 7; private eben = 0; private mut = 0; private satt = 0; private traut = 0;
@@ -76,6 +75,7 @@ class Ritt {
   }
   private abheben(h: number) { this.sprung = { t: 0, dauer: .44 + h * .34, h }; this.ereignisse.push({ art: 'absprung' }); }
   schritt(dt: number, lenk: number) {
+    const blick0 = this.blick; this.warm = klemm(this.warm + dt * [-.012, -.006, .006, .014, .03][this.gang], 0, 1);
     this.zeit += dt; const flott = this.flott;
     // Atem: Renngalopp zehrt, alles unter Galopp füllt auf
     if (this.gang === 4 && this.v > 4.7) { this.puste -= dt / (7 + this.p.wert.ausdauer * .16); if (this.puste <= 0) { this.puste = 0; this.gang = 3; this.sage('puste'); } } else this.puste = Math.min(1, this.puste + dt * (this.gang < 3 ? .11 : .03));
@@ -99,7 +99,7 @@ class Ritt {
     // Boden, Sprungbogen, Haltung
     if (this.sprung) { this.sprung.t += dt / this.sprung.dauer; if (this.sprung.t >= 1) { this.sprung = null; this.ereignisse.push({ art: 'landung' }); } } this.boden = tief > .02 ? 'wasser' : bodenArt(x, z);
     const h = reitHoehe(x, z), vorn = reitHoehe(x + nx * .42, z + nz * .42), hint = reitHoehe(x - nx * .42, z - nz * .42), st = klemm((vorn - hint) / .84, -.75, .75); this.steigung += (st - this.steigung) * Math.min(1, dt * 9); const bodenY = Math.max(h, (vorn + hint) / 2 - .05); this.y += (bodenY - this.y) * Math.min(1, dt * 16); if (Math.abs(this.y - bodenY) > .5) this.y = bodenY;
-    this.neigung += (this.lenkt * this.v * .034 - this.neigung) * Math.min(1, dt * 6); const tv = Math.abs(this.v), takt = this.zurueck > 0 ? .9 : tv < .12 && Math.abs(this.lenkt) > .15 ? .8 : gangTakt(tv); this.phase += dt * takt;
+    this.neigung += (this.lenkt * this.v * .034 - this.neigung) * Math.min(1, dt * 6); this.phase += taktVor(this.bildGang, gr(this.p), this.v, dt, winkel(this.blick - blick0) / Math.max(dt, .001));
   }
   get sprungY() { return this.sprung ? 4 * this.sprung.h * this.sprung.t * (1 - this.sprung.t) : 0; }
   get imDorf() { return this.dorf; }
@@ -132,22 +132,17 @@ let ritt: Ritt | null = null;
 
 // ---------------------------------------------------------------- Bild
 
-/** Stellt die Haltung und blendet Gangwechsel weich über. */
-function posiere(f: PferdFigur, o: Pose, zeit: number, dt: number) {
-  const u = f.userData as { gang?: Gang; alt?: THREE.Quaternion[]; misch?: number }; if (u.gang && u.gang !== o.gang) { u.alt = f.knochen.map(k => k.quaternion.clone()); u.misch = 0; } u.gang = o.gang; f.pose(o, zeit);
-  if (u.alt) { u.misch = (u.misch || 0) + dt / .24; if (u.misch >= 1) u.alt = undefined; else { const w = u.misch * u.misch * (3 - 2 * u.misch); f.knochen.forEach((k, i) => { k.quaternion.copy(u.alt![i].clone().slerp(k.quaternion, w)); }); } }
-}
 let ZUEGEL_G: THREE.BufferGeometry | null = null, ZUEGEL_S: THREE.Material | null = null; const ZA = new THREE.Vector3(), ZB = new THREE.Vector3(), ZO = new THREE.Vector3(0, 1, 0);
 /** Ein Reitpaar im Tal: die eigene Reiterin oder jemand von einem anderen Hof. */
 class Reitpaar {
-  f: PferdFigur; r: MenschFigur; private key: string; private yalt = 0; private zuegel: THREE.Mesh[] = [];
+  f: PferdFigur; r: MenschFigur; private key: string; private yalt = 0; private zuegel: THREE.Mesh[] = []; private phase = 0; private alt: [number, number, number] | null = null;
   constructor(private sz: THREE.Scene, public bild: PferdBild, mensch: MenschBild, fein: Detail) { this.f = new PferdFigur(bild, fein); this.f.rotation.order = 'YZX'; this.r = reiterAuf(this.f, mensch); this.key = Reitpaar.kenn(bild, mensch); sz.add(this.f); ZUEGEL_G ||= new THREE.CylinderGeometry(.007, .007, 1, 4); ZUEGEL_S ||= new THREE.MeshStandardMaterial({ color: '#3a2015', roughness: .7 }); this.zuegel = [1, -1].map(() => { const m = new THREE.Mesh(ZUEGEL_G!, ZUEGEL_S!); m.frustumCulled = false; sz.add(m); return m; }); }
   static kenn(b: PferdBild, m: MenschBild) { return [b.rasse, b.groesse, b.fell, b.maehne, JSON.stringify(m)].join(); }
   passt(b: PferdBild, m: MenschBild) { return this.key === Reitpaar.kenn(b, m); }
-  stelle(o: { x: number; y: number; z: number; blick: number; gang: Gang; phase: number; sprungT?: number; steigung?: number; neigung?: number; tempo?: number; kopf?: number; seit?: number }, zeit: number, dt: number, dreck = 0, decke?: string) {
-    const { f, r } = this; f.faerbe(this.bild, dreck, decke); f.position.set(o.x, o.y, o.z); f.rotation.set(o.neigung || 0, o.blick, (o.steigung || 0) * .82); posiere(f, { gang: o.gang, phase: o.phase, sprungT: o.sprungT, seit: o.seit, kopf: o.kopf }, zeit, dt);
-    r.pose('reitet', o.phase, zeit); const w = o.phase * 6.283, vor = o.gang === 'sprung' ? -.42 : o.gang === 'renn' ? -.44 : o.gang === 'galopp' ? -.2 : o.gang === 'trab' ? -.1 : -.02, hub = o.gang === 'trab' ? Math.max(0, Math.sin(w)) * .075 : o.gang === 'renn' ? .07 + Math.sin(w * 2) * .012 : o.gang === 'galopp' ? Math.sin(w + .6) * .03 : o.gang === 'sprung' ? .09 : 0; r.rotation.z += (vor - r.rotation.z) * Math.min(1, dt * 8); this.yalt += (hub - this.yalt) * Math.min(1, dt * 22); r.position.y = -.9 + this.yalt / PFERD_MASS * .5; r.rotation.x = -(o.neigung || 0) * .55;
-    f.updateWorldMatrix(true, true); this.zuegel.forEach((m, i) => { const s = i ? -1 : 1, a = ZA.set(.03, -.05, .01 * s), b = ZB.set(.27, -.29, .075 * s); r.knochen[i ? 9 : 6].localToWorld(a); f.knochen[3].localToWorld(b); m.position.addVectors(a, b).multiplyScalar(.5); b.sub(a); m.scale.set(1, b.length(), 1); m.quaternion.setFromUnitVectors(ZO, b.normalize()); });
+  stelle(o: { x: number; y: number; z: number; blick: number; gang: Gang; /** Fehlt er, zählt das Paar seine Takte selbst aus dem Weg. */ phase?: number; sprungT?: number; steigung?: number; neigung?: number; tempo?: number; kopf?: number; seit?: number }, zeit: number, dt: number, dreck = 0, decke?: string) {
+    const { f, r } = this, a = this.alt; if (o.phase !== undefined) this.phase = o.phase; else if (a) this.phase += taktVor(o.gang, this.bild.groesse || 1, Math.hypot(o.x - a[0], o.z - a[1]) / Math.max(dt, .001), dt, winkel(o.blick - a[2]) / Math.max(dt, .001)); this.alt = [o.x, o.z, o.blick]; const phase = this.phase; f.faerbe(this.bild, dreck, decke); f.position.set(o.x, o.y, o.z); f.rotation.set(o.neigung || 0, o.blick, (o.steigung || 0) * .82); stellePferd(f, { gang: o.gang, phase, sprungT: o.sprungT, seit: o.seit, kopf: o.kopf }, zeit, dt);
+    r.pose('reitet', phase, zeit); const vor = o.gang === 'sprung' ? -.42 : o.gang === 'renn' ? -.44 : o.gang === 'galopp' ? -.2 : o.gang === 'trab' ? -.1 : -.02, hub = sitzHub(o.gang, phase) * .085; r.rotation.z += (vor - r.rotation.z) * Math.min(1, dt * 8); this.yalt += (hub - this.yalt) * Math.min(1, dt * 22); r.position.y = -.9 + this.yalt / PFERD_MASS * .5; r.rotation.x = -(o.neigung || 0) * .55;
+    f.updateWorldMatrix(true, true); this.zuegel.forEach((m, i) => { const s = i ? -1 : 1, a = ZA.set(.03, -.05, .01 * s), b = ZB.set(f.gebiss[0], f.gebiss[1], f.gebiss[2] * s); r.knochen[i ? 9 : 6].localToWorld(a); f.knochen[3].localToWorld(b); m.position.addVectors(a, b).multiplyScalar(.5); b.sub(a); m.scale.set(1, b.length(), 1); m.quaternion.setFromUnitVectors(ZO, b.normalize()); });
   }
   zeige(an: boolean) { this.f.visible = an; for (const z of this.zuegel) z.visible = an; }
   weg() { this.sz.remove(this.f, ...this.zuegel); leere(this.f); }

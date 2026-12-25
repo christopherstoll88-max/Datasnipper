@@ -1,10 +1,10 @@
 # Erbhof: Roadmap 2027 und 2028
 
-Stand 24.12.2026, Christopher Stoll
+Stand 25.12.2026, Christopher Stoll
 
 16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.
 
-Schritt 1 ist seit dem 24.12.2026 im Spiel.
+Die Schritte 1 und 2 sind im Spiel.
 
 ## So sieht das Spiel jetzt aus
 
@@ -57,7 +57,7 @@ Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis f
 
 ## Die 16 Schritte
 
-Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 2 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
+Zum Starten genügt der Befehl im Chat, zum Beispiel „Schritt 3 ausführen“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
 
 ### 1. Das Tal im neuen Licht
 
@@ -95,7 +95,7 @@ Geprüft am 24.12.2026:
 
 ### 2. Freies Reiten
 
-Spielprinzip, Februar und März 2027. Kann sofort beginnen.
+Spielprinzip, im Spiel seit 25.12.2026.
 
 Aufsitzen, durch das Hoftor reiten und das ganze Tal erkunden.
 
@@ -112,6 +112,15 @@ Fertig, wenn:
 - Vom Stall bis zum Dorfplatz geht es ohne Unterbrechung
 - Zwei Geräte sehen einander beim Reiten
 - Handy mit einem Daumen, Rechner mit Tasten, beides getestet
+
+Geprüft am 25.12.2026:
+
+- Erfüllt: Ritt vom Stall über Tor, Landstraße und Brücke auf den Dorfplatz und zurück, ohne Ladepause und ohne Szenenwechsel
+- Erfüllt: Rechner und Handy am selben Server: Jedes sieht Pferd und Reiterin des anderen, auch die Gangart
+- Erfüllt: Am Handy genügt ein Finger zugleich, am Rechner genügen die Tasten
+- Erfüllt: Mittel höchstens 372.793 Dreiecke, Niedrig höchstens 141.277, gemessen an 14 Stellen im Tal in je vier Richtungen
+
+![Freies Reiten](roadmap/paare/s2.jpg)
 
 ### 3. Pferde, die leben
 
@@ -134,7 +143,7 @@ Fertig, wenn:
 
 ### 4. Jedes Pferd ein Charakter
 
-Spielprinzip, Mai und Juni 2027. Baut auf Schritt 2 und 3 auf.
+Spielprinzip, Mai und Juni 2027. Baut auf Schritt 3 auf.
 
 Zwei Pferde mit gleichen Werten fühlen sich verschieden an.
 
@@ -172,7 +181,7 @@ Fertig, wenn:
 
 ### 6. Parcoursbau und Geisterritte
 
-Spielprinzip, August und September 2027. Baut auf Schritt 2 auf.
+Spielprinzip, August und September 2027. Kann sofort beginnen.
 
 Eigene Parcours bauen, freigeben und gegen die Aufzeichnung anderer reiten.
 
@@ -228,7 +237,7 @@ Fertig, wenn:
 
 ### 9. Die Küste
 
-Grafik, Januar 2028. Baut auf Schritt 2 auf.
+Grafik, Januar 2028. Kann sofort beginnen.
 
 Die Kleinbahn fährt weiter als bisher: Am Ende der Strecke liegt das Meer.
 
@@ -246,7 +255,7 @@ Fertig, wenn:
 
 ### 10. Wanderritte
 
-Spielprinzip, Februar und März 2028. Baut auf Schritt 2 und 9 auf.
+Spielprinzip, Februar und März 2028. Baut auf Schritt 9 auf.
 
 Mit gepackten Satteltaschen mehrere Tage unterwegs sein.
 
@@ -265,7 +274,7 @@ Fertig, wenn:
 
 ### 11. Wald, Moor und wilde Tiere
 
-Grafik, April 2028. Baut auf Schritt 2 und 7 auf.
+Grafik, April 2028. Baut auf Schritt 7 auf.
 
 Das Tal lebt auch dort, wo gerade niemand reitet.
 
@@ -319,7 +328,7 @@ Fertig, wenn:
 
 ### 14. Arbeitspferde und Warenwege
 
-Spielprinzip, August und September 2028. Baut auf Schritt 2 und 13 auf.
+Spielprinzip, August und September 2028. Baut auf Schritt 13 auf.
 
 Höfe brauchen einander: Was der eine erntet, fährt der andere durchs Tal.
 
@@ -380,10 +389,10 @@ Fertig, wenn:
 | Wasser und Wiese | Das Wasser spiegelt, die Wiesen sind dicht und blühen; Wellen, Strand und Gezeiten fehlen | 9 |
 | Pferde | Körper und Farben stimmen; Fell glänzt wie Kunststoff, das Gesicht bleibt starr | 3, 8 |
 | Menschen | Eigene Gesichter und Frisuren, aber eine Miene für alles | 5, 15 |
-| Landschaft | Felder, Wald, Nachbarhöfe und Berge umgeben den Hof; hineinreiten kann man noch nicht | 2, 9, 11 |
+| Landschaft | Fluss, Schlosshügel, Dorf, Buchenwald, Auen und Warte liegen in einem Tal, durch das man reitet; Küste und Moor fehlen | 9, 11 |
 | Winter | Raureif, Schnee auf Zäunen, Eiszapfen und Spuren auf den Wegen; eigene Hufspuren hinterlassen die Pferde noch nicht | 7 |
 | Gebäude | Das Beste am heutigen Bild; innen nur im Schloss zu sehen | 5, 13 |
-| Klang | Das Spiel ist stumm | 2, dann in jedem Schritt |
+| Klang | Hufschlag je Boden, Schnauben, Vögel, Wind, Regen und ein Musikthema; Stimmen und weitere Musik fehlen | in jedem Schritt |
 
 ## Umfang des Spiels
 
@@ -392,7 +401,7 @@ Fertig, wenn:
 | Kapitel | 8 | 12 |
 | Talwochen | 8 | 104 |
 | Pferderassen | 21 | 45 |
-| Gebiete zum Reiten | keins, nur seitliche Strecken | Tal, Dorf, Küste, Wald und Moor |
+| Gebiete zum Reiten | das ganze Tal mit Dorf, Buchenwald und Flussauen | dazu Küste und Moor |
 | Neue Spielprinzipien | – | 8 |
 | Bauten und Dekorationen | 63 | 103 |
 | Tierarten neben den Pferden | 5 | 37 |
