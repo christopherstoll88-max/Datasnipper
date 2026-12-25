@@ -18,15 +18,15 @@ interface StubenPlan {
 
 const GLUT = 'glut' as Muster, HIMMEL = 'himmel' as Muster, BILD = 'stubenbild' as Muster;
 /** uWarm: Stärke der Lampen, uTag: Licht aus den Fenstern, uDach: wie viel Himmelslicht unter dem Dach ankommt. */
-const STUBENLICHT = { uWarm: { value: .6 }, uTag: { value: new THREE.Color() }, uDach: { value: .6 } }, FREI = { value: 1 };
+const STUBENLICHT = { uWarm: { value: .6 }, uTag: { value: new THREE.Color() }, uDach: { value: .6 } }, FREI = { value: 1 }, /** Die Flügel stehen offen in der Sonne: dort weniger Sonne und Lampe, sonst brennen helle Wände abends aus. */ FLUEGEL = { value: .58 };
 const stubenStoffe = new Map<string, THREE.Material>();
 function stubenStoff(m: Muster, draussen = false): THREE.Material {
   const key = m + (draussen ? '+' : ''); let q = stubenStoffe.get(key) as THREE.MeshStandardMaterial | undefined; if (q) return q; const relief = textur(m, 'relief');
   q = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: m === 'metall' ? .34 : m === 'glatt' ? .58 : m === 'parkett' ? .5 : .86, metalness: m === 'metall' ? .55 : 0, map: m === BILD ? stubenBild() : textur(m, 'farbe'), side: m === 'stoff' || m === 'ranke' ? THREE.DoubleSide : THREE.FrontSide });
   if (relief) { q.normalMap = relief; if (m === 'putz' || m === 'stoff' || m === 'tapete') q.normalScale.set(.35, .35); }
   q.onBeforeCompile = s => {
-    Object.assign(s.uniforms, WETTERWERT, STUBENLICHT); if (draussen) s.uniforms.uDach = FREI; weltStoff(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 licht;varying vec4 vLi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLi=licht;');
-    s.fragmentShader = s.fragmentShader.replace(LAMPEN_GLSL, 'reflectedLight.indirectDiffuse*=uDach;reflectedLight.indirectSpecular*=uDach;reflectedLight.directDiffuse+=(vLi.rgb*uWarm+vLi.a*uTag)*diffuseColor.rgb;').replace('#include <common>', '#include <common>\nvarying vec4 vLi;uniform float uWarm,uDach;uniform vec3 uTag;');
+    Object.assign(s.uniforms, WETTERWERT, STUBENLICHT); if (draussen) s.uniforms.uDach = FREI; s.uniforms.uSonne = draussen ? FLUEGEL : FREI; weltStoff(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 licht;varying vec4 vLi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLi=licht;');
+    s.fragmentShader = s.fragmentShader.replace(LAMPEN_GLSL, 'reflectedLight.indirectDiffuse*=uDach;reflectedLight.indirectSpecular*=uDach;reflectedLight.directDiffuse=reflectedLight.directDiffuse*uSonne+(vLi.rgb*uWarm*uSonne+vLi.a*uTag)*diffuseColor.rgb;').replace('#include <common>', '#include <common>\nvarying vec4 vLi;uniform float uWarm,uDach,uSonne;uniform vec3 uTag;');
   };
   q.customProgramCacheKey = () => 'stube'; q.name = 'stube ' + key; stubenStoffe.set(key, q); return q;
 }
