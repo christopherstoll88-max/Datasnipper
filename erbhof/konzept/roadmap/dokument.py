@@ -4,7 +4,7 @@ from docx.shared import Cm,Pt,RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
-q,z=sys.argv[1:3]; d=Document(q); ST={s.name:s for s in d.styles}; ROT=RGBColor(0x6b,0x1d,0x3a)
+q,z=sys.argv[1:3]; d=Document(q); TITEL=next(p.text for p in d.paragraphs if p.style.name=='Heading 1'); ST={s.name:s for s in d.styles}; ROT=RGBColor(0x6b,0x1d,0x3a)
 def schrift(st,name,gr=None,farbe=None,fett=None):
     f=st.font; f.name=name; rp=st.element.get_or_add_rPr(); rf=rp.find(qn('w:rFonts'))
     for a in ('w:asciiTheme','w:hAnsiTheme','w:eastAsiaTheme','w:cstheme'):
@@ -25,7 +25,7 @@ B=16.6
 fp=d.sections[0].footer.paragraphs[0]; fp.alignment=WD_ALIGN_PARAGRAPH.RIGHT
 def feld(p,code):
     r=OxmlElement('w:fldSimple'); r.set(qn('w:instr'),code); rr=OxmlElement('w:r'); t=OxmlElement('w:t'); t.text='1'; rr.append(t); r.append(rr); p._p.append(r)
-r=fp.add_run('Erbhof: Roadmap 2027 und 2028, 25.12.2026      '); feld(fp,'PAGE'); fp.add_run(' / '); feld(fp,'NUMPAGES')
+r=fp.add_run(TITEL+', 25.12.2026      '); feld(fp,'PAGE'); fp.add_run(' / '); feld(fp,'NUMPAGES')
 for r in fp.runs: r.font.size=Pt(8.5)
 def schatten(c,f):
     tp=c._tc.get_or_add_tcPr(); sh=OxmlElement('w:shd'); sh.set(qn('w:val'),'clear'); sh.set(qn('w:color'),'auto'); sh.set(qn('w:fill'),f); tp.append(sh)
@@ -55,7 +55,7 @@ for t in d.tables:
             if ri==0: schatten(c,'F3E9D8')
             for p in c.paragraphs:
                 p.paragraph_format.space_after=Pt(0); p.paragraph_format.space_before=Pt(0); p.paragraph_format.line_spacing=1.05; p.alignment=WD_ALIGN_PARAGRAPH.LEFT
-                if ri<=1 : p.paragraph_format.keep_with_next=True
+                if ri<=1 or len(t.rows)<10 and ri<len(t.rows)-1: p.paragraph_format.keep_with_next=True
                 for x in p._p.iter(qn('w:r')):
                     rp=x.find(qn('w:rPr'))
                     if rp is None: rp=OxmlElement('w:rPr'); x.insert(0,rp)
@@ -90,11 +90,13 @@ for st in d.styles:
 schritt=False; alle=d.paragraphs
 for i,p in enumerate(alle):
     n=p.style.name
-    if n.startswith('Heading'): schritt=n=='Heading 3'
-    elif schritt and i+1<len(alle) and not alle[i+1].style.name.startswith('Heading'): p.paragraph_format.keep_with_next=True
+    if n.startswith('Heading'): schritt=n=='Heading 2' and bool(re.match(r'\d+\. ',p.text))
+    # Ein Schritt bleibt zusammen, sein Bild darf auf die nächste Seite
+    elif schritt and i+1<len(alle) and not alle[i+1].style.name.startswith('Heading') and alle[i+1].style.name!='Captioned Figure' and not alle[i+1].text.startswith('Links vor dem Schritt'): p.paragraph_format.keep_with_next=True
+    elif i+1<len(alle) and alle[i+1].style.name=='Captioned Figure' and (not schritt or p.text.startswith('Links vor dem Schritt')): p.paragraph_format.keep_with_next=True
     if schritt and p.text=='Fertig, wenn:':
         for r in p.runs: r.font.bold=True
-    if schritt and alle[i-1].style.name=='Heading 3':
+    if schritt and alle[i-1].style.name=='Heading 2':
         for r in p.runs: r.font.color.rgb=RGBColor(0x6d,0x58,0x62)
-cp=d.core_properties; cp.title='Erbhof: Roadmap 2027 und 2028'; cp.author='Christopher Stoll'; cp.language='de-DE'; cp.comments=''; cp.keywords=''
+cp=d.core_properties; cp.title=TITEL; cp.author='Christopher Stoll'; cp.language='de-DE'; cp.comments=''; cp.keywords=''
 d.save(z)

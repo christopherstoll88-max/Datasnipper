@@ -91,36 +91,27 @@ b.textContent=ok?'Kopiert':'Im Chat schreiben: '+t;setTimeout(()=>b.textContent=
 fs.writeFileSync(aus + 'index.html', html);
 // Text für das Dokument
 const mdt = (k, z) => `| ${k.join(' | ')} |\n|${k.map(() => ' --- |').join('')}\n${z.map(r => `| ${r.join(' | ')} |`).join('\n')}\n`;
-const md = `# Erbhof: Roadmap 2027 und 2028
+const kopf = (titel, satz) => `# ${titel}\n\nStand ${STAND}, Christopher Stoll\n\n${satz}\n`, art = s => s.art === 'Bild' ? 'Grafik' : 'Spielprinzip';
+const PROBE1 = `Links vor dem Schritt, rechts danach: gleicher Hof, gleiche Uhrzeit, gleiche Kamera. Bilder aus dem Spiel in der Stufe Hoch.\n\n${PROBEN.map(p => `![${p.titel}. ${p.text}](paare/${p.id}.jpg)`).join('\n\n')}\n`;
+const schritt = s => `## ${s.nr}. ${s.titel}\n\n${art(s)}, ${s.erledigt ? 'im Spiel seit ' + s.erledigt : s.zeit + '. ' + vor(s)}.\n\n${s.ziel}\n\n${s.inhalt.map(x => '- ' + x).join('\n')}\n\nFertig, wenn:\n\n${s.fertig.map(x => '- ' + x).join('\n')}\n${s.erledigt ? `\nGeprüft am ${s.erledigt}:\n\n${s.geprueft.map(([ok, x]) => `- ${ok ? 'Erfüllt' : 'Offen'}: ${x}`).join('\n')}\n${s.nr === 1 ? '\n' + PROBE1 : s.bilder ? `\n![${s.titel}](paare/s${s.nr}.jpg)\n` : ''}` : ''}`;
+// Drei Dokumente: Fahrplan, Schritte 2027, Schritte 2028. Jeder Schritt behält seinen Platz, auch wenn er fertig wird.
+const inJahr = j => SCHRITTE.filter(s => s.zeit.endsWith(j)), TEILE = { Teil1_Fahrplan: `${kopf('Erbhof: Roadmap 2027 und 2028', '16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.')}
+## Die 16 Schritte
 
-Stand ${STAND}, Christopher Stoll
-
-16 Schritte für 24 Monate. In jedem Quartal kommt zuerst ein Grafikschritt, danach ein neues Spielprinzip.
-
-${(f => f.length === 1 ? `Schritt 1 ist seit dem ${f[0].erledigt} im Spiel.` : `Die Schritte ${f.map(s => s.nr).join(', ').replace(/, (\d+)$/, ' und $1')} sind im Spiel.`)(SCHRITTE.filter(s => s.erledigt))}
-
-## So sieht das Spiel jetzt aus
-
-Links vor Schritt 1, rechts danach: gleicher Hof, gleiche Uhrzeit, gleiche Kamera. Bilder aus dem Spiel in der Stufe Hoch.
-
-${PROBEN.map(p => `![${p.titel}. ${p.text}](paare/${p.id}.jpg)`).join('\n\n')}
-
-## Das Jahr in 16 Bildern
-
-Vier Jahreszeiten zu je vier Tageszeiten, aus dem Spiel in der Stufe Mittel.
-
-![Frühling, Sommer, Herbst und Winter, jeweils Morgen, Mittag, Abend und Nacht](paare/jahr-klein.jpg)
+${mdt(['Schritt', 'Art', 'Monat', 'Stand'], SCHRITTE.map(s => [`${s.nr}. ${s.titel}`, art(s), s.zeit, s.erledigt ? 'Im Spiel seit ' + s.erledigt : vor(s)]))}
+Zum Starten genügt der Befehl im Chat, zum Beispiel „${befehl(dran.nr)}“.
 
 ## Der Fahrplan
 
 Jeder Monat bringt ein Thema, ein Ereignis, eine neue Pferderasse und vier bis fünf Talwochen. Die Monate sagen, wann etwas im Spiel erscheint. Gebaut wird ein Schritt, sobald er freigegeben ist.
 
 ${mdt(['Monat', 'Schritt', 'Thema', 'Ereignis', 'Neue Rasse'], QUARTALE.flatMap(q => q.monate.map((m, i) => [m[0] + ' ' + q.zeit.slice(-4), (n => `${n}. ${SCHRITTE[n - 1].titel}`)(q.schritte[i ? 1 : 0]), m[1], m[3], m[2]])))}
-## Die 16 Schritte
+## Das Jahr in 16 Bildern
 
-Zum Starten genügt der Befehl im Chat, zum Beispiel „${befehl(dran.nr)}“. Jeder Schritt endet mit einer spielbaren Fassung, Bildern davon und einer Prüfung der Punkte unter „Fertig, wenn“.
+Vier Jahreszeiten zu je vier Tageszeiten, aus dem Spiel in der Stufe Mittel.
 
-${SCHRITTE.map(s => `### ${s.nr}. ${s.titel}\n\n${s.art === 'Bild' ? 'Grafik' : 'Spielprinzip'}, ${s.erledigt ? 'im Spiel seit ' + s.erledigt : s.zeit + '. ' + vor(s)}.\n\n${s.ziel}\n\n${s.inhalt.map(x => '- ' + x).join('\n')}\n\nFertig, wenn:\n\n${s.fertig.map(x => '- ' + x).join('\n')}\n${s.erledigt ? `\nGeprüft am ${s.erledigt}:\n\n${s.geprueft.map(([ok, x]) => `- ${ok ? 'Erfüllt' : 'Offen'}: ${x}`).join('\n')}\n${s.bilder ? `\n![${s.titel}](paare/s${s.nr}.jpg)\n` : ''}` : ''}`).join('\n')}
+![Frühling, Sommer, Herbst und Winter, jeweils Morgen, Mittag, Abend und Nacht](paare/jahr-klein.jpg)
+
 ## Wo die Grafik heute steht
 
 ${mdt(['Bereich', 'Heute', 'Schritte'], GRAFIK)}
@@ -130,6 +121,8 @@ ${mdt(['Umfang', 'Heute', 'Ende 2028'], BESTAND.map(r => [r[0], r[1] || '–', r
 ## Worauf sich die Auswahl stützt
 
 ${GRUENDE.map(g => `- ${g[0]}: ${g[1]} ([${new URL(g[2]).hostname.replace('www.', '')}](${g[2]}))`).join('\n')}
-`;
-fs.writeFileSync(hier + `../2026-12-25_Roadmap_Erbhof_v${VERSION}.md`, md.replaceAll('](paare/', '](roadmap/paare/'));
-console.log(Math.round(html.length / 1024) + ' KB', md.split(/\s+/).length + ' Wörter');
+` };
+for (const [n, j] of [[2, '2027'], [3, '2028']]) { const l = inJahr(j), f = l.filter(s => s.erledigt).length; TEILE[`Teil${n}_Schritte_${j}`] = `${kopf(`Erbhof: Roadmap, Schritte ${j}`, `Schritte ${l[0].nr} bis ${l.at(-1).nr}. ${f === l.length ? 'Alle sind' : f === 1 ? `Schritt ${l[0].nr} ist` : `Die Schritte ${l[0].nr} bis ${l[f - 1].nr} sind`} im Spiel.`)}\n${l.map(schritt).join('\n')}`; }
+if (inJahr('2027').length + inJahr('2028').length !== SCHRITTE.length) throw Error('Ein Schritt fehlt in den Teilen.');
+for (const [n, md] of Object.entries(TEILE)) fs.writeFileSync(hier + `../2026-12-25_Roadmap_Erbhof_v${VERSION}_${n}.md`, md.replaceAll('](paare/', '](roadmap/paare/'));
+console.log(Math.round(html.length / 1024) + ' KB', Object.values(TEILE).join(' ').split(/\s+/).length + ' Wörter');
