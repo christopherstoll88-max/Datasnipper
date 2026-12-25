@@ -28,15 +28,15 @@ const DORF_HAEUSER: DorfHaus[] = [
   { id: 'hofost', a: 0, r: 0, ort: [3.6, 12.8, -Math.PI / 2], w: 2.3, t: 2.6, h: 1.65, f: 1.1, wand: 'backstein', fa: ZIEGEL, dach: DACH2, laden: '#efe7d4', tuer: '#7a2f3a', quer: true },
 ];
 const hausOrt = (H: DorfHaus): V3 => H.ort || [...pol(H.a, H.r), H.a + Math.PI], gartenB = (H: DorfHaus) => H.garten ? H.gw || H.w + .6 : 0, GARTEN_T = 2.1;
-const KIRCHE_ORT: V3 = [...pol(1.95, 14.2), 1.95 + Math.PI], RATHAUS_ORT: V3 = [0, -14, 0], MUEHLE_ORT: V3 = [...pol(GASSE_W, 20.6), GASSE_W + Math.PI], SCHEUNE_ORT: V3 = [-7.6, 12.3, 0], HOFSTALL_ORT: V3 = [7.6, 12.3, 0], TRECKER_ORT: V3 = [-10.3, 12.5, -1.2];
+const KIRCHE_ORT: V3 = [...pol(1.95, 14.2), 1.95 + Math.PI], RATHAUS_ORT: V3 = [0, -14, 0], MUEHLE_ORT: V3 = [...pol(GASSE_W, 20.6), GASSE_W + Math.PI], SCHEUNE_ORT: V3 = [-7.6, 12.3, 0], HOFSTALL_ORT: V3 = [7.0, 12.6, 0], TRECKER_ORT: V3 = [-10.3, 12.5, -1.2];
 /** Mauern, Hecken und Zäune, die die Lücken im Häuserring schließen. Offen bleiben nur die Dorfstraße und die beiden Gassen. */
 const LUECKEN: [Ort, Ort, Zaunart][] = (() => {
   const h = (id: string, x: number): Ort => { const H = DORF_HAEUSER.find(q => q.id === id)!; return ausLokal(hausOrt(H), x * H.w / 2, .2); }, zw = (a: string, b: string, art: Zaunart): [Ort, Ort, Zaunart] => [h(a, -1), h(b, 1), art];
   return [zw('gasthof', 'baecker', 'latte'), zw('baecker', 'linden', 'hecke'), [h('linden', -1), ausLokal(KIRCHE_ORT, 1.6, .8), 'mauer'], zw('schmiede', 'schule', 'latte'), [h('schule', -1), ausLokal(RATHAUS_ORT, 2.4, .6), 'hecke'], [ausLokal(RATHAUS_ORT, -2.4, .6), h('post', 1), 'hecke'], zw('post', 'muehlgasse', 'mauer'), zw('kraemer', 'waesche', 'hecke'), zw('waesche', 'arzt', 'latte'), zw('arzt', 'obst', 'mauer'), [h('obst', -1), ausLokal(SCHEUNE_ORT, -1.5, -.6), 'latte'], [ausLokal(HOFSTALL_ORT, 1.5, -.6), h('gasthof', 1), 'latte'], [ausLokal(SCHEUNE_ORT, 1.5, .7), [-4.9, 13.3], 'mauer'], [[4.9, 13.3], ausLokal(HOFSTALL_ORT, -1.5, .7), 'mauer']];
 })();
-const BANK_A = [.55, 1.597, 2.644, 3.691, 4.738, 5.785], LATERNEN: Ort[] = [pol(.36, 8.6), pol(5.92, 8.6), pol(1.42, 10.4), pol(4.66, 8.2), pol(2.93, 10.9), pol(3.353, 10.9), pol(2.1, 11.2), pol(4.2, 11.3), [2.05, 14.7], [-2.05, 11.2]];
-const STAENDE: [number, string, number][] = [[4.43, '#d8436a', 0], [4.89, '#e8c25a', 1], [1.25, '#3f8a6a', 2]];
-const BUEHNE_ORT: V3 = [...pol(3.62, 8.9), 3.62 + Math.PI], ANBINDE_ORT: V3 = [...pol(5.62, 10.4), 5.62 + Math.PI], LITFASS: Ort = [5.9, 6.5], FESTBAUM: Ort = [-4.95, 5.5], SCHILD_ORT: Ort = [2.6, 17.4], TISCH_X = 1.25;
+const BANK_A = [.55, 1.597, 2.644, 3.691, 4.738, 5.785], LATERNEN: Ort[] = [pol(.36, 8.6), pol(5.92, 8.6), pol(1.42, 10.4), pol(4.66, 8.2), pol(3.0, 10.9), pol(3.353, 10.9), pol(2.1, 11.2), pol(4.2, 11.3), [2.05, 14.7], [-2.05, 11.2]];
+const STAENDE: [number, string, number][] = [[4.43, '#d8436a', 0], [4.89, '#e8c25a', 1], [1.39, '#3f8a6a', 2]];
+const BUEHNE_ORT: V3 = [...pol(3.62, 8.9), 3.62 + Math.PI], ANBINDE_ORT: V3 = [...pol(5.62, 10.4), 5.62 + Math.PI], LITFASS: Ort = pol(2.25, 8.9), FESTBAUM: Ort = [-4.95, 5.5], SCHILD_ORT: Ort = [2.6, 17.4], TISCH_X = 1.25;
 /** Bepflanzte Kübel auf dem äußeren Ring des Platzes. */
 const KUEBEL: Ort[] = [pol(1.02, 7.6), pol(1.88, 7.7), pol(2.72, 7.9), pol(4.29, 7.7), pol(5.2, 7.6)];
 interface DorfBaum { u: number; v: number; art: BaumArt; g: number; platz?: boolean }
@@ -47,6 +47,10 @@ const DORF_BAEUME: DorfBaum[] = [
 ];
 /** Stufe 8 baut den Steg am Fluss, östlich der Brücke. */
 const STEG_X = 71.4;
+
+/** Die Kleinbahn hält fünfmal am Tag: Einfahrt, Halt, Abfahrt in Minuten nach Mitternacht. */
+const FAHRPLAN: [number, number, number][] = [[430, 434, 444], [574, 578, 588], [734, 738, 748], [896, 900, 912], [1084, 1088, 1100]];
+const bahnZeit = (min: number) => `${Math.floor(min / 60)}.${String(min % 60).padStart(2, '0')}`;
 
 // ---------------------------------------------------------------- Feste Körper
 
@@ -83,7 +87,10 @@ function dorfWegePlan(g: CanvasRenderingContext2D, kanal: 0 | 1 | 2 | 3 = 0): vo
 /** Schwarz, wo kein Gras stehen darf: für die Karte der Wiese (LandKarte.dichte). */
 function dorfKahl(g: CanvasRenderingContext2D): void {
   const w = weltOrt, [mx, mz] = DORF_ORT, strich = (p: Ort[], b: number, a = 1) => { g.strokeStyle = `rgba(0,0,0,${a})`; g.lineWidth = b; g.lineCap = g.lineJoin = 'round'; g.beginPath(); p.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.stroke(); };
-  g.fillStyle = '#000'; g.beginPath(); g.arc(mx, mz, 12.9, 0, 7); g.fill(); for (const k of dorfKloetze(0)) if (k.b && k.t! > .3) { g.save(); g.translate(k.x, k.z); g.rotate(-k.dreh!); g.fillRect(-k.b / 2, -k.t! / 2, k.b, k.t!); g.restore(); } strich(RINGWEG, 1.25); for (const a of [GASSE_O, GASSE_W]) strich([w(...pol(a, 11)), w(...pol(a, RINGWEG_R))], 2.5); strich([w(0, 9), w(0, 16.6)], 3); for (const s of [-1, 1]) strich([w(s * 6.3, 13.8), w(s * 8.8, 13.8)], 1.1);
+  g.fillStyle = '#000'; g.beginPath(); g.arc(mx, mz, 12.9, 0, 7); g.fill(); for (const k of dorfKloetze(0)) if (k.b && k.t! > .3) { g.save(); g.translate(k.x, k.z); g.rotate(-k.dreh!); g.fillRect(-k.b / 2, -k.t! / 2, k.b, k.t!); g.restore(); }
+  // Diese Häuser wachsen beim Öffnen (2k-stuben.ts), dort darf auch ringsum nichts durch den Boden stechen
+  for (const [o, b, t] of [...DORF_HAEUSER.filter(H => ['gasthof', 'baecker', 'schmiede', 'schule'].includes(H.id)).map((H): [V3, number, number] => [hausOrt(H), H.w, H.t]), [KIRCHE_ORT, 3.2, 4.2] as [V3, number, number]]) { g.save(); g.translate(...w(o[0], o[1])); g.rotate(-o[2]); g.fillRect(-b * .63 - .15, -t * .75 - .15, b * 1.26 + .3, t * 1.25 + .15); g.restore(); }
+  strich(RINGWEG, 1.25); for (const a of [GASSE_O, GASSE_W]) strich([w(...pol(a, 11)), w(...pol(a, RINGWEG_R))], 2.5); strich([w(0, 9), w(0, 16.6)], 3); for (const s of [-1, 1]) strich([w(s * 6.3, 13.8), w(s * 8.8, 13.8)], 1.1);
 }
 
 // ---------------------------------------------------------------- Schilder: ein Bild für alle Tafeln, Plakate und Uhren
@@ -159,7 +166,7 @@ type Schritte = (() => void)[];
 type DorfBauer = (f: Form, fern: boolean, l: DorfLage) => Schritte;
 
 const hausBauer = (H: DorfHaus): DorfBauer => (f, fern, l) => {
-  const { w, t, h, id } = H, W = w / 2, z = t / 2, fe = fern ? fensterFern : fensterDorf, bl = l.jz < 3, laden = H.laden, karg = fern && !buehne.q.fein, nr = DORF_HAEUSER.indexOf(H), dachY = (q: number) => h + H.f * (1 - Math.abs(q) / (H.quer ? W : z));
+  const { w, t, h, id } = H, W = w / 2, z = t / 2, fe = fern ? fensterFern : fensterDorf, bl = l.jz < 3, laden = H.laden, karg = fern && !buehne.q.fein, nr = DORF_HAEUSER.findIndex(q => q.id === H.id), dachY = (q: number) => h + H.f * (1 - Math.abs(q) / (H.quer ? W : z));
   const s: Schritte = [() => (fern ? huelleFern : haus3)(f, -W, -z, w, t, { h, first: H.f, wand: H.wand, farbe: H.fa, dach: H.dach, fach: H.fach, quer: H.quer })];
   const breit = id === 'schmiede' ? [] : [-.33 * w, .33 * w], oben = h > 1.9 ? (w > 2.95 ? [-.34 * w, 0, .34 * w] : [-.31 * w, .31 * w]) : [];
   if (!H.quer) { s.push(() => { for (const x of breit) if (!(id === 'kraemer' || id === 'baecker') || x < 0) fe(f, x, .55, z, 's', .36, .48, { laden, blumen: bl && nr % 2 === 0 }); if (id === 'kraemer' || id === 'baecker') fe(f, .33 * w - .04, .42, z, 's', .7, .56); }); s.push(() => { for (const x of oben) fe(f, x, h > 2.2 ? 1.5 : 1.38, z, 's', .33, .44, { laden, blumen: bl }); }); }
@@ -265,10 +272,14 @@ const stegBauer: DorfBauer = (f, fern, l) => l.n(8) ? [() => { const x = STEG_X,
 // ---------------------------------------------------------------- Zusammenstellung
 
 interface DorfStueck { o: V3; tu: DorfBauer }
-interface DorfSektor { id: string; m: Ort; stuecke: DorfStueck[]; baeume: BaumPlatz[]; netze: THREE.Group | null; nah: boolean }
+interface DorfSektor { id: string; m: Ort; stuecke: DorfStueck[]; baeume: BaumPlatz[]; netze: THREE.Group | null; bau: THREE.Group | null; nah: boolean }
+/** Häuser, die gerade als Puppenhaus offen stehen (Abschnitt → Lampen darin und Bäume, die sich davor ducken). Solange zeigt das Dorf dort nur seine Bäume. */
+const hausOffen = new Map<string, { lampen: Lampe[]; duckt: Ort[]; auf: number }>();
+/** Das Dorf, das gerade im Bild steht. */
+let dorfJetzt: DorfWelt | null = null;
 /** Teilt das Dorf in Abschnitte, die einzeln gebaut, gezeigt und abgeschnitten werden. */
 function dorfSektoren(l: DorfLage): DorfSektor[] {
-  const s: DorfSektor[] = [], neu = (id: string, u: number, v: number, ...stuecke: DorfStueck[]) => s.push({ id, m: weltOrt(u, v), stuecke, baeume: [], netze: null, nah: false }), st = (o: V3, tu: DorfBauer): DorfStueck => ({ o, tu }), le = (i: number): DorfStueck => st([0, 0, 0], (f, fern) => [() => { grenze(f, LUECKEN[i][0], LUECKEN[i][1], LUECKEN[i][2], fern); }]);
+  const s: DorfSektor[] = [], neu = (id: string, u: number, v: number, ...stuecke: DorfStueck[]) => s.push({ id, m: weltOrt(u, v), stuecke, baeume: [], netze: null, bau: null, nah: false }), st = (o: V3, tu: DorfBauer): DorfStueck => ({ o, tu }), le = (i: number): DorfStueck => st([0, 0, 0], (f, fern) => [() => { grenze(f, LUECKEN[i][0], LUECKEN[i][1], LUECKEN[i][2], fern); }]);
   const L: Record<string, number[]> = { gasthof: [0, 11], baecker: [1], linden: [2], schmiede: [3], schule: [4], post: [6], muehlgasse: [], kraemer: [7], waesche: [8], arzt: [9], obst: [10], hofwest: [12], hofost: [13] };
   for (const H of DORF_HAEUSER) { const o = hausOrt(H); neu(H.id, o[0], o[1], st(o, hausBauer(H)), ...L[H.id].map(le)); } const zu = (id: string) => s.find(q => q.id === id)!.stuecke;
   zu('hofwest').push(st(SCHEUNE_ORT, scheunenBauer(false)), st(TRECKER_ORT, (f, fern) => fern ? [] : [() => trecker(f)])); zu('hofost').push(st(HOFSTALL_ORT, scheunenBauer(true)), st([0, 0, 0], ortsschildAm), st([0, 0, 0], stegWelt)); zu('muehlgasse').push(st(MUEHLE_ORT, muehleBauer));
@@ -333,7 +344,7 @@ class DorfWelt {
     yield* this.platzBoden(F); this.uebernimm(F);
     // Volle Fassung, Abschnitt für Abschnitt
     this.fein = FEIN = buehne.q.fein; const licht: Lampe[] = [], baumDabei = new Set<THREE.Material>(); for (const s of [...sek].sort((a, b) => this.weit(a) - this.weit(b))) {
-      const f = new Form(); for (const q of s.stuecke) for (const t of setz(q, f, false)) { t(); yield; } probe(f); const n = yield* netzeNachUndNach(f), g = new THREE.Group(); if (n.length) g.add(...n);
+      const f = new Form(); for (const q of s.stuecke) for (const t of setz(q, f, false)) { t(); yield; } probe(f); const n = yield* netzeNachUndNach(f), g = new THREE.Group(), bau = s.bau = new THREE.Group(); if (n.length) bau.add(...n); g.add(bau);
       if (s.baeume.length) { for (const b of s.baeume) for (const k of buehne.q.baum > .3 ? [0, 1] : [0]) { baumForm(b.art, k, .2); yield; baumForm(b.art, k, buehne.q.baum); yield; } const wald = baeumeNetz(s.baeume, { anteil: buehne.q.baum }); g.add(wald); wald.traverse(o => { if (!(o instanceof THREE.InstancedMesh) || Array.isArray(o.material) || baumDabei.has(o.material)) return; baumDabei.add(o.material); const p = o.clone(); p.count = 1; p.position.y = -8; p.castShadow = false; p.frustumCulled = false; p.onAfterRender = () => { p.userData.da = true; }; F.proben.push(p); }); yield; } g.visible = false; F.gr.add(g); s.netze = g; licht.push(...f.lichter); yield; }
     for (const [i, [u, v, y, b]] of ([[...misch2(LUECKEN[2], .55), .57, 2.4], [...misch2(LUECKEN[6], .4), .57, -.6], [...misch2(LUECKEN[13], .5), .57, 1.2]] as number[][]).entries()) { if (i && buehne.guete === 'niedrig') break; const k = new TierFigur('katze', i), [x, z] = weltOrt(u, v); k.position.set(x, DORF_Y + y, z); k.scale.setScalar(1.3); k.visible = false; F.gr.add(k); F.katzen.push({ f: k, blick: b, y: DORF_Y + y }); yield; }
     F.lampen = lampenGruppen(licht); F.fertig = true;
@@ -352,13 +363,26 @@ class DorfWelt {
   /** Je Bild: baut höchstens ms Millisekunden weiter und stellt jeden Abschnitt nach Abstand zu (kx, kz) auf einfach oder voll. */
   schritt(kx: number, kz: number, zeit: number, dt: number, ms: number): void {
     this.ort = [kx, kz]; const w = this.werk; if (w) { const t0 = performance.now(), fa = FEIN, ja = JZ3, M = this.mass; let t = t0; JZ3 = this.jz; try { do { FEIN = this.fein; const v = performance.now(); if (w.next().done) { this.werk = null; break; } t = performance.now(); M.schritt = Math.max(M.schritt * .98, t - v); } while (t - t0 + M.schritt * .7 < ms); } finally { FEIN = fa; JZ3 = ja; } const d = performance.now() - t0; M.spitze = Math.max(M.spitze, d); M.summe += d; M.bilder++; if (!this.werk) this.wechsel(); }
-    const F = this.da; if (!F) return; let anders = false; for (const s of F.sek) { const nah = !!s.netze && this.weit(s) < DORF_NAH + (s.nah ? 3 : 0); if (nah !== s.nah) { s.nah = nah; s.netze!.visible = nah; anders = true; } }
-    if (anders) for (const { netz, folge, bis } of F.fern) { const i = netz.geometry.index!, a = i.array as Uint32Array; let n = 0; F.sek.forEach((s, k) => { if (s.nah) return; const v = k ? bis[k - 1] : 0; a.set(folge.subarray(v, bis[k]), n); n += bis[k] - v; }); i.needsUpdate = true; netz.geometry.setDrawRange(0, n); netz.visible = n > 0; }
+    this.stand(); const F = this.da; if (!F) return;
     const p = F.proben[0]; if (p?.userData.da) { F.gr.remove(p); if (p instanceof THREE.InstancedMesh) p.dispose(); F.proben.shift(); } else if (p && !p.parent) F.gr.add(p);
     if (F.fluegel) F.fluegel.rotation.z -= dt * .5; if (F.boden) { const u = (F.boden.material as THREE.Material).userData.werte; if (BODEN.tal) { u.uTal.value = BODEN.tal.bild; u.uTM.value = BODEN.tal.ort; } if (BODEN.feld) u.uFeld.value = BODEN.feld; }
     F.katzen.forEach((k, i) => { k.f.visible = Math.hypot(k.f.position.x - kx, k.f.position.z - kz) < 26; if (!k.f.visible) return; k.f.rotation.set(0, k.blick, 0); k.f.position.y = k.y - .02; k.f.pose(i * .3, 0, i === 1 ? 0 : 1, zeit + i * 3); });
   }
-  private wechsel(): void { const F = this.neu!; if (this.da !== F) { if (this.da) this.verwirf(this.da); this.da = F; this.gruppe.add(F.gr); } this.neu = null; this.lampen = F.lampen; this.kamine = F.kamine; this.bereit = true; }
+  private offen = ''; private eigen: Lampe[] = []; private geduckt = new Map<THREE.InstancedMesh, { i: number; m: THREE.Matrix4; o: Ort; k: number }[]>();
+  /** Jeder Abschnitt einfach oder voll, offene Häuser ganz weg. Ein Puppenhaus ruft das beim Wechsel selbst auf, damit in keinem Bild beide oder keines zu sehen sind. */
+  stand(): void {
+    dorfJetzt = this; const F = this.da; if (!F) return; const offen = [...hausOffen.keys()].join(), neu = offen !== this.offen; let anders = neu; this.offen = offen;
+    for (const s of F.sek) { const auf = hausOffen.has(s.id), nah = auf || !!s.netze && this.weit(s) < DORF_NAH + (s.nah ? 3 : 0); if (s.bau) s.bau.visible = !auf; if (nah !== s.nah || neu && s.netze && s.netze.visible !== nah) { s.nah = nah; if (s.netze) s.netze.visible = nah; anders = true; } }
+    if (anders) for (const { netz, folge, bis } of F.fern) { const i = netz.geometry.index!, a = i.array as Uint32Array; let n = 0; F.sek.forEach((s, k) => { if (s.nah) return; const v = k ? bis[k - 1] : 0; a.set(folge.subarray(v, bis[k]), n); n += bis[k] - v; }); i.needsUpdate = true; netz.geometry.setDrawRange(0, n); netz.visible = n > 0; }
+    if (neu) this.lampen = offen ? [...this.eigen, ...[...hausOffen.values()].flatMap(q => q.lampen)] : this.eigen; if (offen || this.geduckt.size) this.ducke(F);
+  }
+  /** Bäume zwischen Betrachter und offenem Haus schrumpfen in den Boden, solange es offen ist. */
+  private ducke(F: DorfFassung): void {
+    const l = [...hausOffen.values()].flatMap(q => q.duckt.map(o => ({ o, k: 1 - glatt(0, .55, q.auf) * .999 }))); let rest = false;
+    for (const s of F.sek) s.netze?.traverse(n => { if (!(n instanceof THREE.InstancedMesh)) return; let d = this.geduckt.get(n); if (!d) { d = []; for (let i = 0; i < n.count; i++) { const m = new THREE.Matrix4(); n.getMatrixAt(i, m); d.push({ i, m, o: [m.elements[12], m.elements[14]], k: 1 }); } this.geduckt.set(n, d); } for (const q of d) { const z = l.find(w => Math.hypot(w.o[0] - q.o[0], w.o[1] - q.o[1]) < .05)?.k ?? 1; if (z < 1) rest = true; if (z === q.k) continue; q.k = z; n.setMatrixAt(q.i, new THREE.Matrix4().makeScale(z, z, z).premultiply(q.m)); n.instanceMatrix.needsUpdate = true; } });
+    if (!rest) this.geduckt.clear();
+  }
+  private wechsel(): void { const F = this.neu!; if (this.da !== F) { if (this.da) this.verwirf(this.da); this.da = F; this.gruppe.add(F.gr); } this.neu = null; this.geduckt.clear(); this.eigen = this.lampen = F.lampen; this.offen = '?'; this.kamine = F.kamine; this.bereit = true; }
 }
 const misch2 = (l: [Ort, Ort, Zaunart], t: number): Ort => [misch(l[0][0], l[1][0], t), misch(l[0][1], l[1][1], t)];
 
@@ -414,7 +438,7 @@ const DORF_LEUTE_ORTE: DorfMensch[] = (() => {
   const w = weltOrt, bank = (i: number): Ort => w(...pol(BANK_A[i], 5.44)), stand = (i: number, x = 0, z = .85): Ort => w(...ausLokal([...pol(STAENDE[i][0], 9.4), STAENDE[i][0] + Math.PI], x, z)), M = (id: string, satz: string[], ...o: [Ort, Haltung, number?][]): DorfMensch => ({ id, satz, wege: o.map(q => q[0]), tun: o.map(q => q[1]), blick: o.map(q => q[2] ?? zuMitte(q[0])) });
   return [
     M('nachbarin', ['Na, auch schon auf?', 'Der Kuchen ist noch warm. Der von gestern auch noch ein bisschen.', 'Absteigen darfst du. Anfassen auch, aber erst fragen.'], [stand(2), 'steht', zuMitte(stand(2)) + Math.PI], [w(1.5, 1.75), 'steht'], [vorTuer('baecker', .5), 'winkt'], [bank(1), 'sitzt']),
-    M('tamm', ['Um drei kommt die Kleinbahn.', 'Vierzig Jahre Post. Das Pferd kennt den Weg noch.', 'Auf der Säule steht was Neues. Ich habe es schon zweimal gelesen.'], [bank(5), 'sitzt'], [w(LITFASS[0] - .75, LITFASS[1] - .55), 'steht', blickNach(.75, .55)], [vorTuer('post', .55), 'steht']),
+    M('tamm', ['Um drei kommt die Kleinbahn.', 'Vierzig Jahre Post. Das Pferd kennt den Weg noch.', 'Auf der Säule steht was Neues. Ich habe es schon zweimal gelesen.'], [bank(5), 'sitzt'], [w(LITFASS[0] - .73, LITFASS[1] + .59), 'steht', blickNach(.73, -.59)], [vorTuer('post', .55), 'steht']),
     M('okafor', ['Die 3b übt heute draußen.', '31 Kinder, zwei Meerschweinchen, ein Kreidestück.', 'Bitte nicht galoppieren. Die Klasse macht sonst alles nach.'], [vorTuer('schule', .3), 'steht'], [w(...ausLokal(KIRCHE_ORT, .5, 2.35)), 'steht'], [w(-1.3, -1.95), 'steht'], [stand(0, .3), 'steht', zuMitte(stand(0)) + Math.PI]),
     M('hinrichs', ['Das Heu ist gut dieses Jahr.', 'Der Trecker ist von 1961. Ich bin älter und springe besser an.', 'Ruhestand? Morgen vielleicht.'], [w(-9.3, 13.2), 'arbeitet', blickNach(-1, -.7)], [w(...ausLokal(ANBINDE_ORT, .3, .8)), 'steht'], [vorTuer('gasthof', .35, .5), 'steht']),
     M('knut', ['Hm.', 'Vorne links klappert es. Hört man bis hier.', 'Das Eisen ist heiß. Das Wetter weniger.'], [vorTuer('schmiede', -.95, .95), 'arbeitet', zuMitte(vorTuer('schmiede')) + Math.PI], [vorTuer('schmiede', .25, .5), 'steht'], [w(...ausLokal(ANBINDE_ORT, -1.1, .85)), 'steht', zuMitte(w(ANBINDE_ORT[0], ANBINDE_ORT[1])) + Math.PI]),
