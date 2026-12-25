@@ -107,37 +107,38 @@ const WELLEN_GLSL = `uniform vec4 uSee,uKO;uniform sampler2D uKH;uniform float u
 
 /** Trockener Sand mit Windrippeln, feuchter Sand, der den Himmel spiegelt, Watt mit Pfützen, Spülsaum, Düne und Marsch in einem Stoff. */
 function sandStoff(fein: boolean, kachel: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: .95, vertexColors: true }), u = { uDetail: { value: textur('gras', 'farbe') }, uKies: { value: textur('kies', 'farbe') }, uPfl: { value: textur('pflaster', 'farbe') }, ...SEE_U, ...kachel }; m.userData.werte = { uTal: {}, uTM: {}, uHof: {}, uHM: {}, uFeld: {} };
+  const m = new THREE.MeshStandardMaterial({ roughness: .95, vertexColors: true }), u = { uDetail: { value: bodenTextur('gras') }, uKies: { value: bodenTextur('kies') }, uPfl: { value: bodenTextur('pflaster') }, ...SEE_U, ...kachel }; m.userData.werte = { uTal: {}, uTM: {}, uHof: {}, uHM: {}, uFeld: {} };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, WETTERWERT, { uOb: SPIEGEL.uOb, uUn: SPIEGEL.uUn, uHell: SPIEGEL.uHell, uSp: SPIEGEL.uSp, uSpM: SPIEGEL.uSpM, uSpAn: SPIEGEL.uSpAn }, u); weltStoff(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;' + KACHEL_VS.kopf).replace('#include <color_vertex>', 'vColor=vec4(1.);float ' + KACHEL_VS.farbe.split('float ')[1].split(';')[0] + ';').replace('#include <beginnormal_vertex>', KACHEL_VS.normale).replace('#include <begin_vertex>', KACHEL_VS.ort + 'vWP=transformed;vWN=objectNormal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP;varying vec3 vWN;uniform sampler2D uDetail,uKies,uPfl,uKK,uSp;uniform vec3 uOb,uUn;uniform mat4 uSpM;uniform float uSchnee,uNass,uZeit,uHell,uSpAn;${FLACH_GLSL}${WELLEN_GLSL}
-      float rippel(vec2 p,float l){float a=p.x*.35+p.y*.94+ns2(p*.55)*1.5+ns2(p*2.1)*.32;float v=fract(a/l);return v<.68?v/.68:(1.-v)/.32;}`)
+      varying vec3 vWP;varying vec3 vWN;uniform sampler2D uDetail,uKies,uPfl,uKK,uSp;uniform vec3 uOb,uUn;uniform mat4 uSpM;uniform float uSchnee,uNass,uZeit,uHell,uSpAn;${FLACH_GLSL}${NEIGE_GLSL}${WELLEN_GLSL}
+      /* x: Höhe 0 bis 1, y: Steigung quer zur Rippel. Der Grat ist nie schmaler als gut ein Bildpunkt. */
+      vec2 rippel(vec2 p,float l){float a=(p.x*.35+p.y*.94+ns2(p*.55)*1.5+ns2(p*2.1)*.32)/l,v=fract(a),b=clamp(fwidth(a)*1.2,.05,.32),auf=smoothstep(-b,b,v)*(1.-smoothstep(.68-b,.68+b,v))+smoothstep(1.-b,1.+b,v);return vec2(v<.68?v/.68:(1.-v)/.32,mix(-3.125,1.47,auf)/l*(1.-smoothstep(.25,.5,fwidth(a))));}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      vec2 w=vWP.xz;float di=length(vViewPosition),steil=smoothstep(.86,.66,vWN.y),nah=smoothstep(30.,9.,di);vec4 no=texture2D(uWK,w*.031),ng=texture2D(uWK,w*.0071+.2),nf=texture2D(uWK,w*.23);float d1=texture2D(uDetail,w*.9).r,kd=texture2D(uKies,w*1.7).r;
+      vec2 w=vWP.xz;float di=length(vViewPosition),steil=smoothstep(.86,.66,vWN.y),nah=smoothstep(30.,9.,di);vec4 no=texture2D(uWK,w*.031),ng=texture2D(uWK,w*.0071+.2),nf=texture2D(uWK,w*.23);vec4 tD=texture2D(uDetail,w*.9);float d1=tD.r,kd=texture2D(uKies,w*1.7).r;
       vec4 K=texture2D(uKK,clamp((w-uKO.xy)/uKO.zw+.5,.001,.999));float wi=texture2D(uKH,clamp((w-uKO.xy)/uKO.zw+.5,.001,.999)).a,innen=step(abs(w.x-uKO.x),uKO.z*.499)*step(abs(w.y-uKO.y),uKO.w*.499);float pl=smoothstep(.42,.58,-wi+(no.a-.5)*.25)*innen;wi=clamp(mix(step(uKO.y,w.y),wi,innen),0.,1.);
       float q=w.y-kLin(w.x),y=vWP.y+(no.r-.5)*.07+(nf.r-.5)*.03,see=uSee.x+auflauf(w,uZeit);
       // trocken, feucht, nass: Der Sand trocknet von oben her
       float feucht=1.-smoothstep(uSee.y-.05,uSee.y+.1,y),film=(1.-smoothstep(see+.012,see+.085,y))*step(q,60.),watt=smoothstep(-34.,-50.,q);
       vec3 tr=mix(vec3(.60,.465,.285),vec3(.72,.585,.385),no.r)*(.84+.24*d1)*(.9+.18*ng.g);vec3 fe=mix(vec3(.27,.2,.125),vec3(.34,.255,.165),no.g)*(.84+.24*d1);fe=mix(fe,vec3(.2,.172,.13)*(.85+.3*no.r),watt*.75);
-      vec3 c=mix(tr,fe,feucht);float ho=d1*.004;
-      ${fein ? `float rw=rippel(w,.21),rn=rippel(w*vec2(.6,1.)+3.,.34),tro=(1.-pl)*(1.-feucht)*smoothstep(.35,.6,no.b+.2)*smoothstep(26.,10.,di)*(1.-steil*.7),nar=feucht*max(watt,smoothstep(-6.,-16.,q)*.6)*smoothstep(34.,12.,di);ho+=rw*.013*tro+rn*.022*nar;c*=1.-.1*tro*(1.-rw)-.12*nar*(1.-rn);
+      vec3 c=mix(tr,fe,feucht);vec2 ng2=neigung(tD,.004,.9);
+      ${fein ? `vec2 r1=rippel(w,.21),r2=rippel(w*vec2(.6,1.)+3.,.34);float rw=r1.x,rn=r2.x,tro=(1.-pl)*(1.-feucht)*smoothstep(.35,.6,no.b+.2)*smoothstep(26.,10.,di)*(1.-steil*.7),nar=feucht*max(watt,smoothstep(-6.,-16.,q)*.6)*smoothstep(34.,12.,di);ng2+=vec2(.35,.94)*r1.y*.013*tro+vec2(.21,.94)*r2.y*.022*nar;c*=1.-.1*tro*(1.-rw)-.12*nar*(1.-rn);
        // Muschelbruch und Steinchen
-       if(di<22.){vec2 mz=floor(w*9.),mf=fract(w*9.)-.5-(vec2(hs2(mz+2.),hs2(mz+6.))-.5)*.5;float mh=hs2(mz),md=length(mf*vec2(1.,1.5+hs2(mz+3.))),dicht=.016+.16*smoothstep(.1,.0,abs(y-uSee.z+.02));if(mh<dicht&&q<20.){vec3 mc=mh<dicht*.45?vec3(.93,.88,.8):mh<dicht*.7?vec3(.78,.6,.5):vec3(.3,.31,.36);float ma=smoothstep(.2,.13,md)*smoothstep(22.,12.,di);c=mix(c,mc*(.8+.3*d1),ma);ho+=ma*.012;}}` : ''}
+       if(di<22.){vec2 mz=floor(w*9.),mf=fract(w*9.)-.5-(vec2(hs2(mz+2.),hs2(mz+6.))-.5)*.5;float mh=hs2(mz),md=length(mf*vec2(1.,1.5+hs2(mz+3.))),dicht=.016+.16*smoothstep(.1,.0,abs(y-uSee.z+.02));if(mh<dicht&&q<20.){vec3 mc=mh<dicht*.45?vec3(.93,.88,.8):mh<dicht*.7?vec3(.78,.6,.5):vec3(.3,.31,.36);float ma=smoothstep(.2,.13,md)*smoothstep(22.,12.,di);c=mix(c,mc*(.8+.3*d1),ma);}}` : ''}
       // Spülsaum: Tang und Holzstückchen, wo das letzte Hochwasser stand
-      float sq=q-uSee.z/.045+(ns2(vec2(w.x*.35,3.))-.5)*2.2+(ns2(vec2(w.x*1.7,7.))-.5)*.6,s2=ns2(w*vec2(9.,19.))*.45+ns2(w*vec2(26.,41.))*.55,sa=max(smoothstep(.5,.0,abs(sq))*smoothstep(.42,.66,s2+.22*ns2(w*vec2(.9,.4))),smoothstep(.25,.0,abs(sq+2.6))*smoothstep(.5,.68,s2)*.8)*step(-14.,q)*step(q,16.)*smoothstep(46.,20.,di);sa=max(sa,smoothstep(.55,.1,abs(sq))*.4*smoothstep(20.,46.,di)*step(-14.,q)*step(q,16.));c=mix(c,mix(vec3(.05,.036,.018),vec3(.12,.085,.03),nf.g)*(.6+.8*d1),sa*.85);ho+=sa*.025;
+      float sq=q-uSee.z/.045+(ns2(vec2(w.x*.35,3.))-.5)*2.2+(ns2(vec2(w.x*1.7,7.))-.5)*.6,s2=ns2(w*vec2(9.,19.))*.45+ns2(w*vec2(26.,41.))*.55,sa=max(smoothstep(.5,.0,abs(sq))*smoothstep(.42,.66,s2+.22*ns2(w*vec2(.9,.4))),smoothstep(.25,.0,abs(sq+2.6))*smoothstep(.5,.68,s2)*.8)*step(-14.,q)*step(q,16.)*smoothstep(46.,20.,di);sa=max(sa,smoothstep(.55,.1,abs(sq))*.4*smoothstep(20.,46.,di)*step(-14.,q)*step(q,16.));c=mix(c,mix(vec3(.05,.036,.018),vec3(.12,.085,.03),nf.g)*(.6+.8*d1),sa*.85);
       // Düne und Marsch: unter den Halmen ist es nie nackt
       float gr=K.a*innen;c=mix(c,mix(K.rgb*.62,tr*.72,.35)*(.62+.6*d1),smoothstep(.05,.7,gr)*(1.-wi)*.8);vec3 wc=mix(vec3(.17,.255,.075),vec3(.26,.31,.1),no.r)*(.5+.75*d1);wc=mix(wc,wc*vec3(1.3,1.12,.7),smoothstep(.4,.75,ng.g)*.5);wc=mix(vec3(.36,.29,.19)*(.7+.5*kd),wc,smoothstep(.12,.5,gr+.35*(1.-innen)));c=mix(c,wc,wi*smoothstep(15.,20.,q));
       // Pflaster am Hafen: Sand hat sich in die Fugen gesetzt
-      if(pl>.01){float ps=texture2D(uPfl,w*1.35).r,pf2=smoothstep(.45,.75,ps);vec3 pc=mix(tr*.72,mix(vec3(.30,.27,.24),vec3(.42,.36,.30),no.b)*(.55+.6*ps),pf2);pc=mix(pc,tr*.95,smoothstep(.62,.8,no.g*.6+nf.r*.4)*.7);c=mix(c,pc,pl);ho=mix(ho,ps*.03,pl);}
+      if(pl>.01){vec4 tP=texture2D(uPfl,w*1.35);float ps=tP.r,pf2=smoothstep(.45,.75,ps);vec3 pc=mix(tr*.72,mix(vec3(.30,.27,.24),vec3(.42,.36,.30),no.b)*(.55+.6*ps),pf2);pc=mix(pc,tr*.95,smoothstep(.62,.8,no.g*.6+nf.r*.4)*.7);c=mix(c,pc,pl);ng2=mix(ng2,neigung(tP,.012,1.35),pl);}
       // Schlick an steilen Ufern
       c=mix(c,vec3(.13,.115,.09)*(.7+.5*d1),steil*feucht*.7);c*=1.-uNass*.28*(1.-feucht);
       float sn=uSchnee*smoothstep(uSee.y+.12,uSee.y+.4,y)*(1.-steil*.8)*smoothstep(.12,.5,nf.r*.5+no.r*.6);c=mix(c,vec3(.84,.88,.94)*(.86+.18*d1),sn*.94);
       // Pfützen im Watt: tiefe Stellen halten Wasser
       float pf=feucht*smoothstep(.52,.66,no.r*.62+no.a*.4+${fein ? '(1.-rn)*.12*nar' : '0.'})*max(watt,smoothstep(-12.,-24.,q)*.7)*(1.-steil),glanz=max(film*.92,pf);glanz=max(glanz,feucht*.24*smoothstep(uSee.y+.0,uSee.x,y));glanz*=1.-sn;c=mix(c,c*.66,glanz*.8);diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(roughness,.62,feucht),.16,glanz);')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fein ? 'ho*=(1.-glanz*.85)*smoothstep(30.,7.,di);{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float fd=dot(sx,r1);vec3 gd=sign(fd)*(dFdx(ho)*r1+dFdy(ho)*r2)/max(abs(fd),1e-9);gd*=min(1.,.6/max(length(gd),1e-5));normal=normalize(normal-gd);}' : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fein ? 'normal=neige(normal,ng2*(1.-glanz*.85)*smoothstep(30.,7.,di),.6);' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nif(glanz>.01){vec3 vd=normalize(cameraPosition-vWP);float fr=.05+.95*pow(1.-clamp(vd.y,0.,1.),4.);vec2 rz=(vec2(ns2(w*1.7+uZeit*.2),ns2(w*1.9+7.-uZeit*.17))-.5);vec3 ps=mix(uUn,uOb,.6*clamp(vd.y/.55,0.,1.));if(uSpAn>.5&&abs(vWP.y-uSee.x)<.42){vec4 sp=uSpM*vec4(vWP.x,uSee.x,vWP.z,1.);ps=texture2D(uSp,clamp(sp.xy/sp.w+rz*vec2(.02,.03),.002,.998)).rgb;}else ps*=uHell;ps=mix(ps,vec3(dot(ps,vec3(.3,.55,.15))),.5);totalEmissiveRadiance+=ps*glanz*clamp(fr*1.1+.02,0.,.8);diffuseColor.rgb*=1.-.55*glanz*clamp(fr*1.4,0.,1.);}`);
   };
   m.customProgramCacheKey = () => 'sand' + fein; return m;

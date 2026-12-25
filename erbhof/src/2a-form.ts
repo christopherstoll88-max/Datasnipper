@@ -63,6 +63,17 @@ function* texturMalen(m: Muster): Generator<void> {
   yield; g.putImageData(a, 0, 0); r.putImageData(b, 0, 0);
   for (const [k, c] of [['farbe', farb], ['relief', rel]] as [string, HTMLCanvasElement][]) { const q = new THREE.CanvasTexture(c); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.anisotropy = 4; if (k === 'farbe') q.colorSpace = THREE.SRGBColorSpace; texturen.set(m + k, q); }
 }
+/** Muster für die Bodenstoffe: rot die Helligkeit (linear), grün und blau ihre Neigung längs x und z, 1 = BODEN_G je Kachel. Fern mittelt sich die Neigung von selbst weg.
+ *  Aus Bildschirmnachbarn geschätzt (dFdx) gälte sie immer für vier Bildpunkte zugleich und flimmerte beim Reiten. */
+const BODEN_G = 64;
+function bodenTextur(m: Muster): THREE.Texture {
+  const da = texturen.get(m + 'boden'); if (da) return da; const c = textur(m, 'farbe')!.image as HTMLCanvasElement, N = c.width, q = c.getContext('2d')!.getImageData(0, 0, N, N).data, l = new Float32Array(N * N), d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = q[((N - 1 - y) * N + x) * 4] / 255; l[y * N + x] = v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }
+  const w = (x: number, y: number) => l[(y & N - 1) * N + (x & N - 1)], g = (v: number) => klemm(v * N / 2 / BODEN_G * .5 + .5, 0, 1) * 255; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = (y * N + x) * 4; d[o] = l[y * N + x] * 255 + .5; d[o + 1] = g(w(x + 1, y) - w(x - 1, y)) + .5; d[o + 2] = g(w(x, y + 1) - w(x, y - 1)) + .5; d[o + 3] = 255; }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; texturen.set(m + 'boden', t); return t;
+}
+/** Neigung aus einer Bodentextur. h: Höhe des Reliefs, k: Kacheln je Einheit. neige kippt die Normale um die Neigung in der Ebene. */
+const NEIGE_GLSL = `vec2 neigung(vec4 t,float h,float k){return (t.gb*2.-1.-.0039)*${BODEN_G}.*h*k;}vec3 neige(vec3 n,vec2 g,float m){g*=min(1.,m/max(length(g),1e-5));return normalize(n-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);}`;
 const stoffe = new Map<string, THREE.Material>();
 /** Liegt Schnee, werden alle nach oben zeigenden Flächen weiß; Nässe macht sie dunkel und glänzend. */
 const WETTERWERT = { uSchnee: { value: 0 }, uNass: { value: 0 }, uZeit: { value: 0 }, uAlt: { value: 0 } };
