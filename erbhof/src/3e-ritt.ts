@@ -102,8 +102,10 @@ class Ritt {
     // Boden, Sprungbogen, Haltung
     if (this.sprung) { this.sprung.t += dt / this.sprung.dauer; if (this.sprung.t >= 1) { this.sprung = null; this.ereignisse.push({ art: 'landung' }); } } this.boden = tief > .02 ? 'wasser' : bodenArt(x, z);
     const h = reitHoehe(x, z), vorn = reitHoehe(x + nx * .42, z + nz * .42), hint = reitHoehe(x - nx * .42, z - nz * .42), st = klemm((vorn - hint) / .84, -.75, .75); this.steigung += (st - this.steigung) * Math.min(1, dt * 9); const bodenY = Math.max(h, (vorn + hint) / 2 - .05); this.y += (bodenY - this.y) * Math.min(1, dt * 16); if (Math.abs(this.y - bodenY) > .5) this.y = bodenY;
-    this.neigung += (this.lenkt * this.v * .034 - this.neigung) * Math.min(1, dt * 6); this.phase += taktVor(this.bildGang, gr(this.p), this.v, dt, winkel(this.blick - blick0) / Math.max(dt, .001));
+    this.neigung += (this.lenkt * this.v * .034 - this.neigung) * Math.min(1, dt * 6); if (Math.abs(this.lenkt) > .35) this.hand = this.lenkt > 0 ? 1 : -1; this.phase += taktVor(this.bildGang, gr(this.p), this.v, dt, winkel(this.blick - blick0) / Math.max(dt, .001));
   }
+  /** Handgalopp: 1 führt vorn rechts, -1 vorn links, je nach der letzten Wendung. */
+  hand: 1 | -1 = 1;
   get sprungY() { return this.sprung ? 4 * this.sprung.h * this.sprung.t * (1 - this.sprung.t) : 0; }
   get imDorf() { return this.dorf; }
   private lage(h: Huerde): [number, number, number] { const c = Math.cos(h.dreh), s = Math.sin(h.dreh), dx = this.x - h.x, dz = this.z - h.z; return [dx * c - dz * s, dx * s + dz * c, Math.cos(this.blick) * c + Math.sin(this.blick) * s]; }
@@ -142,9 +144,9 @@ class Reitpaar {
   constructor(private sz: THREE.Scene, public bild: PferdBild, mensch: MenschBild, fein: Detail) { this.f = new PferdFigur(bild, fein); this.f.rotation.order = 'YZX'; this.r = reiterAuf(this.f, mensch); this.key = Reitpaar.kenn(bild, mensch); sz.add(this.f); ZUEGEL_G ||= new THREE.CylinderGeometry(.007, .007, 1, 4); ZUEGEL_S ||= new THREE.MeshStandardMaterial({ color: '#3a2015', roughness: .7 }); this.zuegel = [1, -1].map(() => { const m = new THREE.Mesh(ZUEGEL_G!, ZUEGEL_S!); m.frustumCulled = false; sz.add(m); return m; }); }
   static kenn(b: PferdBild, m: MenschBild) { return [b.rasse, b.groesse, b.fell, b.maehne, JSON.stringify(m)].join(); }
   passt(b: PferdBild, m: MenschBild) { return this.key === Reitpaar.kenn(b, m); }
-  stelle(o: { x: number; y: number; z: number; blick: number; gang: Gang; /** Fehlt er, zählt das Paar seine Takte selbst aus dem Weg. */ phase?: number; sprungT?: number; steigung?: number; neigung?: number; tempo?: number; kopf?: number; seit?: number }, zeit: number, dt: number, dreck = 0, decke?: string) {
-    const { f, r } = this, a = this.alt; if (o.phase !== undefined) this.phase = o.phase; else if (a) this.phase += taktVor(o.gang, this.bild.groesse || 1, Math.hypot(o.x - a[0], o.z - a[1]) / Math.max(dt, .001), dt, winkel(o.blick - a[2]) / Math.max(dt, .001)); this.alt = [o.x, o.z, o.blick]; const phase = this.phase; f.faerbe(this.bild, dreck, decke); f.position.set(o.x, o.y, o.z); f.rotation.set(o.neigung || 0, o.blick, (o.steigung || 0) * .82); stellePferd(f, { gang: o.gang, phase, sprungT: o.sprungT, seit: o.seit, kopf: o.kopf }, zeit, dt);
-    sitzPose(r, { gang: o.gang, phase, sprungT: o.sprungT, steigung: o.steigung, neigung: o.neigung, pferd: f }, zeit, dt);
+  stelle(o: { x: number; y: number; z: number; blick: number; gang: Gang; /** Fehlt er, zählt das Paar seine Takte selbst aus dem Weg. */ phase?: number; sprungT?: number; steigung?: number; neigung?: number; tempo?: number; hand?: 1 | -1; stimmung?: PferdStimmung; kopf?: number; seit?: number }, zeit: number, dt: number, dreck = 0, decke?: string) {
+    const { f, r } = this, a = this.alt; if (o.phase !== undefined) this.phase = o.phase; else if (a) this.phase += taktVor(o.gang, this.bild.groesse || 1, Math.hypot(o.x - a[0], o.z - a[1]) / Math.max(dt, .001), dt, winkel(o.blick - a[2]) / Math.max(dt, .001)); this.alt = [o.x, o.z, o.blick]; const phase = this.phase; f.faerbe(this.bild, dreck, decke); f.position.set(o.x, o.y, o.z); f.rotation.set(o.neigung || 0, o.blick, (o.steigung || 0) * .82); posierePferd(f, { gang: o.gang, phase, sprungT: o.sprungT, seit: o.seit, kopf: o.kopf, tempo: o.tempo, hand: o.hand, stimmung: o.stimmung }, zeit, dt);
+    sitzPose(r, { gang: o.gang, phase: phaseVon(f), sprungT: o.sprungT, steigung: o.steigung, neigung: o.neigung, pferd: f }, zeit, dt);
     f.updateWorldMatrix(true, true); this.zuegel.forEach((m, i) => { const s = i ? -1 : 1, a = zuegelHand(r, !i, ZA), b = ZB.set(f.gebiss[0], f.gebiss[1], f.gebiss[2] * s); f.knochen[3].localToWorld(b); m.position.addVectors(a, b).multiplyScalar(.5); b.sub(a); m.scale.set(1, b.length(), 1); m.quaternion.setFromUnitVectors(ZO, b.normalize()); });
   }
   zeige(an: boolean) { this.f.visible = an; for (const z of this.zuegel) z.visible = an; }
