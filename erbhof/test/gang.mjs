@@ -62,4 +62,14 @@ for (const [name, bild] of PFERDE) for (const [n, v, dreh] of KURVEN) for (const
   for (let i = 0; i < 14 * fps; i++) { const t = i * dt, d = dreh(t), gang = v ? nachTempo(v) : d ? 'schritt' : 'steht'; if (Math.abs(d) > .4) hand = d < 0 ? 1 : -1; b += d * dt; x += Math.cos(b) * u * dt; z -= Math.sin(b) * u * dt; ph += taktVor(gang, bild.groesse, u, dt, d); f.position.set(x, 0, z); f.rotation.y = b; f.pose({ gang, phase: ph, tempo: u, hand }, t); const l = P.lage(); r.bild(l, `${gang} bei ${t.toFixed(1)} s`); tief = Math.min(tief, ...l.map(q => q.y)); }
   const w = `${name} ${n} ${fps}/s: `; console.log(name.padEnd(8), n.padEnd(23), String(fps).padEnd(9), pruefe(tief >= UNTER, w + `Huf ${mm(tief)} mm tief`) + mm(tief) + ' mm', pruefe(r.max <= RUTSCH * 2, w + `${r.wer} rutscht ${mm(r.max)} mm`) + mm(r.max) + ' mm');
 }
+// Ruhebewegungen und Verbeugung, ganz durchgespielt aus dem Schritt und wieder in den Schritt. Beim Scharren zieht der Huf mit Absicht über den Boden, beim Wälzen liegen die Beine auf. Beim Aufrichten aus dem Liegen und aus der Verbeugung darf ein Huf ein paar Zentimeter nachziehen, beim Dösen stellt er sich auf die Spitze.
+console.log('\nRuhebewegung                     tiefster   Rutschen');
+const DAUER = { grasen: 6, doesen: 8, waelzen: 15.5, fellpflege: 6, schuetteln: 3, scharren: 5, kratzen: 5, fliegen: 8, gaehnen: 4, flehmen: 5, liegen: 9, schauen: 5, verbeugen: 3 }, ERLAUBT = { scharren: 9, waelzen: 9, liegen: .06, verbeugen: .06, doesen: .02 };
+for (const [name, bild] of PFERDE) { const P = pferd(bild), { f } = P;
+  for (const [ruhe, d] of Object.entries(DAUER)) {
+    const r = new Rutsche(), dt = 1 / 30, u = .8 * Math.sqrt(bild.groesse); let x = 0, ph = 0, tief = 9; gangStand(f).neu = true;
+    for (let i = 0; i < (d + 4) * 30; i++) { const t = i * dt, an = t >= 1.5 && t < 1.5 + d, gang = !an ? 'schritt' : ruhe === 'verbeugen' ? 'verbeugen' : 'steht'; if (!an) { x += u * dt; ph += taktVor('schritt', bild.groesse, u, dt); } f.position.set(x, 0, 0); f.pose({ gang, phase: ph, sprungT: Math.min(1, (t - 1.5) * 1.6), ruhe: an && gang === 'steht' ? ruhe : undefined, tut: an ? t - 1.5 : 0, rest: an ? 1.5 + d - t : 0 }, t); const l = P.lage(); r.bild(l, `bei ${t.toFixed(1)} s`); tief = Math.min(tief, ...l.map(q => q.y)); }
+    const w = `${name} ${ruhe}: `; console.log(name.padEnd(8), ruhe.padEnd(23), pruefe(tief >= UNTER, w + `Huf ${mm(tief)} mm tief`) + mm(tief) + ' mm', pruefe(r.max <= (ERLAUBT[ruhe] || RUTSCH * 2), w + `${r.wer} rutscht ${mm(r.max)} mm`) + mm(r.max) + ' mm');
+  }
+}
 if (klage.length) console.log('\n' + klage.join('\n')); console.log(`\nVerschiedene Körperformen geprüft: ${FORMEN.size} von ${PFERDE.length}${FORMEN.size < PFERDE.length ? ' (der Rest ist nur anders groß)' : ''}`); console.log(fehler ? `\n${fehler} Fehler` : '\nAlles in Ordnung'); process.exit(fehler ? 1 : 0);

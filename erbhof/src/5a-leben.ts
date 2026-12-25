@@ -42,7 +42,7 @@ function weideGeh(q: Weidepferd, dt: number, gross: number, b: Bau, andere: Weid
     const w0 = richtung(ax, az) - q.blick, w = Math.atan2(Math.sin(w0), Math.cos(w0)); let soll = q.tempo * Math.max(.22, Math.cos(w)); if (letzt) soll = Math.min(soll, .1 + d * 1.7); q.v += klemm(soll - q.v, -dt * 4, dt * 2); q.dreh += klemm(klemm(w * 3.2, -2.4 - q.v * .5, 2.4 + q.v * .5) - q.dreh, -dt * 12, dt * 12);
     q.geht += dt; if (d < (letzt ? .1 : .32) || letzt && d < .3 && Math.abs(w) > 1.4 || q.geht > 12) { q.ziel.shift(); q.geht = 0; da = !q.ziel.length; }
   } else { q.v = Math.max(0, q.v - dt * 3); q.dreh *= Math.exp(-dt * 9); }
-  q.blick += q.dreh * dt; q.x += Math.cos(q.blick) * q.v * dt; q.z -= Math.sin(q.blick) * q.v * dt; return da;
+  q.blick += q.dreh * dt; q.x = klemm(q.x + Math.cos(q.blick) * q.v * dt, b.x + .45, b.x + b.w - .45); q.z = klemm(q.z - Math.sin(q.blick) * q.v * dt, b.y + .45, b.y + b.h - .45); return da;
 }
 /** Gang zum Tempo auf der Weide. Kleine Pferde galoppieren früher an. */
 const weideGang = (v: number, gross: number): Gang => { const u = v / Math.sqrt(gross); return u < .06 ? 'steht' : u < 1.05 ? 'schritt' : u < 1.7 ? 'trab' : 'galopp'; };
@@ -64,7 +64,7 @@ class Hofleben {
     // Herde
     const jz = jahreszeit(s), nass = s.wetter === 'regen' || s.wetter === 'gewitter'; PFERDEWIND.k = { sonne: .18, wolken: .32, regen: .55, gewitter: .95, schnee: .3, nebel: .08 }[s.wetter];
     for (const p of s.pferde) if (p.id === o.ohne || p.ort !== 'koppel') this.herde.delete(p.id); else {
-      const b = this.koppelVon(s, p); if (!b) continue; const kenn = b.id + b.x + ':' + b.y, gross = gr(p); let q = this.herde.get(p.id); if (!q || q.b !== kenn) { let x = 0, z = 0; for (let n = 0; n < 12; n++) { x = b.x + 1 + Math.random() * (b.w - 2); z = b.y + 1 + Math.random() * (b.h - 2); if (![...this.herde.values()].some(r => r.b === kenn && Math.hypot(r.x - x, r.z - z) < 1.15)) break; } q = weidepferd(x, z, Math.random() * 6, kenn); if (s.min > 330 && s.min < 1200) { q.ruhe = 'grasen'; q.dauer = 3 + Math.random() * 15; } this.herde.set(p.id, q); }
+      const b = this.koppelVon(s, p); if (!b) continue; const kenn = b.id + b.x + ':' + b.y, gross = gr(p); let q = this.herde.get(p.id); if (!q || q.b !== kenn) { let x = 0, z = 0, weit = -1; for (let n = 0; n < 14 && weit < 1.15; n++) { const u = b.x + .85 + Math.random() * (b.w - 1.7), v = b.y + .85 + Math.random() * (b.h - 1.7), e = Math.min(9, ...[...this.herde.values()].filter(r => r.b === kenn).map(r => Math.hypot(r.x - u, r.z - v))); if (e > weit) { x = u; z = v; weit = e; } } q = weidepferd(x, z, Math.random() * 6, kenn); if (s.min > 330 && s.min < 1200) { q.ruhe = 'grasen'; q.dauer = 3 + Math.random() * 15; } this.herde.set(p.id, q); }
       const st = stimmungVon(p, { min: s.min, wetter: s.wetter, nah: o.ohne ? 9 : Math.hypot(this.ich.x - q.x, this.ich.z - q.z) }), halt = o.halt === p.id, pose = this.weideSchritt(s, p, q, b, st, dt, zeit, o.ruhe, halt, nass, jz);
       w.pferdStelle(p.id, pferdBild(p), q.x, q.z, q.blick, { ...pose, stimmung: st, zu: o.ohne ? undefined : [this.ich.x, this.ich.z] }, zeit, klemm(1 - p.bed.sauber / 55, 0, 1));
     }
@@ -100,8 +100,13 @@ class Hofleben {
     } else if (q.ziel.length) { if (weideGeh(q, dt, gross, b, nachbarn.map(r => r[1]))) { if (q.platz) { q.tut = 0; q.dauer = 9; } else if (q.tempo > 1.2) { q.bock = st.verspielt > .3 ? 2 + Math.floor(Math.random() * 3) : 0; q.ruhe = undefined; q.dauer = q.tut + 1.6; } else tu(Math.random() < .75 && !nass && s.min > 330 && s.min < 1200 ? 'grasen' : undefined); } }
     else if (q.platz && mit) { // Neben dem Partner einrichten, dann knabbern beide
       const [x, z, a] = q.platz, e = 1 - Math.exp(-dt * 3); q.v = 0; q.x += (x - q.x) * e; q.z += (z - q.z) * e; dreheZu(q, a, dt, 3); if (q.ruhe !== 'fellpflege' && Math.hypot(x - q.x, z - q.z) < .04 && Math.abs(Math.sin((a - q.blick) / 2)) < .05) { const d = 12 + Math.random() * 14; for (const r of [q, mit]) { r.ruhe = 'fellpflege'; r.tut = 0; r.dauer = d; } }
-    } else if (q.bock > 0) { weideGeh(q, dt, gross, b, []); if (q.v < .55) { gang = 'bockt'; q.v = .5 * Math.sqrt(gross); const vor = q.phase; q.phase += q.v * dt / schrittWeg('bockt', gross, q.v); if (Math.floor(q.phase) > Math.floor(vor) && --q.bock <= 0) { q.v = 0; tu('schuetteln'); } if (inX(q.x) !== q.x || inZ(q.z) !== q.z) dreheZu(q, richtung(b.x + b.w / 2 - q.x, b.y + b.h / 2 - q.z), dt, 2.5); } }
+    } else if (q.bock > 0) { weideGeh(q, dt, gross, b, []); if (q.v < .55) { gang = 'bockt'; q.v = frei(q.x + Math.cos(q.blick) * .4, q.z - Math.sin(q.blick) * .4, .85) ? .5 * Math.sqrt(gross) : 0; const vor = q.phase; q.phase += taktVor('bockt', gross, q.v, dt); if (Math.floor(q.phase) > Math.floor(vor) && --q.bock <= 0) { q.v = 0; tu('schuetteln'); } if (inX(q.x) !== q.x || inZ(q.z) !== q.z) dreheZu(q, richtung(b.x + b.w / 2 - q.x, b.y + b.h / 2 - q.z), dt, 2.5); } }
     else weideGeh(q, dt, gross, b, []);
+    // Niemand läuft in den anderen hinein: wer ausweichen muss, sucht bald ein neues Ziel. Wer zu dicht steht, macht dem Nachbarn Platz
+    if (!liegtGerade(q)) for (const [k, r] of nachbarn) {
+      const ex = q.x - r.x, ez = q.z - r.z, e = Math.hypot(ex, ez), eng = .3 + .34 * gross; if (r.mit === p.id || q.mit === k || e >= eng) continue; if (q.v > .02) { const k = Math.min(eng - e, dt * (.3 + q.v)) / (e || 1); q.x += ex * k; q.z += ez * k; q.geht += dt * 9; }
+      else if (!halt && !ruhe && !q.mit && !q.ziel.length && !q.bock && !r.ziel.length) { const a0 = Math.atan2(ez, ex); for (const a of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) { const x = q.x + Math.cos(a0 + a) * .9, z = q.z + Math.sin(a0 + a) * .9; if (inX(x) === x && inZ(z) === z && frei(x, z, .9)) { tu(undefined); q.tempo = .6 * Math.sqrt(gross); q.ziel = [[x, z]]; break; } } }
+    }
     if (!halt && !q.ziel.length && q.tut >= q.dauer && !ruhe && !q.bock) { // Was kommt als Nächstes?
       q.v = 0; const los = Math.random(), toben = st.verspielt > .25 && los < st.verspielt * .4 || st.aengstlich > .4 && los < .3;
       if (toben && !nachbarn.some(([, r]) => liegtGerade(r) || r.mit || r.ziel.length)) { // Eine Runde um die Koppel, danach wird gebuckelt
