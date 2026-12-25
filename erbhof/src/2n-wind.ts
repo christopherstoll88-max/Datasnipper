@@ -10,7 +10,7 @@ class Wind {
   /** Nebel im Flusstal: im Frühling und Herbst von der Dämmerung bis in den Vormittag, bei Regen dünner, im Sturm keiner. Am Nebeltag liegt er den ganzen Tag. */
   nebel(jz: number, wetter: Wetter3, min: number): void { const A = SONNE_AUF[jz], t = glatt(A - 110, A - 20, min) * (1 - glatt(A + 95, A + 215, min)), u = WELTLICHT.uSchw.value; u.x = Math.max([.72, .1, .8, 0][jz] * t * { sonne: 1, wolken: .85, regen: .4, gewitter: 0, schnee: .5, nebel: 1.2 }[wetter], wetter === 'nebel' ? .6 : 0); u.y = WETTERWERT.uZeit.value * .16 + WELTLICHT.uWind.value.w * .05; }
   schritt(l: Licht, wetter: Wetter3): number {
-    const t = WETTERWERT.uZeit.value, dt = klemm(t - this.zeit, 0, .1), w = WELTLICHT.uWind.value; this.zeit = t; const ziel = WINDKRAFT[wetter]; this.k += (ziel - this.k) * (dt ? 1 - Math.exp(-dt * .8) : 1); const s = this.k * Wind.boe(t, this.k); w.set(WINDZUG.x, WINDZUG.y, s, w.w + (1.4 + 13 * s) * dt);
+    const t = WETTERWERT.uZeit.value, dt = klemm(t - this.zeit, 0, .1), w = WELTLICHT.uWind.value; this.zeit = t; const ziel = WINDKRAFT[wetter]; this.k += (ziel - this.k) * (dt ? 1 - Math.exp(-dt * .8) : 1); const s = this.k * Wind.boe(t, this.k); w.set(WINDZUG.x, WINDZUG.y, s, w.w + (1.4 + 13 * s) * dt); PFERDEWIND.x = WINDZUG.x; PFERDEWIND.z = WINDZUG.y; PFERDEWIND.k = Math.min(1.25, s); // Mähne und Schweif gehen mit
     // Regen und Flocken treibt es schräg
     const neig = (o: THREE.Object3D, wi: number) => { if (o.visible) o.quaternion.copy(this.eins).multiply(this.q.setFromAxisAngle(this.lot, wi)); }; neig(l.nieder, Math.min(.62, s * .42)); neig(l.flocken, Math.min(.7, s * .8)); return dt;
   }

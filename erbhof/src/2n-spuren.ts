@@ -45,6 +45,8 @@ class Spuren {
   }
   /** Stellt die Uhr und räumt weg, was älter ist als ein Spieltag. Fällt Schnee, altert alles anderthalbmal so schnell. */
   tag(tag: number): void { this.uhr(tag); }
+  /** Der zuletzt gemeldete Spieltag, für alle, die nur Figuren stellen und den Spielstand nicht kennen. */
+  get heute(): number { return this.jetzt; }
   private uhr(tag: number) {
     if (JZ3 !== this.jz) { this.jz = JZ3; this.n = this.kopf = this.voll = 0; if (this.netz) this.netz.count = 0; }
     const dt = tag - this.jetzt; if (dt < -.5) { this.n = this.kopf = this.voll = 0; this.jetzt = tag; return; } if (dt <= 0) return; if (this.schneit && dt < 3) for (let i = 0; i < this.n; i++) this.d[i * 7 + 5] -= dt * .5; this.jetzt = tag;
@@ -73,7 +75,7 @@ const SPUREN = new Spuren();
 
 const hufV = new THREE.Vector3(), HUF_OBEN = new WeakMap<PferdFigur, number>();
 /** Prüft je Bild, welcher Huf gerade aufgesetzt hat, und drückt ihn ein. Nach f.pose aufrufen, tag kommt aus spielTag(s). Die Hufknochen ruhen in fester Höhe über der Sohle. */
-function hufAbdruck(f: PferdFigur, spuren: Spuren, tag: number): void {
+function hufAbdruck(f: PferdFigur, spuren: Spuren = SPUREN, tag = spuren.heute): void {
   if (JZ3 !== 3 && !spuren.nassJetzt) return; let oben = HUF_OBEN.get(f) ?? 0; const alt = oben, m = f.children[0]?.scale.x || PFERD_MASS; f.updateMatrixWorld(true);
   [9, 12, 16, 20].forEach((k, i) => { const v = hufV.setFromMatrixPosition(f.knochen[k].matrixWorld), wx = v.x, wz = v.z; f.worldToLocal(v); const h = v.y / m - f.gelenk[k][1], bit = 1 << i; if (h > .03) oben |= bit; else if (h < .012 && oben & bit) { oben &= ~bit; const c = Math.cos(f.rotation.y), s = Math.sin(f.rotation.y), vor = .07 * m; spuren.huf(wx + c * vor, wz - s * vor, f.rotation.y + (rausch(wx * 7 + wz) - .5) * .16, m / PFERD_MASS * (i > 1 ? .94 : 1), tag); } }); if (oben !== alt) HUF_OBEN.set(f, oben);
 }
