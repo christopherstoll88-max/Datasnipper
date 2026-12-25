@@ -63,7 +63,7 @@ class Hofleben {
   schritt(s: Spielstand, dt: number, zeit: number, o: { bild: MenschBild; haltung: Haltung; halt?: string; ruhe: boolean; gastgeber?: MenschBild; ohne?: string }) {
     const w = this.w, nachtruhe = s.min > 1140 || s.min < 375;
     // Herde
-    const jz = jahreszeit(s), nass = s.wetter === 'regen' || s.wetter === 'gewitter'; FELL_JAHR.winter = jz === 3 ? 1 : jz === 2 ? .35 : 0; PFERDEWIND.k = { sonne: .18, wolken: .32, regen: .55, gewitter: .95, schnee: .3, nebel: .08 }[s.wetter];
+    const jz = jahreszeit(s), nass = s.wetter === 'regen' || s.wetter === 'gewitter'; FELL_JAHR.winter = jz === 3 ? 1 : jz === 2 ? .35 : 0;
     for (const p of s.pferde) if (p.id === o.ohne || p.ort !== 'koppel') this.herde.delete(p.id); else {
       const b = this.koppelVon(s, p); if (!b) continue; const kenn = b.id + b.x + ':' + b.y, gross = gr(p); let q = this.herde.get(p.id); if (!q || q.b !== kenn) { let x = 0, z = 0, weit = -1; for (let n = 0; n < 14 && weit < 1.15; n++) { const u = b.x + .85 + Math.random() * (b.w - 1.7), v = b.y + .85 + Math.random() * (b.h - 1.7), e = Math.min(9, ...[...this.herde.values()].filter(r => r.b === kenn).map(r => Math.hypot(r.x - u, r.z - v))); if (e > weit) { x = u; z = v; weit = e; } } q = weidepferd(x, z, Math.random() * 6, kenn); if (s.min > 330 && s.min < 1200) { q.ruhe = 'grasen'; q.dauer = 3 + Math.random() * 15; } this.herde.set(p.id, q); }
       const st = stimmungVon(p, { min: s.min, wetter: s.wetter, nah: o.ohne ? 9 : Math.hypot(this.ich.x - q.x, this.ich.z - q.z) }), halt = o.halt === p.id, pose = this.weideSchritt(s, p, q, b, st, dt, zeit, o.ruhe, halt, nass, jz);
