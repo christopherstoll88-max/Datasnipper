@@ -165,17 +165,17 @@ class Meer {
 
 /** Alles, was nur an der Küste steht. Es entsteht erst, wenn jemand hinfährt, und bleibt danach liegen. */
 class KuestenWelt {
-  gruppe = new THREE.Group(); fertig = false; karte: Kuestenkarte; land: Gelaende; meer: Meer; halme: Teppich[]; lampen: Lampe[] = []; kamine: V3[] = []; lauf: Generator<void> | null = null; private jz = JZ3;
+  gruppe = new THREE.Group(); fertig = false; karte: Kuestenkarte; land: Gelaende; meer: Meer; halme: Teppich[]; lampen: Lampe[] = []; kamine: V3[] = []; bau: KuestenBau; lauf: Generator<void> | null = null; private jz = JZ3; private zeit = 0; private auge = new THREE.Vector3();
   constructor(public g: Guete) {
-    const q = GUETEN[g]; this.karte = new Kuestenkarte(g === 'niedrig'); SEE_U.uKK.value = this.karte.farbe; SEE_U.uKH.value = this.karte.hoehen; this.land = new Gelaende(q, g, null as unknown as BodenWerte, KUESTENLAND); this.meer = new Meer(g);
-    this.halme = q.teppiche.map((t, i) => new Teppich(this.karte, { ...t, n: Math.round(t.n * (i ? .9 : .8)), feld: t.feld * (i ? 1 : 1.15), breit: t.breit * 1.1, hoch: i ? .62 : .54 })); this.gruppe.add(this.land.gruppe, this.meer.netz, ...this.halme.map(t => t.netz));
+    const q = GUETEN[g]; this.karte = new Kuestenkarte(g === 'niedrig'); SEE_U.uKK.value = this.karte.farbe; SEE_U.uKH.value = this.karte.hoehen; this.land = new Gelaende(q, g, null as unknown as BodenWerte, KUESTENLAND); this.meer = new Meer(g); this.bau = new KuestenBau(g);
+    this.halme = q.teppiche.map((t, i) => new Teppich(this.karte, { ...t, n: Math.round(t.n * (i ? .9 : .8)), feld: t.feld * (i ? 1 : 1.15), breit: t.breit * 1.1, hoch: i ? .62 : .54 })); this.gruppe.add(this.land.gruppe, this.meer.netz, ...this.halme.map(t => t.netz), this.bau.gruppe);
   }
   passt(g: Guete) { return this.g === g && this.jz === JZ3; }
   /** Rechnet die Region fertig. Läuft in Häppchen, während der Zug fährt. */
-  *rechne(): Generator<void> { yield* this.karte.rechne(); this.fertig = true; }
-  /** Rückt Meer und Halme unter die Kamera. vx, vz ist die Blickrichtung. */
-  stelle(px: number, pz: number, vx: number, vz: number, jz: number, durch: THREE.Color) { this.meer.stelle(px + vx * 6, pz + vz * 6); this.halme.forEach((t, i) => { const a = i ? 30 : 9.4; t.stelle(px + vx * a, pz + vz * a, this.karte, jz, durch, buehne.dicht, 8); }); }
-  weg() { this.land.leeren(); this.meer.weg(); for (const t of this.halme) t.weg(); this.karte.weg(); this.gruppe.parent?.remove(this.gruppe); }
+  *rechne(): Generator<void> { yield* this.karte.rechne(); yield* this.bau.rechne(); this.lampen = this.bau.lampen; this.kamine = this.bau.kamine; this.fertig = true; }
+  /** Rückt Meer und Halme unter die Kamera und stellt die Bauten auf Kamera und Spielminute. vx, vz ist die Blickrichtung. */
+  stelle(px: number, pz: number, vx: number, vz: number, jz: number, durch: THREE.Color, cam: THREE.Vector3 = this.auge.set(px, kHoehe(px, pz) + 2, pz), min = 720) { const zeit = WETTERWERT.uZeit.value; this.bau.stelle(cam, zeit, klemm(zeit - this.zeit, 0, .1), min); this.zeit = zeit; this.meer.stelle(px + vx * 6, pz + vz * 6); this.halme.forEach((t, i) => { const a = i ? 30 : 9.4; t.stelle(px + vx * a, pz + vz * a, this.karte, jz, durch, buehne.dicht, 8); }); }
+  weg() { this.land.leeren(); this.meer.weg(); this.bau.weg(); for (const t of this.halme) t.weg(); this.karte.weg(); this.gruppe.parent?.remove(this.gruppe); }
 }
 
 /** Stellt das Meer auf die Spieluhr. dt 0 springt, sonst gleitet der Spiegel. */
