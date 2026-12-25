@@ -2,7 +2,7 @@
 
 /** Weltpunkt der Reiterin (w = 1 beim Reiten). Laub zwischen ihr und der Kamera löst sich auf. */
 const SICHTFREI = { uRitt: { value: new THREE.Vector4() } };
-const SICHT_FS = 'float gSicht=1.;if(uRitt.w>.5){vec3 sp=-vViewPosition,sr=(viewMatrix*vec4(uRitt.xyz,1.)).xyz;float sl=length(sr),st=dot(sp,sr)/sl,sq=length(sp-sr/sl*st);gSicht=min(max(smoothstep(.75,1.2,sq),smoothstep(sl-1.1,sl-.6,st)),smoothstep(1.6,2.6,length(sp)));gSicht=smoothstep(.2,.8,gSicht);if(gSicht<.02)discard;}';
+const SICHT_FS = 'float gSicht=1.;if(uRitt.w>.5){vec3 sp=-vViewPosition,sr=(viewMatrix*vec4(uRitt.xyz,1.)).xyz;float sl=length(sr),st=dot(sp,sr)/sl,sq=length(sp-sr/sl*st);gSicht=min(max(smoothstep(.75,1.2,sq),smoothstep(sl-1.1,sl-.6,st)),smoothstep(2.4,3.2,length(sp)));gSicht=smoothstep(.2,.8,gSicht);if(gSicht<.02)discard;}';
 /** Laubränder und das Auflösen laufen über die Kantenglättung statt über ein Punktraster. So kriecht bei bewegter Kamera nichts über das Bild. */
 const LAUBRAND = 'diffuseColor.a=clamp((diffuseColor.a-alphaTest)/max(fwidth(diffuseColor.a),.002)+.5,0.,1.);diffuseColor.a*=clamp((gSicht-.5)/max(fwidth(gSicht),.002)+.5,0.,1.);if(diffuseColor.a<.03)discard;';
 /** Kreis um die Reiterin, in dem echte Bäume stehen: x, z, ab hier beginnen die gemalten Reihen, ab hier sind sie voll da. */
@@ -147,6 +147,11 @@ function kleinkram(cx: number, cz: number, b: number, voll: number): Pflanze[] {
 
 interface Stand3 { x: number; y: number; z: number; g: number; c: number; s: number; rot: number; gruen: number; blau: number; w: number; reihe: 0 | 1 | 2 }
 /** Feinheiten, zwischen denen die Eimer liegen. Ein Eimer zeichnet alle Karten bis zu seiner Grenze. */
+/** Rinde, die Platz macht: Äste dicht vor der Kamera fallen weg wie das Laub. */
+const STAMMSTOFFE = new Map<Muster, [THREE.Material, THREE.Material]>();
+function stammStoff(m: Muster): THREE.Material {
+  const o = stoff(m), da = STAMMSTOFFE.get(m); if (da && da[0] === o) return da[1]; const t = o.clone(); t.onBeforeCompile = (s, r) => { o.onBeforeCompile(s, r); s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() {\nif(length(vViewPosition)<1.9)discard;'); }; t.customProgramCacheKey = () => o.customProgramCacheKey() + 'nah'; STAMMSTOFFE.set(m, [o, t]); return t;
+}
 const EIMER = [2, 1.2, .72, .44, .27, .165, .11];
 class Eimer {
   netze: THREE.InstancedMesh[] = []; zahl = 0; mitSchatten = 0; private platz = 0; private ort!: THREE.InstancedBufferAttribute; private far!: THREE.InstancedBufferAttribute; private fein!: THREE.InstancedBufferAttribute;
@@ -155,7 +160,7 @@ class Eimer {
     const m = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), c = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), a = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); for (const q of [m, c, a]) q.setUsage(THREE.DynamicDrawUsage); if (this.platz) { m.array.set(this.ort.array); c.array.set(this.far.array); a.array.set(this.fein.array); } this.weg(); this.platz = n; this.ort = m; this.far = c; this.fein = a; const kr = this.f.krone, A = EIMER[this.stufe];
     const netz = (g: THREE.BufferGeometry, st: THREE.Material, farbig: boolean) => { const i = new THREE.InstancedMesh(g, st, 1); i.instanceMatrix = m; if (farbig) i.instanceColor = c; i.count = 0; i.frustumCulled = false; i.receiveShadow = true; i.matrixAutoUpdate = false; (i as unknown as { teilt: boolean }).teilt = true; if (this.spiegel) i.layers.enable(1); this.gruppe.add(i); this.netze.push(i); return i; };
     if (kr) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color', 'mitte', 'rang']) g.setAttribute(k, kr.g.getAttribute(k)); g.setIndex(kr.g.index); g.setAttribute('iA', a); const alle = kr.fest + Math.min(kr.karten, Math.ceil(kr.n * A)) * 6; g.setDrawRange(0, alle); const i = netz(g, blattStoff(this.laub, true), true), sch = () => g.setDrawRange(...kr.schatten), an = () => g.setDrawRange(0, alle); i.castShadow = true; let voll = 0; i.onBeforeShadow = () => { voll = i.count; i.count = this.mitSchatten; sch(); }; i.onAfterShadow = () => { i.count = voll; an(); }; if (this.spiegel) { i.onBeforeRender = (_r, _s, cam) => { if (cam.layers.mask !== 2) return; const halb = kr.fest + Math.ceil((alle - kr.fest) / 12) * 6; if (kr.schatten[1] < halb) sch(); else g.setDrawRange(0, halb); }; i.onAfterRender = an; } }
-    for (const s of this.f.staemme) if (s.grob === this.stufe > 2) { const i = netz(s.g, stoff(s.m), !kr); i.castShadow = buehne.guete !== 'niedrig' || !kr; let voll = 0; i.onBeforeShadow = () => { voll = i.count; i.count = this.mitSchatten; }; i.onAfterShadow = () => { i.count = voll; }; }
+    for (const s of this.f.staemme) if (s.grob === this.stufe > 2) { const i = netz(s.g, this.stufe < 2 ? stammStoff(s.m) : stoff(s.m), !kr); i.castShadow = buehne.guete !== 'niedrig' || !kr; let voll = 0; i.onBeforeShadow = () => { voll = i.count; i.count = this.mitSchatten; }; i.onAfterShadow = () => { i.count = voll; }; }
   }
   /** Pflanzen mit Schatten stehen vorn, das Schattenbild zeichnet nur sie. */
   dazu(p: Stand3, a: number, w: number, schatten: boolean) {
