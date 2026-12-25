@@ -17,16 +17,16 @@ interface Pose { gang: Gang; phase: number; steig?: number; seit?: number; kopf?
  *  hub: Höhe der Zehe, knick: wie weit der Huf nach hinten klappt, vor: Mitte der Stützstrecke gegen die Ruhelage, feder: wie tief die Fessel durchsinkt. */
 interface Takt { auf: [number, number, number, number]; stand: [number, number]; hub: [number, number]; knick: [number, number]; vor: [number, number]; feder: number; schmal: number }
 const TAKT: Partial<Record<Gang, Takt>> = {
-  schritt: { auf: [.74, .24, .5, 0], stand: [.62, .63], hub: [.1, .07], knick: [1.05, .75], vor: [-.02, .03], feder: .016, schmal: .85 },
-  toelt: { auf: [.72, .22, .5, 0], stand: [.4, .45], hub: [.34, .13], knick: [1.5, .9], vor: [0, .06], feder: .03, schmal: .85 },
-  trab: { auf: [.01, .51, .5, 0], stand: [.385, .375], hub: [.2, .15], knick: [1.5, 1.05], vor: [-.02, .03], feder: .045, schmal: .7 },
-  galopp: { auf: [.755, .515, .5, .25], stand: [.34, .34], hub: [.24, .17], knick: [1.6, 1.15], vor: [-.02, .06], feder: .05, schmal: .7 },
-  renn: { auf: [.75, .58, .37, .25], stand: [.25, .25], hub: [.3, .22], knick: [1.75, 1.35], vor: [0, .08], feder: .055, schmal: .6 },
-  rueck: { auf: [0, .5, .53, .03], stand: [.6, .6], hub: [.07, .07], knick: [.5, .4], vor: [0, .04], feder: .012, schmal: 1 },
-  piaffe: { auf: [0, .5, .51, .01], stand: [.56, .56], hub: [.27, .13], knick: [1.25, .8], vor: [-.04, .16], feder: .03, schmal: .9 },
-  passage: { auf: [.02, .52, .5, 0], stand: [.45, .46], hub: [.3, .2], knick: [1.35, .95], vor: [-.02, .1], feder: .045, schmal: .8 },
-  spanisch: { auf: [.74, .24, .5, 0], stand: [.6, .63], hub: [.3, .07], knick: [.9, .7], vor: [0, .04], feder: .014, schmal: .9 },
-  bockt: { auf: [.3, .26, .92, .9], stand: [.42, .3], hub: [.2, .2], knick: [1.4, 1.1], vor: [0, .08], feder: .05, schmal: .9 },
+  schritt: { auf: [.74, .24, .5, 0], stand: [.62, .63], hub: [.1, .07], knick: [1.05, .75], vor: [-.02, .09], feder: .016, schmal: .85 },
+  toelt: { auf: [.72, .22, .5, 0], stand: [.4, .45], hub: [.34, .13], knick: [1.5, .9], vor: [0, .12], feder: .03, schmal: .85 },
+  trab: { auf: [.01, .51, .5, 0], stand: [.385, .375], hub: [.2, .15], knick: [1.5, 1.05], vor: [-.02, .09], feder: .045, schmal: .7 },
+  galopp: { auf: [.755, .515, .5, .25], stand: [.34, .34], hub: [.24, .17], knick: [1.6, 1.15], vor: [-.02, .12], feder: .05, schmal: .7 },
+  renn: { auf: [.75, .58, .37, .25], stand: [.25, .25], hub: [.3, .22], knick: [1.75, 1.35], vor: [0, .14], feder: .055, schmal: .6 },
+  rueck: { auf: [0, .5, .53, .03], stand: [.6, .6], hub: [.07, .07], knick: [.5, .4], vor: [0, .10], feder: .012, schmal: 1 },
+  piaffe: { auf: [0, .5, .51, .01], stand: [.56, .56], hub: [.27, .13], knick: [1.25, .8], vor: [-.04, .22], feder: .03, schmal: .9 },
+  passage: { auf: [.02, .52, .5, 0], stand: [.45, .46], hub: [.3, .2], knick: [1.35, .95], vor: [-.02, .16], feder: .045, schmal: .8 },
+  spanisch: { auf: [.74, .24, .5, 0], stand: [.6, .63], hub: [.3, .07], knick: [.9, .7], vor: [0, .10], feder: .014, schmal: .9 },
+  bockt: { auf: [.3, .26, .92, .9], stand: [.42, .3], hub: [.2, .2], knick: [1.4, 1.1], vor: [0, .14], feder: .05, schmal: .9 },
 };
 /** Übliches Tempo je Gang in Welteinheiten je Sekunde, für ein Pferd der Größe 1. */
 const GANG_NORM: Partial<Record<Gang, number>> = { schritt: .85, toelt: 2.4, trab: 1.95, galopp: 3.7, renn: 6.2, rueck: -.45, piaffe: .02, passage: .8, spanisch: .45, bockt: .5 };

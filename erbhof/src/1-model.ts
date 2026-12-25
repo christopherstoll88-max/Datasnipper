@@ -117,14 +117,16 @@ const bed = (f: number, w: number, s: number, b: number, l: number, g: number): 
 const werte = (g: number, r: number, a: number, t: number, s: number): Record<Wert, number> =>
   ({ gehorsam: g, rittig: r, ausdauer: a, tempo: t, springen: s });
 
-function neuesSpiel(name: string, haar: string, haut: string): Spielstand {
+/** wahl kommt von der Anmeldung: die Figur und eine der sechs Grundfarben für die Jacke. */
+function neuesSpiel(name: string, haar: string, haut: string, wahl?: Partial<FigurWahl> & { jacke?: string }): Spielstand {
+  const jacke = wahl?.jacke && SHOPFARBEN.includes(wahl.jacke) ? wahl.jacke : '#2f6fb0';
   const bau = (id: string, art: Bauart, x: number, y: number, ok = true, w = BAUTEN[art].w, h = BAUTEN[art].h): Bau =>
     ({ id, art, x, y, w, h, ok, arbeit: 0, mist: 0, reif: 0 });
   const stall = bau('b1', 'stall', 6, 4, false, 4, 2); stall.mist = 70;
   const wiese = bau('b3', 'wiese', 12, 3); wiese.reif = 3;
   return ergaenze({
     v: 1, tag: 1, min: 420, taler: 250, gold: 0, heu: 8, ansehen: 0, stufe: 1,
-    name: name || 'Marie', haar, haut, jacke: '#2f6fb0', hat: ['#2f6fb0', '#c0392b'],
+    name: name || 'Marie', haar, haut, jacke, hat: [...new Set(['#2f6fb0', '#c0392b', jacke])], figur: figurSauber(wahl),
     pferde: [
       { id: 'p1', name: 'Rosalie', rasse: 'Freizeitpferd', alter: 21, art: 'Stute', fell: '#a9562b', maehne: '#c98a4b', blesse: true, socken: true, groesse: 1, charakter: 'verschmust',
         bed: bed(38, 45, 30, 40, 48, 78), bindung: 25, hufe: 55, wert: werte(62, 50, 35, 22, 20), anlage: werte(90, 75, 50, 40, 40), ort: 'stall', halfter: '#c0392b' },
