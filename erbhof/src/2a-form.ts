@@ -2,6 +2,16 @@
 // Maß: 1 Einheit = 1 Feld auf dem Hof = etwa 2 Meter. x und z liegen am Boden, y zeigt nach oben.
 
 type V3 = [number, number, number];
+/** Schattenränder mit fester, glatter Kante. Die Vorlage dreht ihre Proben je Bildschirmpunkt nach einem Zufallsmuster, das bei bewegter Kamera sichtbar über Gras und Wände kriecht. Am Rand des Schattenbereichs läuft der Schatten weich aus. */
+{
+  const alt = THREE.ShaderChunk.shadowmap_pars_fragment, neu = alt.replace(/vec2 texelSize = vec2\( 1\.0 \) \/ shadowMapSize;\s*vec2 radius = shadowRadius \* texelSize;[\s\S]*?\) \* 0\.2;/, `vec2 tx=1./shadowMapSize,uv=shadowCoord.xy*shadowMapSize,bu=floor(uv+.5),st=uv+.5-bu;bu=(bu-.5)*tx;
+        if(shadowRadius>1.5){vec3 wu=vec3(4.-3.*st.x,7.,1.+3.*st.x),wv=vec3(4.-3.*st.y,7.,1.+3.*st.y),du=vec3((3.-2.*st.x)/wu.x-2.,(3.+st.x)/7.,st.x/wu.z+2.)*tx.x,dv=vec3((3.-2.*st.y)/wv.x-2.,(3.+st.y)/7.,st.y/wv.z+2.)*tx.y;shadow=0.;
+          for(int i=0;i<3;i++)for(int j=0;j<3;j++)shadow+=wu[i]*wv[j]*texture(shadowMap,vec3(bu+vec2(du[i],dv[j]),shadowCoord.z));shadow/=144.;}
+        else{vec2 wu=vec2(3.-2.*st.x,1.+2.*st.x),wv=vec2(3.-2.*st.y,1.+2.*st.y),du=vec2((2.-st.x)/wu.x-1.,st.x/wu.y+1.)*tx.x,dv=vec2((2.-st.y)/wv.x-1.,st.y/wv.y+1.)*tx.y;
+          shadow=(wu.x*wv.x*texture(shadowMap,vec3(bu+vec2(du.x,dv.x),shadowCoord.z))+wu.y*wv.x*texture(shadowMap,vec3(bu+vec2(du.y,dv.x),shadowCoord.z))+wu.x*wv.y*texture(shadowMap,vec3(bu+vec2(du.x,dv.y),shadowCoord.z))+wu.y*wv.y*texture(shadowMap,vec3(bu+vec2(du.y,dv.y),shadowCoord.z)))/16.;}
+        vec2 ra=abs(shadowCoord.xy-.5)*2.;shadow=mix(shadow,1.,smoothstep(.86,.985,max(ra.x,ra.y)));`);
+  if (neu === alt) console.error('Schattenfilter passt nicht mehr zur Grafikbibliothek.'); THREE.ShaderChunk.shadowmap_pars_fragment = neu;
+}
 const rausch = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const misch = (a: number, b: number, t: number) => a + (b - a) * t;
 const glatt = (a: number, b: number, v: number) => { const t = klemm((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

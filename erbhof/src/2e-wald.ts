@@ -2,7 +2,9 @@
 
 /** Weltpunkt der Reiterin (w = 1 beim Reiten). Laub zwischen ihr und der Kamera löst sich auf. */
 const SICHTFREI = { uRitt: { value: new THREE.Vector4() } };
-const SICHT_FS = 'if(uRitt.w>.5){vec3 sp=-vViewPosition,sr=(viewMatrix*vec4(uRitt.xyz,1.)).xyz;float sl=length(sr),st=dot(sp,sr)/sl,sq=length(sp-sr/sl*st),sf=min(max(smoothstep(.75,1.2,sq),smoothstep(sl-1.1,sl-.6,st)),smoothstep(.75,1.15,length(sp)));if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>sf*1.002-.001)discard;}';
+const SICHT_FS = 'float gSicht=1.;if(uRitt.w>.5){vec3 sp=-vViewPosition,sr=(viewMatrix*vec4(uRitt.xyz,1.)).xyz;float sl=length(sr),st=dot(sp,sr)/sl,sq=length(sp-sr/sl*st);gSicht=min(max(smoothstep(.75,1.2,sq),smoothstep(sl-1.1,sl-.6,st)),smoothstep(1.,1.8,length(sp)));gSicht=smoothstep(.2,.8,gSicht);if(gSicht<.02)discard;}';
+/** Laubränder und das Auflösen laufen über die Kantenglättung statt über ein Punktraster. So kriecht bei bewegter Kamera nichts über das Bild. */
+const LAUBRAND = 'diffuseColor.a=clamp((diffuseColor.a-alphaTest)/max(fwidth(diffuseColor.a),.002)+.5,0.,1.);if(gSicht<.99)diffuseColor.a*=clamp(gSicht+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.2,0.,1.);if(diffuseColor.a<.03)discard;';
 /** Kreis um die Reiterin, in dem echte Bäume stehen: x, z, ab hier beginnen die gemalten Reihen, ab hier sind sie voll da. */
 const REIHEN = { wald: { value: new THREE.Vector4(0, 0, -2, -1) }, hecke: { value: new THREE.Vector4(0, 0, -2, -1) } };
 
