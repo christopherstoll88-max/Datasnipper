@@ -31,7 +31,7 @@ function legeFunde(s: Spielstand): string[] {
   return l;
 }
 /** Fundstücke, die heute noch in der Landschaft liegen. */
-const fundeHeute = (s: Spielstand): { revier: Revier; nr: number }[] => s.tut < TUT_ENDE ? [] : (s.heute.liegt || legeFunde(s)).filter(x => !s.funde.includes(x)).map(x => { const [r, i] = x.split(':'); return { revier: r as Revier, nr: +i }; });
+const fundeHeute = (s: Spielstand): { revier: Revier; nr: number }[] => s.tut < TUT_ENDE || (s.heute.stueck || 0) >= STUECKE_AM_TAG ? [] : (s.heute.liegt || legeFunde(s)).filter(x => !s.funde.includes(x)).map(x => { const [r, i] = x.split(':'); return { revier: r as Revier, nr: +i }; });
 let eisenTag = 0, eisenOrte: number[] = [];
 /** Die Stellen eines Tages: Jede neue liegt möglichst weit weg von den schon gewählten. */
 function hufeisenAm(tag: number): number[] {
@@ -65,8 +65,8 @@ Object.assign(BEFEHLE, {
     return { t: m < 20 ? `${p.name} steht wieder am Tor.` : `${p.name} war ${rittWeite(m)} unterwegs.${m >= RITT_ZAEHLT ? erlebe(s, p, 'wetter', s.wetter) : ''}${s.stat.absatteln ? '' : ' Zum Schluss noch absatteln.'}`, w: { zaehlt: m >= RITT_ZAEHLT } };
   },
   fund: (s, revier: Revier, nr: number) => {
-    const p = s.ritt && pferd(s, s.ritt.p), h = huerdeVor(revier, nr); if (!p) return { f: 'Nur vom Sattel aus' }; if (!fundeHeute(s).some(x => x.revier === revier && x.nr === nr)) return { f: 'Hier liegt heute nichts' };
-    if (h && !kann(p, h)) return { f: `${WERT_NAME[h.wert]} ${h.ab} nötig` }; if ((s.heute.stueck || 0) >= STUECKE_AM_TAG) return { f: 'Die Satteltasche ist voll. Morgen wieder.' };
+    const p = s.ritt && pferd(s, s.ritt.p), h = huerdeVor(revier, nr); if (!p) return { f: 'Nur vom Sattel aus' }; if ((s.heute.stueck || 0) >= STUECKE_AM_TAG) return { f: 'Die Satteltasche ist voll. Morgen wieder.' }; if (!fundeHeute(s).some(x => x.revier === revier && x.nr === nr)) return { f: 'Hier liegt heute nichts' };
+    if (h && !kann(p, h)) return { f: `${WERT_NAME[h.wert]} ${h.ab} nötig` };
     s.heute.stueck = (s.heute.stueck || 0) + 1; const t = steckEin(s, revier, nr), blatt = tagebuchblatt(s, revier); return { t: (t + blatt).trim(), w: { stueck: STRECKEN[revier].funde[nr], blatt: !!blatt } };
   },
   hufeisen: (s, nr: number) => {

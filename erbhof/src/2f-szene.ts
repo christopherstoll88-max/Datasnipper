@@ -173,7 +173,15 @@ class HofWelt {
     let p = this.pferde.get(id); const kenn = [bild.rasse, bild.groesse].join(); if (p && p.name !== kenn) { this.sz.remove(p); this.pferde.delete(id); p = undefined; } const d = this.detail(id, 0, x, z, p?.fein); if (!p) { p = new PferdFigur({ ...bild, id }, d); p.name = kenn; if (fern) p.traverse(o => { o.castShadow = false; }); this.sz.add(p); this.pferde.set(id, p); } p.dichte(d); if (!fern) p.schatten(buehne.q.fern || (this.rang.get(id) ?? 0) < 3); p.visible = this.imBild(x, z);
     p.faerbe({ ...bild, id }, dreck, decke); p.sattel.visible = reiter; p.halfter.visible = !reiter && d !== 3; p.position.set(x, reitHoehe(x, z), z); p.rotation.y = blick; p.pose(pose, zeit); p.userData.da = true; return p;
   }
-  menschStelle(l: Leute, zeit: number): MenschFigur { const k = l.id + JSON.stringify(l.bild), d = this.detail(k, 1, l.x, l.z, this.leute.get(k)?.fein); let m = this.leute.get(k); if (!m) { m = new MenschFigur(l.bild, d); this.leute.set(k, m); this.sz.add(m); } m.dichte(d); m.schatten(d !== 3 || buehne.q.fern); m.visible = this.imBild(l.x, l.z); m.position.set(l.x, reitHoehe(l.x, l.z), l.z); m.rotation.y = l.blick; m.pose(l.haltung, l.phase, zeit); m.userData.da = true; return m; }
+  menschStelle(l: Leute, zeit: number): MenschFigur { const k = l.id + JSON.stringify(l.bild), d = this.detail(k, 1, l.x, l.z, this.leute.get(k)?.fein); let m = this.leute.get(k); if (!m) { m = new MenschFigur(l.bild, d); this.leute.set(k, m); this.sz.add(m); } m.dichte(d); m.schatten(d !== 3 || buehne.q.fern); m.visible = this.imBild(l.x, l.z); this.weiche(m, l, zeit); m.pose(l.haltung, l.phase, zeit); m.userData.da = true; return m; }
+  /** Pferd, dem die Leute Platz machen, solange geritten wird. */
+  reiter: { x: number; z: number; blick: number } | null = null;
+  private weiche(m: MenschFigur, l: Leute, zeit: number) {
+    const u = m.userData as { weg?: [number, number]; uhr?: number }, r = this.reiter; let a = u.weg || [0, 0], zx = 0, zz = 0, b = l.blick; const dt = klemm(zeit - (u.uhr ?? zeit), 0, .1); u.uhr = zeit;
+    if (r) { const dx = l.x - r.x, dz = l.z - r.z, c = Math.cos(r.blick), s = -Math.sin(r.blick), vor = dx * c + dz * s, quer = dz * c - dx * s; if (vor > -1.1 && vor < 2.4 && Math.abs(quer) < .95) { const w = ((quer < 0 ? -1 : 1) * .95 - quer) * glatt(2.4, 1.3, vor); zx = -s * w; zz = c * w; } }
+    if (zx || zz || a[0] || a[1]) { const k = 1 - Math.exp(-dt * (zx || zz ? 9 : 2)); a = [a[0] + (zx - a[0]) * k, a[1] + (zz - a[1]) * k]; if (!zx && !zz && Math.hypot(...a) < .01) a = [0, 0]; u.weg = a; if (r && (zx || zz)) b = Math.atan2(-(r.z - l.z - a[1]), r.x - l.x - a[0]); }
+    const x = l.x + a[0], z = l.z + a[1]; m.position.set(x, reitHoehe(x, z), z); m.rotation.y = b;
+  }
   /** Entfernt Figuren, die in diesem Bild nicht gestellt wurden. */
   raeumeAuf() { this.ordne(); for (const m of [this.pferde, this.leute] as Map<string, THREE.Object3D>[]) for (const [k, f] of m) { if (!f.userData.da) { f.parent?.remove(f); m.delete(k); } f.userData.da = false; } }
   kamera(zeit: number, wackel = 0) { const k = this.kam; this.ziel.set(k.x, .5, k.z); this.stelleKam(this.cam, k, wackel); void zeit; }
