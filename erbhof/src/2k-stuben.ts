@@ -523,12 +523,12 @@ class Puppenhaus {
   /** Je Bild: baut höchstens 4 ms weiter, stellt Flügel, Uhren und Licht. min ist die Spielminute. */
   schritt(dt: number, min: number): void {
     this.zeit += dt; const w = this.werk; if (w) { const t0 = performance.now(), fa = FEIN, ja = JZ3, M = this.mass; let t = t0; JZ3 = this.jz; FEIN = this.fein; try { do { const v = performance.now(); if (w.next().done) { this.werk = null; this.bereit = true; break; } t = performance.now(); M.schritt = Math.max(M.schritt * .97, t - v); } while (t - t0 + M.schritt * .7 < 3.6); } finally { FEIN = fa; JZ3 = ja; } M.spitze = Math.max(M.spitze, performance.now() - t0); M.bilder++; }
-    const e = this.bereit ? klemm(this.auf, 0, 1) : 0, ja = e > 0; if (ja !== this.offen) { this.offen = ja; this.gruppe.visible = ja; if (ja) hausOffen.set(this.P.haus, { lampen: this.lampen, duckt: this.duckt, auf: e, fort: this.P.fort }); else hausOffen.delete(this.P.haus); buehne.schattenNeu(); dorfJetzt?.stand(); } if (!ja) return;
-    const { P } = this, h = hausOffen.get(P.haus); if (h && h.auf !== e) { h.auf = e; buehne.schattenNeu(); }
+    const e = this.bereit ? klemm(this.auf, 0, 1) : 0, ja = e > 0; if (ja !== this.offen) { this.offen = ja; this.gruppe.visible = ja; if (ja) hausOffen.set(this.P.haus, { lampen: this.lampen, duckt: this.duckt, auf: e, fort: this.P.fort }); else hausOffen.delete(this.P.haus); dorfJetzt?.stand(); } if (!ja) return;
+    const { P } = this, h = hausOffen.get(P.haus); if (h && h.auf !== e) { h.auf = e; }
     const g = misch(1 / P.wachs, 1, e); this.haus.scale.setScalar(g); this.fl[0].rotation.y = -P.winkel * e; this.fl[1].rotation.y = P.winkel * e; this.davor.scale.set(1 / P.wachs, Math.max(.001, 1 - glatt(0, .3, e)) / P.wachs, 1 / P.wachs); this.davor.visible = e < .3; const [x, , z] = stubenWelt(P, 0, 0, (1 - P.wachs) * P.t * (g * P.wachs - 1) / (P.wachs - 1)); this.garten.position.set(x, DORF_Y, z);
     for (const q of this.zeiger) { q.min.rotation.z = -min / 60 * 6.2832; q.std.rotation.z = -min / 720 * 6.2832; } for (const [i, q] of this.feuer.entries()) { const t = this.zeit * 9 + i * 4; q.scale.set(1 + Math.sin(t * 1.3) * .1, 1 + Math.sin(t) * .16 + Math.sin(t * 2.7) * .1, 1); q.rotation.z = Math.sin(t * .7) * .07; }
     const n = WELTLICHT.uLN.value; STUBENLICHT.uWarm.value = misch(.7, 1.9, n) * (1 + Math.sin(this.zeit * 11) * .008); STUBENLICHT.uDach.value = misch(.8, .85, n); STUBENLICHT.uTag.value.setRGB(1, .97, .9).multiplyScalar(misch(.75, .03, n));
   }
   /** Räumt alles ab. Danach steht wieder das Haus des Dorfs. */
-  weg(): void { this.werk = null; this.bereit = false; if (this.offen) { hausOffen.delete(this.P.haus); this.offen = false; buehne.schattenNeu(); dorfJetzt?.stand(); } this.sz.remove(this.gruppe); leere(this.gruppe); this.zeiger = []; this.feuer = []; }
+  weg(): void { this.werk = null; this.bereit = false; if (this.offen) { hausOffen.delete(this.P.haus); this.offen = false; dorfJetzt?.stand(); } this.sz.remove(this.gruppe); leere(this.gruppe); this.zeiger = []; this.feuer = []; }
 }

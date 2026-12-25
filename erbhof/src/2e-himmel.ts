@@ -33,7 +33,7 @@ const kuppelFS = () => `varying vec3 v;${HIMMEL_GLSL}${RAUSCH_GLSL}
  vec2 q=d.xz/(h+.58)*.36+uWZ*1.6;vec2 zs=normalize(so.xz+1e-4)*.022;vec4 a=texture2D(uWK,q);float fe=texture2D(uWK,q*3.3+.31).g,n=a.r*.68+fe*.32,n2=texture2D(uWK,q+zs).r*.68+texture2D(uWK,(q+zs)*3.3+.31).g*.32,th=mix(.76,.2,uWolken)+smoothstep(.42,.72,h)*.2*(1.-uWolken),w=smoothstep(th,th+.09,n)*smoothstep(.07,.22,h),li=clamp(.7+(n-n2)*3.4,0.,1.)*(1.-.55*smoothstep(th+.06,th+.36,n));
  vec3 wf=mix(dkl,hell,li);wf+=uSF*pow(s,6.)*(1.1-.8*w)*.5*tag*(1.-uWolken);c=mix(c,wf,w*.95);
  // Wolkentürme am Horizont
- float az=atan(d.z,d.x)*.1591549,saz=atan(so.z,so.x)*.1591549,da=saz-az;da-=floor(da+.5);vec2 k=vec2(az*4.+uWZ.x*.22,h*2.3+.1);vec2 ko=vec2(clamp(da*9.,-1.,1.)*.75,.9)*.02;float m=textureLod(uWK,k,0.).r*.64+textureLod(uWK,k*3.+.17,0.).g*.36,m2=textureLod(uWK,k+ko,0.).r*.64+textureLod(uWK,(k+ko)*3.+.17,0.).g*.36;
+ float az=atan(d.z,d.x)*.1591549,saz=atan(so.z,so.x)*.1591549,da=saz-az;da-=floor(da+.5);vec2 k=vec2(az*4.+uWZ.x*.22,h*2.3+.1);vec2 ko=vec2(clamp(sin(da*6.28318)*1.43,-1.,1.)*.75,.9)*.02;float m=textureLod(uWK,k,0.).r*.64+textureLod(uWK,k*3.+.17,0.).g*.36,m2=textureLod(uWK,k+ko,0.).r*.64+textureLod(uWK,(k+ko)*3.+.17,0.).g*.36;
  float gr=textureLod(uWK,vec2(az*2.+.4,.77),3.).a,tb=mix(.62,.16,uWolken)+max(h-.05,0.)*mix(1.7,.9,uWolken)-gr*.42,bw=smoothstep(tb,tb+.07,m)*smoothstep(.0,.05,h),bl=clamp(.6+(m-m2)*3.6,0.,1.)*mix(.7,1.,smoothstep(.02,.16,h));
  vec3 bf=mix(dkl,hell,bl);bf=mix(bf,uGlut*1.3,pow(seite,3.)*.55*r*bl);bf+=uSF*pow(s,7.)*.35*tag*(1.-uWolken);c=mix(c,mix(grund(vec3(d.x,h*.4,d.z),seite),bf,smoothstep(.0,.13,h)*.6+.4),bw*(1.-w)*.94);
  gl_FragColor=vec4(c,1.);

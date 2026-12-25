@@ -62,7 +62,8 @@ function kBodenArt(x: number, z: number): Bodenart {
 /** Wie dicht hier Strandhafer steht, 0 bis 1, und ob dahinter Marschwiese beginnt. */
 function kBewuchs(x: number, z: number, y = kHoehe(x, z)): [number, number] {
   const u = x - KU, q = z - kLin(x); if (q < 14 || u > 790) return [0, 0]; const n = kHuegel(x * .1 + 3, z * .1), m = kWolken(x * .23, z * .23), wiese = u < 74 || u > 735 ? weich(17, 24, q) * weich(3, 0, u > 735 && q < 22 ? 4 : 0) : weich(66, 72, q);
-  let frei = weich(.7, 2, Math.abs(q - duenenweg(u))); if (q < 44) for (const g of DUENENGASSEN) if (Math.abs(u - g) < 4) frei = Math.min(frei, weich(.8, 2.4, Math.abs(u - g))); if (u < 74) { frei = Math.min(frei, weich(9.5, 11, Math.hypot((x - KSTATION[0]) * .8, z - 49))); if (q < 40 && u < 34) frei = 0; if (Math.abs(u - 60) < 8) frei = Math.min(frei, weich(.9, 2, strecke(x, z, ...KUESTENWEGE[0].p[1], ...KUESTENWEGE[0].p[4]))); }
+  let frei = weich(.7, 2, Math.abs(q - duenenweg(u))); if (q < 44) for (const g of DUENENGASSEN) if (Math.abs(u - g) < 4) frei = Math.min(frei, weich(.8, 2.4, Math.abs(u - g))); if (u < 74) { frei = Math.min(frei, weich(9.5, 11, Math.hypot((x - KSTATION[0]) * .8, z - 49))); if (q < 40 && u < 34) frei = 0; if (Math.abs(u - 60) < 8) for (let i = 1; i < 4; i++) frei = Math.min(frei, weich(.95, 1.9, strecke(x, z, ...KUESTENWEGE[0].p[i], ...KUESTENWEGE[0].p[i + 1])));
+    if (x < KPRELL[0] + 2 && Math.abs(z - KPRELL[1]) < 34) for (let s = 0; s < KG_L; s += 8) { const a = kGleis(s), b = kGleis(s + 8); frei = Math.min(frei, weich(.75, 1.5, strecke(x, z, a[0], a[2], b[0], b[2]))); } }
   if (Math.hypot(x - TURM_ORT[0], z - TURM_ORT[1]) < 7) frei = 0; if (SEE_TIEF(x, z)) frei = 0; const halm = klemm(weich(1.15, 2, y) * .95 + weich(.42, .6, n) * .7, 0, 1) * weich(.3, .52, m * .6 + n * .4) * weich(15, 22, q) * (1 - wiese); return [Math.max(halm, wiese * .8) * frei, wiese];
 }
 /** Bett des Priels: Dort wächst nichts. */
@@ -163,7 +164,7 @@ class Meer {
       float spitze(vec2 q){float a=ns2(q),b=ns2(q*2.3+5.);return smoothstep(.12,.0,abs(a-.5))*.6+smoothstep(.1,.0,abs(b-.5))*.55;}
       void main(){vec2 q=p.xz;float dist=length(cameraPosition-p),T=uZeit,D=uSee.x-kH(q),af=auflauf(q,T),Ds=D+af*smoothstep(.5,.05,D);if(Ds<-.004)discard;vec3 br=brandung(q,D,T);
        float e=.05,h=hh(q),kr=(.15+.17*uSee.w)*(.45+.55*smoothstep(.0,.5,D))/(1.+max(0.,dist-8.)*.035);vec3 n=normalize(vec3((h-hh(q+vec2(e,0.)))/e*kr,1.,(h-hh(q+vec2(0.,e)))/e*kr));
-       vec3 b2=brandung(q+vec2(0.,.4),D-.01,T);n=normalize(n+vec3(0.,0.,(br.x-b2.x)*5.2*smoothstep(110.,40.,dist)));vec3 v=normalize(cameraPosition-p),so=normalize(uSo);
+       vec3 b2=brandung(q+vec2(0.,.4),D-.01,T);n=normalize(n+vec3(0.,0.,(br.x-b2.x)*5.2*smoothstep(110.,40.,dist)*smoothstep(1.1,.25,fwidth(q.y))));vec3 v=normalize(cameraPosition-p),so=normalize(uSo);
        vec3 r=reflect(-v,n);r.y=abs(r.y);vec3 hi=mix(uUn,uOb,pow(smoothstep(0.,.62,r.y),.75))*mix(1.,.62,uSee.w);if(uSpAn>.5){vec4 s=uSpM*vec4(q.x,uSee.x,q.y,1.);vec2 uv=s.xy/s.w+n.xz*vec2(.10,.15);vec3 sp=texture2D(uSp,clamp(uv,.002,.998)).rgb;hi=mix(hi,sp,smoothstep(110.,60.,dist));}
        float ti=smoothstep(.0,1.5,Ds),f=.03+.97*pow(1.-clamp(dot(n,v),0.,1.),5.);f=clamp(f*.9+.02,0.,mix(.4,.6,ti));
        vec3 g=mix(mix(vec3(.2,.27,.19),vec3(.045,.2,.2),smoothstep(.08,.6,Ds)),vec3(.010,.072,.105),ti);g=mix(g,vec3(.045,.085,.08)+g*.25,uSee.w*.8)*uHell;g+=vec3(.05,.22,.17)*uHell*br.x*4.*smoothstep(.2,.9,D);
