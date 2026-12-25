@@ -105,6 +105,8 @@ function schuleSauber(q: Schule | undefined): Schule | undefined {
   r.stand = n(q.stand, 6, 100).map(Math.round); r.neig = n(Array.isArray(q.neig) ? q.neig : [], 5, 99); for (const k of Object.keys(r.art) as SchulArt[]) r.art[k] = Math.floor(zahlR(a[k], 0, 999)); r.heute = Math.floor(zahlR(q.heute, 0, SCHUL_AM_TAG));
   const pate = kurz(q.pate, 40); if (pate) r.pate = pate; if (typeof q.patTag === 'number' && isFinite(q.patTag)) r.patTag = Math.floor(q.patTag); if (/^p\d{1,7}$/.test(String(q.amme))) r.amme = q.amme; if (typeof q.talent === 'string' && q.talent in TALENTE) r.talent = q.talent; return r;
 }
+/** Beim Umzug auf einen anderen Hof bleibt das Gelernte, Patin und Amme bleiben zurück. */
+const schulMit = (p: Pferd): { schule?: Schule } => { const q = schuleSauber(p.schule); if (!q) return {}; delete q.pate; delete q.patTag; delete q.amme; if (q.stand.some(v => v < SCHUL_REICHT)) delete q.talent; return { schule: q }; };
 function schuleLaden(s: Spielstand): Spielstand {
   for (const p of [...(s.pferde || []), ...(s.angebote || []).map(a => a.pferd)]) if (p && 'schule' in p) { const q = schuleSauber(p.schule); if (q) p.schule = q; else delete p.schule; }
   if ('paten' in s && !(s.paten && typeof s.paten.tag === 'number' && Array.isArray(s.paten.an))) delete s.paten; return s;
