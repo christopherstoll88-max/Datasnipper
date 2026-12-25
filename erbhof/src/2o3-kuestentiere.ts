@@ -181,7 +181,7 @@ function kUfer(x: number, y: number): number { let a = kLin(x) + 14, b = a; for 
 let kWurfNr = 1; const kWurf = (): number => rausch(kWurfNr++ * 1.713 + .3), kHin = (a: number, b: number, dt: number, n: number): number => a + (b - a) * (1 - Math.exp(-dt * n));
 const kTierM = new THREE.Matrix4(), kTierQ = new THREE.Quaternion(), kTierE = new THREE.Euler(0, 0, 0, 'YZX'), kTierP = new THREE.Vector3(), kTierS = new THREE.Vector3();
 /** Lage eines Tiers: Ort, Blick, Nase hoch, Neigung nach rechts, Größe. */
-const kLage = (x: number, y: number, z: number, blick: number, nick: number, roll: number, g: number): THREE.Matrix4 => kTierM.compose(kTierP.set(x, y, z), kTierQ.setFromEuler(kTierE.set(roll, blick, nick, 'YZX')), kTierS.set(g, g, g));
+const kTierLage = (x: number, y: number, z: number, blick: number, nick: number, roll: number, g: number): THREE.Matrix4 => kTierM.compose(kTierP.set(x, y, z), kTierQ.setFromEuler(kTierE.set(roll, blick, nick, 'YZX')), kTierS.set(g, g, g));
 /** Weiche dunkle Flecken, wo ein Tier den Boden berührt. Der Schatten der Sonne setzt erst ein Stück daneben ein. */
 class Bodenflecken {
   netz: THREE.InstancedMesh; private n = 0; private stark: THREE.InstancedBufferAttribute;
@@ -242,7 +242,7 @@ class Robben {
       const a = r.ist, bo = kHoehe(r.x, r.z), ne = Math.atan2(kHoehe(r.x + Math.cos(r.b) * .4, r.z - Math.sin(r.b) * .4) - kHoehe(r.x - Math.cos(r.b) * .4, r.z + Math.sin(r.b) * .4), .8), D = SEE.y - bo, nass = glatt(.16, .34, D), we = D > .05 ? kWelle(r.x, r.z, D) * .8 : 0, nk = ne * (1 - nass) + a[8] + a[9] * -.12;
       // Der Hals liegt im Wasser, das Gesicht darüber
       const oben = SEE.y + we + .012 * Math.sin(t * 1.3 + r.s * 20) - .02 * r.g - a[9] * .55 - Math.sin(nk) * .31 * r.g - Math.cos(nk) * .135 * r.g, y = Math.max(bo - .024 + .012 * Math.abs(Math.sin(a[4])) * r.g, misch(bo - .024, oben, nass)); r.y = y; const [dk, da] = kSicht(u, r.x, r.z); if (!da || dk > 130) continue;
-      if (dk < u.nah * 1.6) u.fleck.setz(r.x, bo, r.z, r.b, .98 * r.g, .52 * r.g, .8 * (1 - nass)); const wach = a[5] > .6 || (t * .23 + r.s * 7) % 1 > .035 ? a[5] : 1; this.h.setz(dk < u.nah * .8 ? 0 : 1, kLage(r.x, y, r.z, r.b, nk, a[4], r.g), r.f, [a[0] + .02 * Math.sin(t * .9 + r.s * 30), a[1] + .05 * Math.sin(t * .37 + r.s * 12), a[2], a[3] + .05 * Math.sin(t * .6 + r.s * 40)], [a[10] * (r.s > .5 ? 1 : -1), wach, a[6] + .1 * Math.sin(t * .8 + r.s * 17), r.ph], [r.s, r.nass, a[7] * r.g, t * 1.5 + r.s * 6]);
+      if (dk < u.nah * 1.6) u.fleck.setz(r.x, bo, r.z, r.b, .98 * r.g, .52 * r.g, .8 * (1 - nass)); const wach = a[5] > .6 || (t * .23 + r.s * 7) % 1 > .035 ? a[5] : 1; this.h.setz(dk < u.nah * .8 ? 0 : 1, kTierLage(r.x, y, r.z, r.b, nk, a[4], r.g), r.f, [a[0] + .02 * Math.sin(t * .9 + r.s * 30), a[1] + .05 * Math.sin(t * .37 + r.s * 12), a[2], a[3] + .05 * Math.sin(t * .6 + r.s * 40)], [a[10] * (r.s > .5 ? 1 : -1), wach, a[6] + .1 * Math.sin(t * .8 + r.s * 17), r.ph], [r.s, r.nass, a[7] * r.g, t * 1.5 + r.s * 6]);
     } this.h.fertig();
   }
 }
@@ -301,7 +301,7 @@ class Moewen {
       }
       m.ph += dt * (13 + 5 * (m.art === 'landet' ? 1 : 0)) * (.5 + .5 * m.fl); m.kopf = kHin(m.kopf, m.kopfZ, dt, 7); m.hals = kHin(m.hals, halsH, dt, 5); const [dk, da] = kSicht(u, m.x, m.z), g = m.g * glatt(83, 68, d); if (!da || g < .02) return;
       if (dk < u.nah && m.art !== 'fliegt' && m.p && !m.p.pfahl) u.fleck.setz(m.x, m.y, m.z, m.b, .3 * g, .17 * g, .5 * glatt(.5, .05, m.y - kHoehe(m.x, m.z))); const st = .062 * m.bein + .036, a1 = m.fl * Math.sin(m.ph) * .72 + misch(.16, .05, sturm) + m.fl * .1, a2 = m.fl * Math.sin(m.ph - 1.15) * .62 - misch(.2, .42, sturm);
-      this.h.setz(dk < u.nah ? 0 : 1, kLage(m.x, m.y + st * g, m.z, m.b, m.nick, m.roll, g), vEins, [m.hals, -m.kopf * (1 - .5 * m.auf), -m.hals * .92 + (m.art === 'fliegt' ? -.12 : 0), m.bein], [m.auf * misch(1, .86, sturm), a1, a2, m.auf * (m.art === 'landet' ? 1.2 : .6)], [m.s, m.schritt, m.lauf, 0]);
+      this.h.setz(dk < u.nah ? 0 : 1, kTierLage(m.x, m.y + st * g, m.z, m.b, m.nick, m.roll, g), vEins, [m.hals, -m.kopf * (1 - .5 * m.auf), -m.hals * .92 + (m.art === 'fliegt' ? -.12 : 0), m.bein], [m.auf * misch(1, .86, sturm), a1, a2, m.auf * (m.art === 'landet' ? 1.2 : .6)], [m.s, m.schritt, m.lauf, 0]);
     }); this.h.fertig();
   }
 }
@@ -331,7 +331,7 @@ class Saumschwarm {
         if (q.z < q.ufer + .1 || Math.abs(dz) > .3 && q.pause < 0) { v = klemm(Math.abs(dz) * 3, .45, 1.5); zu = Math.atan2(-dz, (rausch(q.s * 77 + Math.floor(t * .4)) - .5) * .9 + (this.cx - q.x) * .06); } else if (q.pause < -1.5) { q.pause = .5 + kWurf() * 1.4; q.pick = q.pause * (.4 + .5 * kWurf()); if (kWurf() < .5) q.b += (kWurf() - .5) * 1.4; }
         if (R) { const dr = Math.hypot(q.x - R.x, q.z - R.z); if (dr < 8) { v = Math.max(v, .9); zu = Math.atan2(-dz * .8, Math.sign(q.x - R.x) * 1.2); } } q.b += klemm(winkel(zu - q.b), -1, 1) * dt * 12; q.v = kHin(q.v, v, dt, 14); q.x += Math.cos(q.b) * q.v * dt; q.z -= Math.sin(q.b) * q.v * dt; q.schritt += q.v * dt * 62; q.y = y = Math.max(kHoehe(q.x, q.z), see - .02); const pi = q.pick > 0 && q.v < .2; hals = pi ? -.55 : .45; nick = pi ? -.42 - .22 * Math.sin(t * 17 + q.s * 9) : -.04;
       }
-      const [dk, da] = kSicht(u, q.x, q.z); if (!da || dk > 46) continue; if (dk < u.nah * .6 && !f) u.fleck.setz(q.x, q.y, q.z, q.b, .15, .08, .45); const g = 1.16 * glatt(46, 36, dk), st = .043 * bein + .02; this.h.setz(dk < u.nah * .55 ? 0 : 1, kLage(q.x, y + st * g, q.z, q.b, nick, roll, g), vEins, [hals, 0, -hals * .8, bein], [auf, a1, a2, .3 + auf * .5], [q.s, q.schritt, Math.min(.75, q.v * .9) * (1 - auf), 1]);
+      const [dk, da] = kSicht(u, q.x, q.z); if (!da || dk > 46) continue; if (dk < u.nah * .6 && !f) u.fleck.setz(q.x, q.y, q.z, q.b, .15, .08, .45); const g = 1.16 * glatt(46, 36, dk), st = .043 * bein + .02; this.h.setz(dk < u.nah * .55 ? 0 : 1, kTierLage(q.x, y + st * g, q.z, q.b, nick, roll, g), vEins, [hals, 0, -hals * .8, bein], [auf, a1, a2, .3 + auf * .5], [q.s, q.schritt, Math.min(.75, q.v * .9) * (1 - auf), 1]);
     }
     if (this.flug >= 1) { this.flug = 0; this.cx = this.gx; for (const q of this.l) { q.v = 0; q.pause = kWurf() * .6; } } this.h.fertig();
   }
@@ -355,7 +355,7 @@ class Schafherde {
       else if (q.art === 1 || q.art === 2) { hals = q.art === 2 ? .05 : .22; nick = -.05; dreh = q.dreh; if (R && d < 14) dreh = klemm(-winkel(Math.atan2(-(R.z - q.z), R.x - q.x) - q.b), -1.25, 1.25); } else { hals += .06 * Math.sin(t * 2.1 + q.s * 40); dreh = .28 * Math.sin(t * .6 + q.s * 30); nick += .07 * Math.sin(t * 7 + q.s * 9); if ((t * .21 + q.s * 5) % 1 > .86) v = .16; }
       if (u.neu) { q.hals = hals; q.liegt = q.art === 2 ? 1 : 0; } q.v = kHin(q.v, v, dt, 4); q.x += Math.cos(q.b) * q.v * dt; q.z -= Math.sin(q.b) * q.v * dt; q.ph += q.v * dt * (13 / q.g); q.hals = kHin(q.hals, hals, dt, 2.6); q.nickIst = kHin(q.nickIst, nick, dt, 5); q.drehIst = kHin(q.drehIst, dreh, dt, 3); q.liegt = kHin(q.liegt, q.art === 2 ? 1 : 0, dt, 1.4); if (!da) continue;
       const e = .22, cb = Math.cos(q.b), sb = Math.sin(q.b), y = kHoehe(q.x, q.z), nk = Math.atan2(kHoehe(q.x + cb * e, q.z - sb * e) - kHoehe(q.x - cb * e, q.z + sb * e), 2 * e), ro = Math.atan2(kHoehe(q.x - sb * e, q.z - cb * e) - kHoehe(q.x + sb * e, q.z + cb * e), 2 * e), ohr = .7 * Math.max(0, Math.sin(t * 13 + q.s * 9)) * ((t * .17 + q.s * 3.7) % 1 > .93 ? 1 : 0);
-      if (dk < u.nah * 1.6) u.fleck.setz(q.x, y, q.z, q.b, .78 * q.g, .42 * q.g, .4 + .2 * q.liegt); this.h.setz(dk < u.nah * 1.05 ? 0 : 1, kLage(q.x, y - q.liegt * .148 * q.g - .004, q.z, q.b, nk + .025 * Math.sin(q.ph * 2) * Math.min(1, q.v), ro * .6, q.g), q.s > .9 ? [.5, .42, .34] : [.86, .815, .71], [q.hals * (1 - q.liegt * .1), q.drehIst, q.nickIst, Math.min(.62, .22 + q.v * .34) * glatt(.02, .16, q.v)], [q.ph, ohr, t * 1.9 + q.s * 9, q.liegt], [q.s, rausch(q.s * 7.7) > .66 ? 1 : 0, rausch(q.s * 3.1) > .5 && !q.lamm ? 1 : 0, q.lamm ? 1 : 0]);
+      if (dk < u.nah * 1.6) u.fleck.setz(q.x, y, q.z, q.b, .78 * q.g, .42 * q.g, .4 + .2 * q.liegt); this.h.setz(dk < u.nah * 1.05 ? 0 : 1, kTierLage(q.x, y - q.liegt * .148 * q.g - .004, q.z, q.b, nk + .025 * Math.sin(q.ph * 2) * Math.min(1, q.v), ro * .6, q.g), q.s > .9 ? [.5, .42, .34] : [.86, .815, .71], [q.hals * (1 - q.liegt * .1), q.drehIst, q.nickIst, Math.min(.62, .22 + q.v * .34) * glatt(.02, .16, q.v)], [q.ph, ohr, t * 1.9 + q.s * 9, q.liegt], [q.s, rausch(q.s * 7.7) > .66 ? 1 : 0, rausch(q.s * 3.1) > .5 && !q.lamm ? 1 : 0, q.lamm ? 1 : 0]);
     } this.h.fertig();
   }
 }

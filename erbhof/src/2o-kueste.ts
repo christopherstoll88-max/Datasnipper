@@ -4,7 +4,16 @@
 const SEE = { y: -.5, feucht: -.3, saum: .05, sturm: 0, min: 720, wetter: 'sonne' as Wetter3 };
 /** So tief liegt ein schwimmendes Pferd im Wasser, und so tief darf es hinein, solange es nicht zum Land zurück will. */
 const KSCHWIMM = .74, KTIEF = .56;
-const kWolken = merkWolken(9), kHuegel = merkWolken(14), KKLINIE = new Map<number, number>();
+/** Wie merkWolken, aber für beliebig weite Strecken: Jeder Gitterpunkt teilt sich seinen Merkplatz mit denen, die 256 Schritte weiter liegen. */
+function merkWolkenWeit(saat: number): (x: number, y: number) => number {
+  const g = [0, 1, 2].map(() => new Float32Array(65536)), m = [0, 1, 2].map(() => new Int32Array(65536).fill(-2147483648));
+  const okt = (x: number, y: number, k: number): number => {
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), q = g[k], w = m[k], f = (saat + k) * 13.7;
+    const hol = (i: number, j: number): number => { const n = (j & 255) << 8 | i & 255, s = i * 32768 + j; if (w[n] !== s) { w[n] = s; q[n] = rausch(i * 1.37 + j * 57.31 + f); } return q[n]; };
+    const o0 = hol(i, j), o1 = hol(i + 1, j), n0 = hol(i, j + 1), n1 = hol(i + 1, j + 1), o = o0 + (o1 - o0) * a, n = n0 + (n1 - n0) * a; return o + (n - o) * b; };
+  return (x, y) => okt(x, y, 0) * .5 + okt(x * 2, y * 2, 1) * .3 + okt(x * 4, y * 4, 2) * .2;
+}
+const kWolken = merkWolkenWeit(9), kHuegel = merkWolkenWeit(14);
 /** kLinie mit Gedächtnis: Das Gelände fragt dasselbe x für viele z. */
 let klX = NaN, klZ = 0; const kLin = (x: number): number => x === klX ? klZ : (klX = x, klZ = kLinie(x));
 
@@ -51,8 +60,8 @@ function kBodenArt(x: number, z: number): Bodenart {
 // ---------------------------------------------------------------- Karten der Region: Bewuchs und Höhen, einmal gerechnet
 
 /** Wie dicht hier Strandhafer steht, 0 bis 1, und ob dahinter Marschwiese beginnt. */
-function kBewuchs(x: number, z: number): [number, number] {
-  const u = x - KU, q = z - kLin(x); if (q < 14 || u > 790) return [0, 0]; const y = kHoehe(x, z), n = kHuegel(x * .1 + 3, z * .1), m = kWolken(x * .23, z * .23), wiese = u < 74 || u > 735 ? weich(17, 24, q) * weich(3, 0, u > 735 && q < 22 ? 4 : 0) : weich(66, 72, q);
+function kBewuchs(x: number, z: number, y = kHoehe(x, z)): [number, number] {
+  const u = x - KU, q = z - kLin(x); if (q < 14 || u > 790) return [0, 0]; const n = kHuegel(x * .1 + 3, z * .1), m = kWolken(x * .23, z * .23), wiese = u < 74 || u > 735 ? weich(17, 24, q) * weich(3, 0, u > 735 && q < 22 ? 4 : 0) : weich(66, 72, q);
   let frei = weich(.7, 2, Math.abs(q - duenenweg(u))); if (q < 44) for (const g of DUENENGASSEN) if (Math.abs(u - g) < 4) frei = Math.min(frei, weich(.8, 2.4, Math.abs(u - g))); if (u < 74) { frei = Math.min(frei, weich(9.5, 11, Math.hypot((x - KSTATION[0]) * .8, z - 49))); if (q < 40 && u < 34) frei = 0; if (Math.abs(u - 60) < 8) frei = Math.min(frei, weich(.9, 2, strecke(x, z, ...KUESTENWEGE[0].p[1], ...KUESTENWEGE[0].p[4]))); }
   if (Math.hypot(x - TURM_ORT[0], z - TURM_ORT[1]) < 7) frei = 0; if (SEE_TIEF(x, z)) frei = 0; const halm = klemm(weich(1.15, 2, y) * .95 + weich(.42, .6, n) * .7, 0, 1) * weich(.3, .52, m * .6 + n * .4) * weich(15, 22, q) * (1 - wiese); return [Math.max(halm, wiese * .8) * frei, wiese];
 }
@@ -72,7 +81,9 @@ class Kuestenkarte implements TeppichKarte {
     for (let i = 0; i < A; i++) { const x = X(i); for (let j = 0; j < B; j++) h[j * A + i] = kHoehe(x, Z(j)); if (i % 8 === 7) yield; }
     // Strandhafer blaugrün mit Stroh, Marschwiese satter
     const halm = [[142, 158, 108], [150, 164, 104], [178, 166, 104], [176, 170, 128]][JZ3], stroh = [198, 184, 128], wiese = [[122, 158, 74], [126, 156, 76], [146, 150, 78], [146, 156, 108]][JZ3];
-    for (let i = 0; i < A; i++) { const x = X(i); for (let j = 0; j < B; j++) { const o = j * A + i, k = o * 4, a = i ? o - 1 : o, b = i < A - 1 ? o + 1 : o, e = j ? o - A : o, c = j < B - 1 ? o + A : o; d[k] = H(h[o]); d[k + 1] = H((h[a] - h[b]) / (2 * ex)); d[k + 2] = H((h[e] - h[c]) / (2 * ez)); const z = Z(j), [w, wi] = kBewuchs(x, z), n = kWolken(x * .16 + 40, z * .16); d[k + 3] = H(ar[o] = misch(wi, -1, kPflaster(x, z))); bw[o] = w; for (let r = 0; r < 3; r++) f[k + r] = klemm(misch(misch(halm[r], stroh[r], klemm(n * 1.5 - .35, 0, 1)), wiese[r] * (.8 + .4 * n), wi), 0, 255); f[k + 3] = klemm(w, 0, 1) * 255; const q = z - kLin(x); for (let r = 0; r < 3; r++) gr[k + r] = wiese[r] * (.8 + .4 * n); gr[k + 3] = klemm(w * wi, 0, 1) * (1 - .4 * weich(64, 70, q) * weich(100, 94, q)) * 255; } if (i % 16 === 15) yield; }
+    // Die Tönung ist weich, sie wird nur an jedem vierten Punkt neu gewürfelt und dazwischen gemittelt
+    const TB = (B >> 2) + 2; let t0 = new Float32Array(TB), t1 = new Float32Array(TB); const toenung = (i: number, l: Float32Array) => { const x = X(i) * .16 + 40; for (let j = 0; j < TB; j++) l[j] = kWolken(x, Z(j * 4) * .16); }; toenung(0, t1);
+    for (let i = 0; i < A; i++) { const x = X(i), ti = (i & 3) / 4; if (!(i & 3)) { [t0, t1] = [t1, t0]; toenung(i + 4, t1); } for (let j = 0; j < B; j++) { const o = j * A + i, k = o * 4, y = h[o], z = Z(j); d[k] = H(y); d[k + 1] = H((h[i ? o - 1 : o] - h[i < A - 1 ? o + 1 : o]) / (2 * ex)); d[k + 2] = H((h[j ? o - A : o] - h[j < B - 1 ? o + A : o]) / (2 * ez)); const [w, wi] = kBewuchs(x, z, y), tj = (j & 3) / 4, J = j >> 2, n = (t0[J] * (1 - tj) + t0[J + 1] * tj) * (1 - ti) + (t1[J] * (1 - tj) + t1[J + 1] * tj) * ti, s = klemm(n * 1.5 - .35, 0, 1), g = .8 + .4 * n; d[k + 3] = H(ar[o] = misch(wi, -1, kPflaster(x, z))); bw[o] = w; for (let r = 0; r < 3; r++) { const m = gr[k + r] = wiese[r] * g, a = halm[r] + (stroh[r] - halm[r]) * s; f[k + r] = a + (m - a) * wi; } f[k + 3] = klemm(w, 0, 1) * 255; const wd = klemm(w * wi, 0, 1); if (wd > 0) { const q = z - kLin(x); gr[k + 3] = wd * (1 - .4 * weich(64, 70, q) * weich(100, 94, q)) * 255; } } if (i % 16 === 15) yield; }
     this.farbe.needsUpdate = this.hoehen.needsUpdate = this.gras.farbe.needsUpdate = true; this.fertig = true;
   }
   /** Dieselbe Karte nur mit der Marschwiese, für die Grasteppiche. Auf dem Deich ist das Gras kurz, dort weiden die Schafe. */
@@ -177,24 +188,24 @@ class Meer {
 
 /** Alles, was nur an der Küste steht. Es entsteht erst, wenn jemand hinfährt, und bleibt danach liegen. */
 class KuestenWelt {
-  gruppe = new THREE.Group(); fertig = false; karte: Kuestenkarte; land: Gelaende; meer: Meer; /** Was in diesem Bild an Halmen gezeichnet wird: Marschgras, Strandhafer oder beides */ halme: Pick<Teppich, 'netz' | 'voll' | 'stelle' | 'weg'>[]; private gras: Teppich[]; private hafer: Strandhafer[]; lampen: Lampe[] = []; kamine: V3[] = []; lauf: Generator<void> | null = null; tiere: KuestenTiere; private jz = JZ3; private zeit = -1; private reiter: [number, number] | null = null;
+  gruppe = new THREE.Group(); fertig = false; karte: Kuestenkarte; land: Gelaende; meer: Meer; /** Was in diesem Bild an Halmen gezeichnet wird: Marschgras, Strandhafer oder beides */ halme: Pick<Teppich, 'netz' | 'voll' | 'stelle' | 'weg'>[]; private gras: Teppich[]; private hafer: Strandhafer[]; lampen: Lampe[] = []; kamine: V3[] = []; lauf: Generator<void> | null = null; tiere: KuestenTiere; bau: KuestenBau; private jz = JZ3; private zeit = -1; private reiter: [number, number] | null = null;
   constructor(public g: Guete) {
     const q = GUETEN[g]; this.karte = new Kuestenkarte(g === 'niedrig'); SEE_U.uKK.value = this.karte.farbe; SEE_U.uKH.value = this.karte.hoehen; this.land = new Gelaende(q, g, null as unknown as BodenWerte, KUESTENLAND); this.meer = new Meer(g);
     this.gras = q.teppiche.map((t, i) => new Teppich(this.karte.gras, { ...t, n: Math.round(t.n * (i ? .8 : 1.05)), feld: t.feld * (i ? 1 : 1.05), breit: t.breit * (i ? .8 : .62), hoch: i ? .34 : .29 })); this.hafer = [new Strandhafer(this.karte, g, false), new Strandhafer(this.karte, g, true)]; this.halme = [...this.gras, ...this.hafer];
-    this.tiere = new KuestenTiere(g); this.gruppe.add(this.land.gruppe, this.meer.netz, ...this.halme.map(t => t.netz), this.tiere.gruppe);
+    this.tiere = new KuestenTiere(g); this.bau = new KuestenBau(g); this.gruppe.add(this.bau.gruppe, this.land.gruppe, this.meer.netz, ...this.halme.map(t => t.netz), this.tiere.gruppe);
   }
   passt(g: Guete) { return this.g === g && this.jz === JZ3; }
   /** Rechnet die Region fertig. Läuft in Häppchen, während der Zug fährt. */
-  *rechne(): Generator<void> { yield* this.karte.rechne(); yield; strandkarteBau(this.karte); yield; yield* this.tiere.rechne(); this.fertig = true; }
-  /** Rückt Meer und Halme unter die Kamera und bewegt die Tiere. vx, vz ist die Blickrichtung. um: genaue Lage für die Tiere. Fehlt sie, kommt sie aus dem, was ohnehin je Bild geschrieben wird. */
+  *rechne(): Generator<void> { yield* this.karte.rechne(); yield; strandkarteBau(this.karte); yield; yield* this.bau.rechne(); this.lampen = this.bau.lampen; this.kamine = this.bau.kamine; yield; yield* this.tiere.rechne(); this.fertig = true; }
+  /** Rückt Meer und Halme unter die Kamera, stellt die Bauten auf Kamera und Spielminute und bewegt die Tiere. vx, vz ist die Blickrichtung. um: genaue Lage für die Tiere. Fehlt sie, kommt sie aus dem, was ohnehin je Bild geschrieben wird. */
   stelle(px: number, pz: number, vx: number, vz: number, jz: number, durch: THREE.Color, um?: { cam: THREE.Vector3; reiter: Reiter | null; min: number; wetter: Wetter3 }) {
     this.meer.stelle(px + vx * 6, pz + vz * 6); const u = px - KU, q = pz - kLin(px); this.halme = [];
     for (const l of [this.gras, this.hafer]) l.forEach((t, i) => { const a = i ? 30 : 9.4, r = i ? 46 : 15, h = l === this.hafer, an = h ? q + vz * a > 10 - r && q + vz * a < 68 + r && u + vx * a > 68 - r && u + vx * a < 742 + r : q + vz * a > 64 - r || u + vx * a < 78 + r || u + vx * a > 732 - r; t.netz.visible = an; if (!an) return; this.halme.push(t); t.stelle(px + vx * a, pz + vz * a, h ? this.karte : this.karte.gras, jz, durch, buehne.dicht, 8); });
     const t = WETTERWERT.uZeit.value, dt = this.zeit < 0 ? 0 : klemm(t - this.zeit, 0, .1), o = SICHTFREI.uRitt.value, a = this.reiter; this.zeit = t; let r: Reiter | null = um ? um.reiter : null; if (!um && o.w > 0) { r = { x: o.x, y: o.y - .85, z: o.z, v: a && dt ? Math.min(8, Math.hypot(o.x - a[0], o.z - a[1]) / dt) : 0 }; this.reiter = [o.x, o.z]; }
-    this.tiere.blick = [vx, vz]; this.tiere.stelle(um ? um.cam : this.auge.set(px, r ? r.y + 1.9 : kHoehe(px, pz) + 1.9, pz), r, t, dt, um ? um.min : SEE.min, um ? um.wetter : SEE.wetter);
+    const auge = um ? um.cam : this.auge.set(px, r ? r.y + 1.9 : kHoehe(px, pz) + 1.9, pz), min = um ? um.min : SEE.min; this.bau.stelle(auge, t, dt, min); this.tiere.blick = [vx, vz]; this.tiere.stelle(auge, r, t, dt, min, um ? um.wetter : SEE.wetter);
   }
   private auge = new THREE.Vector3();
-  weg() { this.land.leeren(); this.meer.weg(); this.tiere.weg(); for (const t of [...this.gras, ...this.hafer]) t.weg(); this.karte.weg(); this.gruppe.parent?.remove(this.gruppe); }
+  weg() { this.land.leeren(); this.meer.weg(); this.bau.weg(); this.tiere.weg(); for (const t of [...this.gras, ...this.hafer]) t.weg(); this.karte.weg(); this.gruppe.parent?.remove(this.gruppe); }
 }
 
 /** Stellt das Meer auf die Spieluhr. dt 0 springt, sonst gleitet der Spiegel. */

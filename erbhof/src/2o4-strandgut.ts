@@ -17,5 +17,3 @@ function gutForm(id: string): THREE.Group {
   else { f.kugel('metall', '#ffcf4a', 0, .05, 0, .15, .05, 14); f.kugel('metall', '#e8a02a', 0, .085, 0, .07, .03, 10); }
   const g = f.gruppe(); g.scale.setScalar(1.25); return g;
 }
-/** Platzhalter bis zum Einbau der Bauten. */
-const kuestenKloetze = (): Klotz[] => [];
