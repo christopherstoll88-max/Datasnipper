@@ -1,5 +1,5 @@
 // Prüft die Fohlenschule. Teile: regeln, spiele. Ohne Angabe laufen beide.
-import assert from 'node:assert'; import { raum } from './bot.mjs';
+import assert from 'node:assert'; import fs from 'node:fs'; import { raum } from './bot.mjs';
 const teil = process.argv[2] || 'alle';
 
 if (teil !== 'spiele') console.log(raum({ assert })(`(() => {
@@ -53,3 +53,20 @@ if (teil !== 'spiele') console.log(raum({ assert })(`(() => {
     const w = hof(), q = fohl(w); ja(w, 'patin', q.id, 'hofA'); const start = w.tag; for (let i = 0; !q.schule.talent && i < 12; i++) { for (let k = 0; k < 2 && !q.schule.talent; k++) ja(w, 'schule', q.id, schulStufe(q), 'sanft', .9); if (!q.schule.talent) m(w, 'patenbrief', { ...b(), pid: q.id }); if (!q.schule.talent) nacht(w); } assert(w.tag - start + 1 < 8, 'Patin hilft nicht'); paare.push('mit Patin ' + (w.tag - start + 1) + ' Tage'); }
   return 'Regeln der Fohlenschule stimmen. Tage bei Güte 0/.3/.5/.7/1: ' + wege.join('/') + '\\n  ' + paare.join('\\n  ');
 })()`));
+
+// Die sechs Spiele ohne Bilder: Wer hinsieht, schafft sie gut. Wer nichts tut, wild tippt oder nur drückt, nicht.
+if (teil !== 'regeln') {
+  const q = fs.readFileSync(new URL('../build/3h-schule.js', import.meta.url), 'utf8').replace(/"use strict";/g, ''), spiele = new Function(`const klemm=(v,a=0,b=100)=>Math.max(a,Math.min(b,v)),glatt=(a,b,x)=>{const t=klemm((x-a)/(b-a),0,1);return t*t*(3-2*t)};${q.slice(0, q.indexOf('function miniSchule'))};return SCHULSPIELE`)();
+  /** Ein Mensch sieht alles mit Verzug: Er entscheidet nach dem, was vor zoegern Sekunden zu sehen war, wer träge ist, dazu noch ungleichmäßig. */
+  const KANN = [
+    s => [!s.mulmig && !s.scheut && s.weit > .95 && s.uhr % 1.7 < 1.3, 0], (s, m) => { const jetzt = s.kopf > .8 && !m.tipp; if (jetzt) m.tipp = true; if (s.kopf < .4) m.tipp = false; return [jetzt, 0]; }, s => [true, klemm(s.vf - 1 - (s.vor - .8) * 1.6, -1, 1)], s => [true, klemm(-s.q * 2.4, -1, 1)],
+    (s, m) => { if (m.bis > s.uhr) return [true, 0]; if (s.hoert && !m.lief) { m.lief = true; m.bis = s.uhr + (s.kurz ? .15 : .75); return [true, 0]; } if (!s.hoert) m.lief = false; return [false, 0]; }, s => [s.aus1, 0],
+  ], klemm = (v, a, b) => Math.max(a, Math.min(b, v));
+  const spiele1 = (K, art, saat, wer, zoegern) => { const s = new K(art, saat), m = { bis: 0 }, l = []; let n = 0; while (!s.aus && n++ < 3000) { l.push(wer(s, m)); const [h, x] = l[Math.max(0, l.length - 1 - Math.round(zoegern * 30 * (zoegern > .5 ? 1 + .55 * Math.sin(n * .043 + saat) : 1)))]; s.schritt(1 / 30, !!h, x); assert(Number.isFinite(s.guete) && s.guete >= 0 && s.guete <= 1); } assert(s.aus, 'endet nie'); return { g: s.guete, t: s.uhr, f: s.fehler }; };
+  const mittel = l => l.reduce((a, b) => a + b, 0) / l.length, namen = ['Vertrauen', 'Halfter', 'Führen', 'Hufe geben', 'Longe', 'Anreiten'], falsch = []; let mitte = 0;
+  for (const [i, K] of spiele.entries()) { const z = [];
+    for (const [n, wer, zoegern, von, bis] of [['kann es', KANN[i], .23, .78, 1], ['ist träge', KANN[i], .6, .25, 1], ['tut nichts', () => [false, 0], 0, 0, .4], ['drückt nur', () => [true, 1], 0, 0, .4], ['tippt wild', s => [Math.floor(s.uhr * 6) % 2 === 0, Math.sin(s.uhr * 9)], 0, 0, .4]]) for (const art of n === 'kann es' ? ['sanft', 'klar', 'frech'] : ['klar']) {
+      const l = Array.from({ length: 12 }, (_, k) => spiele1(K, art, k * 37 + 5, wer, zoegern)), g = mittel(l.map(x => x.g)), t = mittel(l.map(x => x.t)); z.push(`${n}${n === 'kann es' ? ' ' + art : ''} ${g.toFixed(2)} (${t.toFixed(0)} s)`); if (n === 'ist träge' && g < .9) mitte++; if (g < von || g > bis) falsch.push(`${namen[i]}, ${n} ${art}: Güte ${g.toFixed(2)}`); if (n === 'kann es' && (t < 18 || t > 40)) falsch.push(`${namen[i]}, ${art}: ${t.toFixed(0)} s`);
+    } console.log(namen[i].padEnd(11), z.join(', ')); }
+  assert(mitte >= 4, 'Zwischen gut und schlecht ist nichts'); assert.equal(falsch.length, 0, '\n' + falsch.join('\n')); console.log('Alle sechs Spiele lassen sich gut und schlecht spielen.');
+}
