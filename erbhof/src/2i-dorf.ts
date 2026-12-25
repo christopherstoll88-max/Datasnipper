@@ -365,7 +365,7 @@ class DorfWelt {
     this.ort = [kx, kz]; const w = this.werk; if (w) { const t0 = performance.now(), fa = FEIN, ja = JZ3, M = this.mass; let t = t0; JZ3 = this.jz; try { do { FEIN = this.fein; const v = performance.now(); if (w.next().done) { this.werk = null; break; } t = performance.now(); M.schritt = Math.max(M.schritt * .98, t - v); } while (t - t0 + M.schritt * .7 < ms); } finally { FEIN = fa; JZ3 = ja; } const d = performance.now() - t0; M.spitze = Math.max(M.spitze, d); M.summe += d; M.bilder++; if (!this.werk) this.wechsel(); }
     this.stand(); const F = this.da; if (!F) return;
     const p = F.proben[0]; if (p?.userData.da) { F.gr.remove(p); if (p instanceof THREE.InstancedMesh) p.dispose(); F.proben.shift(); } else if (p && !p.parent) F.gr.add(p);
-    if (F.fluegel) F.fluegel.rotation.z -= dt * .5; if (F.boden) { const u = (F.boden.material as THREE.Material).userData.werte; if (BODEN.tal) { u.uTal.value = BODEN.tal.bild; u.uTM.value = BODEN.tal.ort; } if (BODEN.feld) u.uFeld.value = BODEN.feld; }
+    if (alteMuehle) alteMuehle.visible = !F.fluegel; if (F.fluegel) F.fluegel.rotation.z -= dt * .5; if (F.boden) { const u = (F.boden.material as THREE.Material).userData.werte; if (BODEN.tal) { u.uTal.value = BODEN.tal.bild; u.uTM.value = BODEN.tal.ort; } if (BODEN.feld) u.uFeld.value = BODEN.feld; }
     F.katzen.forEach((k, i) => { k.f.visible = Math.hypot(k.f.position.x - kx, k.f.position.z - kz) < 26; if (!k.f.visible) return; k.f.rotation.set(0, k.blick, 0); k.f.position.y = k.y - .02; k.f.pose(i * .3, 0, i === 1 ? 0 : 1, zeit + i * 3); });
   }
   private offen = ''; private eigen: Lampe[] = []; private geduckt = new Map<THREE.InstancedMesh, { i: number; m: THREE.Matrix4; o: Ort; k: number }[]>();
