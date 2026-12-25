@@ -12,22 +12,25 @@ const zahlGL = (v: number) => v.toFixed(4), vecGL = (v: number[]) => `vec${v.len
 const HAARLICHT = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', 'vec3 specularBRDF=gAn>.5?strich(directLight.direction,geometryViewDir,geometryNormal):BRDF_GGX(directLight.direction,geometryViewDir,geometryNormal,material);');
 const muskelGLSL = () => RILLEN.map(([ax, ay, bx, by, b, t]) => { const dx = bx - ax, dy = by - ay; return `{vec2 e=r.xy-${vecGL([ax, ay])};float h=clamp(dot(e,${vecGL([dx / (dx * dx + dy * dy), dy / (dx * dx + dy * dy)])}),0.,1.);e-=${vecGL([dx, dy])}*h;h=2.*h-1.;h*=h;mk+=${zahlGL(t * 60)}*exp(-dot(e,e)*${zahlGL(1 / (b * b * 1.3))})*(1.-h*h);}`; }).join('');
 
+/** Winterdecke: Abstand zum Saum in der Grundform, über null liegt Stoff. Vorn läuft sie schräg vom Widerrist zur Brust, ein Gurt hält sie unter dem Bauch. */
+const DECKE_GLSL = `float deckeAb(vec3 r){float d=min(min(r.x+.8,.5-r.x+(1.5-r.y)*.32),r.y-.95-.05*smoothstep(.1,.45,r.x));float g=.024-abs(r.x+.02+(r.y-.8)*.35);return max(d,min(g,min(r.y-.6,.36-abs(r.z))));}`;
+const DECKENFARBEN = ['#7d2f2c', '#2c4a6e', '#3d5a40', '#6a3f5e', '#8a5a24', '#2f5f66'];
 function fellStoff(): THREE.MeshStandardMaterial {
-  const f = (v: number) => ({ value: v }), c = () => ({ value: new THREE.Color() }), u: FellWerte = { uFell: c(), uMaehne: c(), uHalfter: c(), uIris: c(), uHaut: c(), uBeine: { value: new THREE.Vector4() }, uKopf: f(0), uMuster: f(0), uPunkt: f(0), uDreck: f(0), uSaat: f(0), uWind: f(0), uLid: f(0), uNuester: f(0), uSchweiss: f(0), uGrau: f(0), uFlaum: f(0), uWinter: FELL_WINTER, uAuge: { value: new THREE.Vector3() }, uAugeA: { value: new THREE.Vector3(1, 0, 0) }, uSchwung: { value: new THREE.Vector3() }, uLot: { value: new THREE.Vector4() } };
+  const f = (v: number) => ({ value: v }), c = () => ({ value: new THREE.Color() }), u: FellWerte = { uFell: c(), uMaehne: c(), uHalfter: c(), uIris: c(), uHaut: c(), uBeine: { value: new THREE.Vector4() }, uKopf: f(0), uMuster: f(0), uPunkt: f(0), uDreck: f(0), uSaat: f(0), uWind: f(0), uLid: f(0), uNuester: f(0), uSchweiss: f(0), uGrau: f(0), uFlaum: f(0), uWinter: FELL_WINTER, uWDecke: { value: new THREE.Vector4() }, uAuge: { value: new THREE.Vector3() }, uAugeA: { value: new THREE.Vector3(1, 0, 0) }, uSchwung: { value: new THREE.Vector3() }, uLot: { value: new THREE.Vector4() } };
   const m = new THREE.MeshStandardMaterial({ roughness: .5, metalness: 0, side: THREE.DoubleSide }); m.userData.u = u;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); weltStoff(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 ur,art,haar;varying vec4 vArt,vHaar;varying vec3 vR;uniform float uWind,uLid,uNuester,uWinter;uniform vec3 uAuge,uAugeA,uSchwung;uniform vec4 uLot;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+      attribute vec4 ur,art,haar;varying vec4 vArt,vHaar;varying vec3 vR;uniform float uWind,uLid,uNuester,uWinter;uniform vec3 uAuge,uAugeA,uSchwung;uniform vec4 uLot,uWDecke;${DECKE_GLSL}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vArt=vec4(art.x,art.y/127.5,art.z/127.5,art.w/255.);vR=ur.xyz*2.5;vHaar=vec4(haar.xyz,haar.w*1.4);
       if(vArt.z>.001){float s=transformed.z<0.?-1.:1.,w=vArt.z*uLid,c=cos(w);vec3 q=vec3(transformed.xy,transformed.z*s)-uAuge;q=q*c+cross(uAugeA,q)*sin(w)+uAugeA*dot(uAugeA,q)*(1.-c);q+=uAuge;transformed=vec3(q.xy,q.z*s);}
-      if(art.x<.5){vec3 q=vec3(vR.xy,abs(vR.z))-${vecGL(NUESTER)};transformed+=objectNormal*(exp(-dot(q,q)*1100.)*uNuester*.011+uWinter*.009*smoothstep(.55,1.1,vR.y)*smoothstep(1.25,1.0,vR.x));}
+      if(art.x<.5){vec3 q=vec3(vR.xy,abs(vR.z))-${vecGL(NUESTER)};transformed+=objectNormal*(exp(-dot(q,q)*1100.)*uNuester*.011+uWinter*.009*smoothstep(.55,1.1,vR.y)*smoothstep(1.25,1.0,vR.x));if(uWDecke.w>.5)transformed+=objectNormal*.017*smoothstep(-.02,.03,deckeAb(vR));}
       transformed.y+=vArt.w/6.*(1.-uWinter);
       if(vHaar.w>.002){float th=0.,t=vHaar.y,l=vHaar.w,st=art.x>1.5&&art.x<11.5||art.x>13.5?.45:1.;for(int k=0;k<4;k++){float i=skinIndex[k];th+=skinWeight[k]*(i<.5?uLot.x:i<1.5?uLot.y:i<2.5?uLot.z:i<3.5||i>20.5?uLot.w:0.);}
         if(skinIndex.x>3.5&&skinIndex.x<6.5||art.x>11.5&&art.x<12.5)th=0.;float sn=sin(th),cs=cos(th);transformed.xy+=l*.75*vec2(-sn,1.-cs);
         vec3 w=uSchwung*min(1.,l*3.5);w+=vec3(cos(uWind*.8+vR.y*4.+vHaar.x*9.),0.,sin(uWind+vR.y*5.+vR.x*3.+vHaar.z*9.))*.018*min(1.,l*2.);w*=t*(.4+.6*t)*st;transformed+=vec3(w.x*cs+w.y*sn,w.y*cs-w.x*sn,w.z);}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vArt,vHaar;varying vec3 vR;uniform vec3 uFell,uMaehne,uHalfter,uIris,uHaut;uniform vec4 uBeine;uniform float uKopf,uMuster,uPunkt,uDreck,uSaat,uSchweiss,uGrau,uFlaum,uWinter;
+      varying vec4 vArt,vHaar;varying vec3 vR;uniform vec4 uWDecke;${DECKE_GLSL}uniform vec3 uFell,uMaehne,uHalfter,uIris,uHaut;uniform vec4 uBeine;uniform float uKopf,uMuster,uPunkt,uDreck,uSaat,uSchweiss,uGrau,uFlaum,uWinter;
       float gRau,gSchein,gHoch,gAn,gEx,gSpek;vec3 gT,gGl,gGl2,gLicht;${RAUSCH_GLSL}
       float quad(float x){return x*x;}
       vec3 strich(vec3 L,vec3 V,vec3 N){vec3 H=normalize(L+V);float a=dot(normalize(gT+N*.1),H),b=dot(normalize(gT-N*.16),H);return gGl*pow(max(0.,1.-a*a),gEx)+gGl2*pow(max(0.,1.-b*b),gEx*.22);}`)
@@ -62,6 +65,7 @@ function fellStoff(): THREE.MeshStandardMaterial {
         if(uDreck>.01){float f=fbm(r*6.+uSaat)+.18*smoothstep(1.1,.2,r.y),w=smoothstep(.68-uDreck*.3,.9-uDreck*.3,f+.08*(korn-.5))*(.75+.25*smoothstep(.35,.6,nse(r*60.))),st=uDreck*(.25+.35*smoothstep(1.2,1.6,r.y))*(.5+korn);c=mix(c,vec3(.36,.29,.21),st*.45);c=mix(c,vec3(.2,.135,.08)*(.75+korn*.6),w*.8);gRau=mix(gRau,.95,w);gSchein*=1.-w;gSpek*=1.-w;gGl*=(1.-w)*(1.-st*.8);gGl2*=(1.-w)*(1.-st*.6);}
         if(z>10.5&&z<11.5){float ra=smoothstep(.88,1.,vHaar.y);c=mix(c*(1.-.18*smoothstep(.2,.8,vHaar.y)),uHaut*.3,.1*uPunkt*smoothstep(.2,.6,vHaar.y)+.8*ra);c*=.8+.4*nse(r*120.);gGl*=.4;gGl2*=.4;gHoch=.0015*sin(vHaar.y*14.);}
         if(z>17.5&&!gl_FrontFacing){c=mix(c*.55,vec3(.24,.17,.15),.4)*(.55+.45*vHaar.y);float hb=smoothstep(.45,.7,nse(vec3(vHaar.x*60.,vHaar.y*7.,1.)));c=mix(c,uFell*.8+.05,hb*.5);gGl=gGl2=vec3(0.);gSpek=.1;gSchein=.2;}
+        if(uWDecke.w>.5&&z<.5){float d=deckeAb(r),w=max(fwidth(d),.002),an=smoothstep(-w,w,d);if(d>-.03){vec2 q=vec2(r.x+r.y*.9,r.x-r.y*.9)*9.;vec2 n=abs(fract(q)-.5);float na=smoothstep(.03,.1,min(n.x,n.y)),sa=1.-smoothstep(.026-w,.026+w,d),gu=step(r.y,.93);vec3 dc=mix(uWDecke.rgb*(.72+.28*na)*(.92+.16*nse(r*90.)),vec3(.62,.56,.45),max(sa,gu)*(1.-.75*gu));c=mix(c*mix(1.,.45,smoothstep(-.03,0.,d)),dc,an);gHoch=mix(gHoch,(na*.004)*smoothstep(.02,.004,fern),an);gRau=mix(gRau,.86,an);gSpek*=1.-.7*an;gGl*=1.-an;gGl2*=1.-an;gSchein*=1.-.6*an;}}
         c*=hell;
       }else if(z<1.5||z>11.5&&z<12.5||z>16.5&&z<17.5){
         float u=vHaar.x,t=vHaar.y,id=vHaar.z,l=vHaar.w,fu=fwidth(u),nah=smoothstep(.0035,.0012,fu),nah2=smoothstep(.0011,.0004,fu);vec3 g=vec3(id*37.+uSaat,0.,0.);u+=.004*sin(l*21.+id*30.)*t;

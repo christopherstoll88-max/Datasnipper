@@ -276,6 +276,8 @@ class PferdFigur extends THREE.Group {
   }
   /** Schweiß von 0 trocken bis 1 klatschnass: dunkle, glänzende Stellen an Hals, Schulter, Sattellage und Flanke. */
   schweiss(k: number) { (this.stoffe.userData.u as FellWerte).uSchweiss.value = klemm(k, 0, 1); }
+  /** Winterdecke auf dem Hof und der Weide, je Pferd in eigener Farbe. Unter dem Sattel und bei Fohlen bleibt sie weg. */
+  winterdecke(an: boolean) { const u = this.stoffe.userData.u as FellWerte, v = u.uWDecke.value as THREE.Vector4; if (!an) { v.w = 0; return; } const c = new THREE.Color(DECKENFARBEN[[...(this.bild.id || '')].reduce((n, z) => n + z.charCodeAt(0), 0) % DECKENFARBEN.length]); v.set(c.r, c.g, c.b, 1); }
   /** Punkt der Grundform auf dieses Pferd übertragen, in Pferdemaßen vor PFERD_MASS. */
   aufHaut(p: V3): V3 { const k = pferdForm.gewicht(...p).reduce((a, g) => a + (g[0] === 3 || g[0] > 20 ? g[1] : 0), 0); return this.netz.D(p[0], p[1], p[2], k); }
   /** Gibt Miene, Schwung und Lot des Haars an den Shader. */
