@@ -43,6 +43,8 @@ Die Küste liegt im selben Koordinatennetz wie das Tal, ab x = 500 (`KU`). `kOrt
 - `node werkzeug/tiefe.mjs`: findet Flächen, die zu dicht aufeinander liegen. `node werkzeug/spruenge.mjs`: findet Bilder, in denen beim Reiten plötzlich etwas auftaucht
 - Regeln: Laub und Halme über `alphaToCoverage` statt Punktraster, nichts dünner als ein Bildpunkt in seiner Sichtweite, Schattenkante ohne Zufallsmuster (`2a-form.ts`)
 
+Im Galopp messen (`WEG=.13`, dazu `ritt.gang=4,ritt.v=7.8` hinter dem Ort): Was dem Pferd ein Bild hinterherhinkt, fällt im Schritt nicht auf. Zahl hinter „im Takt“ beachten. Schatten entstehen deshalb in jedem Bild neu, ihr Raster steht fest und dreht sich nur in Schritten von einem Sechstelgrad mit der Sonne.
+
 ## Parcours
 
 Ein Parcours ist eine Liste aus Hindernissen mit Ort, Drehung (Schritte zu 15 Grad), Stufe und Farbe (`src/1l-parcours.ts`). Gewertet wird allein nach der Spur des Ritts, zehn Punkte je Sekunde und die Absprünge. Browser und Server rechnen mit `laufWerten` dasselbe, der Server prüft dazu die vergangene Zeit. `node werkzeug/parcours.mjs [nr] --schreib` erzeugt die zwölf Vorbilder neu.
