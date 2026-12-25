@@ -1,13 +1,13 @@
 // Das Dorf und seine Leute: Tagesablauf, Gespräche, kleine Gefallen. Ohne Grafik, läuft auch auf dem Server.
 // Die Texte stehen in 1k2-dorftexte.ts, die Plätze in der Welt in 4g-dorfleute.ts.
 
-type StubeId = 'gasthaus' | 'schule' | 'schmiede' | 'kirche' | 'bahnhof' | 'laden';
+type DorfStube = 'gasthaus' | 'schule' | 'schmiede' | 'kirche' | 'bahnhof' | 'laden';
 type DorfHaltung = 'steht' | 'sitzt' | 'winkt' | 'arbeitet' | 'tisch' | 'trinkt' | 'liest' | 'fegt' | 'traegt' | 'haemmert' | 'betet' | 'singt' | 'zeigt' | 'schreibt' | 'lehnt' | 'geht';
 /** ort: Stube, Platz im Freien (DORFPLAETZE) oder bei „daheim“ der Weg dorthin. platz: p1 bis p4 in der Stube, p1 ist der Arbeitsplatz des Hauses.
  *  Bei „weg“ ist ort das Ziel, von und nach nennen Anfang und Ende als „ort“ oder „ort:platz“, t läuft von 0 bis 1. */
 interface LeuteLage { art: 'platz' | 'stube' | 'weg' | 'daheim'; ort: string; platz?: string; haltung: DorfHaltung; satz: string[]; von?: string; nach?: string; t?: number }
 
-const STUBEN_NAME: Record<StubeId, string> = { gasthaus: 'Gasthaus', schule: 'Schule', schmiede: 'Schmiede', kirche: 'Kirche', bahnhof: 'Bahnhof', laden: 'Dorfladen' };
+const STUBEN_NAME: Record<DorfStube, string> = { gasthaus: 'Gasthaus', schule: 'Schule', schmiede: 'Schmiede', kirche: 'Kirche', bahnhof: 'Bahnhof', laden: 'Dorfladen' };
 /** Plätze im Freien, je einer für eine Person. */
 const DORFPLAETZE = {
   brunnen: 'am Brunnen', saeule: 'an der Litfaßsäule', bank1: 'auf der Bank am Gasthaus', bank2: 'auf der Bank am Laden', bank3: 'auf der Bank an der Schule', bank4: 'auf der Bank an der Post', bank5: 'auf der Bank am Markt', bank6: 'auf der Bank an der Dorfstraße',
@@ -48,7 +48,7 @@ const DORFPLAN: Record<string, Plan> = (() => {
 })();
 /** Alle zehn, in fester Reihenfolge. */
 const DORFLEUTE = Object.keys(DORFPLAN);
-const istStube = (o: string): o is StubeId => o in STUBEN_NAME, istPlatz = (o: string): o is DorfPlatz => o in DORFPLAETZE;
+const istStube = (o: string): o is DorfStube => o in STUBEN_NAME, istPlatz = (o: string): o is DorfPlatz => o in DORFPLAETZE;
 /** So lange braucht jemand von einem Ort zum nächsten, in Spielminuten. */
 const WEGZEIT = 12;
 type DorfZeit = 'morgen' | 'mittag' | 'nachmittag' | 'abend';
@@ -70,7 +70,7 @@ function dorfOrt(id: string, min: number, tag: number, jz: number, wetter: Wette
   return { art, ort, ...(platz ? { platz } : {}), haltung, satz };
 }
 /** Kurze Beschreibung für Listen: „im Gasthaus“, „am Brunnen“, „bei dir im Stall“. */
-function dorfWo(l: LeuteLage): string { return l.art === 'weg' ? 'unterwegs' : l.art === 'stube' ? ({ gasthaus: 'im Gasthaus', schule: 'in der Schule', schmiede: 'in der Schmiede', kirche: 'in der Kirche', bahnhof: 'im Bahnhof', laden: 'im Dorfladen' })[l.ort as StubeId] : l.art === 'platz' ? DORFPLAETZE[l.ort as DorfPlatz] : DAHEIM[l.ort] || 'daheim'; }
+function dorfWo(l: LeuteLage): string { return l.art === 'weg' ? 'unterwegs' : l.art === 'stube' ? ({ gasthaus: 'im Gasthaus', schule: 'in der Schule', schmiede: 'in der Schmiede', kirche: 'in der Kirche', bahnhof: 'im Bahnhof', laden: 'im Dorfladen' })[l.ort as DorfStube] : l.art === 'platz' ? DORFPLAETZE[l.ort as DorfPlatz] : DAHEIM[l.ort] || 'daheim'; }
 /** Wer die Leute aus der Geschichte schon kennt, trifft sie auch im Dorf. */
 const dorfBekannt = (s: Spielstand, id: string) => id in DORFPLAN && MENSCHEN[id].ab <= s.stufe;
 const dorfLage = (s: Spielstand, id: string, min = s.min): LeuteLage => dorfOrt(id, min, s.tag, jahreszeit(s), s.wetter);
