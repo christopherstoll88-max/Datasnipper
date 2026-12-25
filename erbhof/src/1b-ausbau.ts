@@ -90,7 +90,7 @@ const pferdGene = (p: Pferd): Gene => p.gene || gen(p.fell === '#4a3126' ? 2 : 0
 const pferdFarbe = (p: Pferd) => p.gene ? farbName(p.gene) : p.fell === '#4a3126' ? 'Brauner' : 'Fuchs';
 const linie = (p: Pferd) => pferdGene(p).m === 2;
 const istFohlen = (p: Pferd) => (p.fohlen || 0) > 0;
-const gr = (p: Pferd) => p.groesse * (1 - 0.045 * (p.fohlen || 0));
+const gr = (p: Pferd) => p.groesse * (1 - 0.045 * fohlenBild(p)); // wächst in fünf sichtbaren Größen
 const PNAMEN_W = ['Alva', 'Birka', 'Cosima', 'Dunja', 'Elfe', 'Fanny', 'Gloria', 'Hedda', 'Iris', 'Juna', 'Kira', 'Lotte', 'Malve', 'Nelke', 'Ophelia', 'Perle', 'Quitte', 'Runa', 'Saga', 'Tilda', 'Undine', 'Vesta', 'Wanda', 'Yara', 'Zilla', 'Amsel', 'Bella', 'Flocke', 'Goldi', 'Holly', 'Kiki', 'Luna', 'Mücke', 'Paula', 'Senta'];
 const PNAMEN_M = ['Askan', 'Baron', 'Caspar', 'Donner', 'Elmo', 'Falk', 'Graf', 'Hektor', 'Ikarus', 'Jasper', 'Konrad', 'Lord', 'Merlin', 'Nando', 'Oskar', 'Puck', 'Quintus', 'Ritter', 'Samson', 'Tarik', 'Urban', 'Viktor', 'Wotan', 'Xaver', 'Zeno', 'Anton', 'Bruno', 'Carlo', 'Fiete', 'Gustav', 'Hugo', 'Kasper', 'Leo', 'Pepe', 'Rocco'];
 const freierName = (s: Spielstand, w: boolean): string => { const l = w ? PNAMEN_W : PNAMEN_M, f = l.filter(n => ![...s.pferde, ...s.markt, ...s.angebote.map(a => a.pferd)].some(p => p.name === n)); return f.length ? waehle(f) : waehle(l) + ' II'; };
@@ -137,7 +137,7 @@ function fohlen(s: Spielstand, t: { stute: string; vater: Vater }): Pferd | null
   s.pferde.push(p); if (!s.zuchtbuch.includes(f)) s.zuchtbuch.push(f); zaehl(s, 'fohlen'); merkeZeichen(s, p); merkeRasse(s, p); if (g.m === 2) { zaehl(s, 'linie'); ruf(s, 15); } else ruf(s, 4); return p;
 }
 const verkaufsPreis = (p: Pferd) => Math.round(marktPreis(p) * (istFohlen(p) ? 0.55 : 0.8 + (p.siege || 0) * 0.08) * (linie(p) ? 2 : 1) / 10) * 10;
-function verkaufHindernis(s: Spielstand, p: Pferd) { return s.ritt?.p === p.id ? 'Ist unterwegs' : s.stufe < 2 ? 'Ab dem Reiterhof' : p.id === 'p1' || p.id === 'p2' ? 'Gehört zur Familie' : s.traechtig.some(t => t.stute === p.id) ? 'Tragend' : s.pferde.length < 3 ? 'Wird gebraucht' : null; }
+function verkaufHindernis(s: Spielstand, p: Pferd) { return s.ritt?.p === p.id ? 'Ist unterwegs' : s.stufe < 2 ? 'Ab dem Reiterhof' : p.id === 'p1' || p.id === 'p2' || p.id === s.winter?.p ? 'Gehört zur Familie' : s.traechtig.some(t => t.stute === p.id) ? 'Tragend' : s.pferde.length < 3 ? 'Wird gebraucht' : null; }
 
 // ---------------------------------------------------------------- Turniere
 
@@ -301,7 +301,7 @@ function ziele2(s: Spielstand): { k: string; text: string; ok: boolean; stand?: 
   if (s.stufe === 6) return [sz(6), fertigR('adelheid'), { k: 'blaetter', text: 'Acht Tagebuchblätter gefunden', ok: s.blaetter.length >= 8, stand: String(s.blaetter.length) }, { k: 'linie4', text: 'Vier Fohlen der Schlosslinie gezogen', ok: (s.stat.linie || 0) >= 4, stand: String(s.stat.linie || 0) }, an(600)];
   if (s.stufe === 7) return [sz(7), { k: 'welt', text: 'Eine Jahreszeit in der Grand-Prix-Serie auf dem Treppchen beendet', ok: (s.stat.podest_welt || 0) > 0 }, { k: 'meister', text: 'Ein Pferd mit sechs Lektionen', ok: meister >= 6, stand: String(meister) }, fertigR('wintergarten'), an(700)];
   if (s.stufe === 8) return [sz(8), { k: 'blaetter2', text: 'Alle zwölf Tagebuchblätter gefunden', ok: s.blaetter.length >= 12, stand: String(s.blaetter.length) }, { k: 'jubel', text: 'Das Jubiläum gefeiert', ok: (s.stat.fest_jubilaeum || 0) > 0 }, an(800)];
-  const u = umschlagStand(s).teil; return [{ k: 'umschlag', text: `Kapitel „${KAPITEL[9]}“ erlebt`, ok: u >= UMSCHLAG.length, stand: `${u} von ${UMSCHLAG.length}` }, { k: 'farben', text: 'Alle zehn Farben im Zuchtbuch', ok: s.zuchtbuch.length >= 10, stand: String(s.zuchtbuch.length) }, { k: 'sterne', text: '40 Sterne im Schloss', ok: schlossSterne(s) >= 40, stand: String(schlossSterne(s)) }, { k: 'pokale', text: 'Alle fünf Pokale gewonnen', ok: new Set(s.pokale.map(p => p.ebene)).size >= 5, stand: String(new Set(s.pokale.map(p => p.ebene)).size) }, { k: 'erfolge', text: `Alle ${ERFOLGE.length} Erfolge`, ok: s.erfolge.length >= ERFOLGE.length, stand: String(s.erfolge.length) }];
+  const u = umschlagStand(s).teil; return [{ k: 'umschlag', text: `Kapitel „${KAPITEL[9]}“ erlebt`, ok: u >= UMSCHLAG.length, stand: `${u} von ${UMSCHLAG.length}` }, ...winterZiel(s), { k: 'farben', text: 'Alle zehn Farben im Zuchtbuch', ok: s.zuchtbuch.length >= 10, stand: String(s.zuchtbuch.length) }, { k: 'sterne', text: '40 Sterne im Schloss', ok: schlossSterne(s) >= 40, stand: String(schlossSterne(s)) }, { k: 'pokale', text: 'Alle fünf Pokale gewonnen', ok: new Set(s.pokale.map(p => p.ebene)).size >= 5, stand: String(new Set(s.pokale.map(p => p.ebene)).size) }, { k: 'erfolge', text: `Alle ${ERFOLGE.length} Erfolge`, ok: s.erfolge.length >= ERFOLGE.length, stand: String(s.erfolge.length) }];
 }
 function aufstieg(s: Spielstand): boolean { if (s.stufe < 2 || s.stufe >= STUFE_ENDE || ziele2(s).some(z => !z.ok)) return false; s.stufe++; neueBewerber(s); return true; }
 const ALLEE_PREIS = 2000;
@@ -310,5 +310,5 @@ const ALLEE_PREIS = 2000;
 function ergaenze(s: Spielstand): Spielstand {
   const neu = { personal: [], bewerber: [], einsteller: [], schleifen: [], traechtig: [], raeume: [], zuchtbuch: [], projekte: [], aufgaben: [], punkte: 0, starts: 0, feste: {}, ergebnis: null, meldung: '', decke: '#f5f0e4', ...dauerNeu(s) };
   const sauber = (v: unknown): unknown => typeof v === 'string' ? v.replace(/[<>&"]/g, '') : Array.isArray(v) ? v.map(sauber) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, sauber(w)])) : v;
-  return dorfLaden(parcoursLaden(wesenLaden(rittLaden(nachruestung({ ...neu, ...(sauber(s) as Spielstand), figur: figurSauber(s.figur) })), !Array.isArray(s.zeug))));
+  return winterLaden(schuleLaden(dorfLaden(parcoursLaden(wesenLaden(rittLaden(nachruestung({ ...neu, ...(sauber(s) as Spielstand), figur: figurSauber(s.figur) })), !Array.isArray(s.zeug))))));
 }

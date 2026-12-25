@@ -251,7 +251,7 @@ class HofWelt {
 
 // ---------------------------------------------------------------- Porträts und Vorschaubilder
 
-const pferdBild = (p: Pferd | { fell: string; maehne: string; rasse?: string; name?: string; id?: string }): PferdBild => { const q = p as Pferd; return { fell: q.fell, maehne: q.maehne, blesse: !!q.blesse, socken: !!q.socken, halfter: q.halfter || '#6b1d3a', groesse: q.groesse ? gr(q) : 1, alter: q.alter, fohlen: q.fohlen, frisur: q.frisur, zeug: zeugAm(q, !!q.gesattelt), rasse: q.rasse, id: q.id || q.name, name: q.name, zeichen: (q as { zeichen?: Abzeichen }).zeichen }; };
+const pferdBild = (p: Pferd | { fell: string; maehne: string; rasse?: string; name?: string; id?: string }): PferdBild => { const q = p as Pferd; return { fell: q.fell, maehne: q.maehne, blesse: !!q.blesse, socken: !!q.socken, halfter: q.halfter || '#6b1d3a', groesse: q.groesse ? gr(q) : 1, alter: q.alter, fohlen: fohlenBild(q) || undefined, frisur: q.frisur, zeug: zeugAm(q, !!q.gesattelt), rasse: q.rasse, id: q.id || q.name, name: q.name, zeichen: (q as { zeichen?: Abzeichen }).zeichen }; };
 /** Dasselbe Pferd fertig zum Reiten, mit allem, was für es in der Sattelkammer hängt. */
 const reitBild = (p: Pferd): PferdBild => ({ ...pferdBild(p), zeug: zeugAm(p, true) });
 function motivPferd(p: PferdBild, w: number, h: number, art: 'kopf' | 'ganz' = 'kopf', frei = false): HTMLCanvasElement {

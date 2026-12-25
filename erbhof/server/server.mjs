@@ -4,7 +4,7 @@
 // Jeder Befehl eines Spielers läuft hier noch einmal durch dieselben Regeln wie im Browser. Es zählt das Ergebnis des Servers.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzipSync } from 'node:zlib'; import { DatabaseSync } from 'node:sqlite';
-import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, TUT_ENDE, wocheVon, RittUhr, lageSauber, inSicht, wegOk, pferdAussehen, parcoursSauber, parcoursFehler, parcoursSchwer, parcoursGleich } from './regeln.mjs';
+import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, TUT_ENDE, wocheVon, RittUhr, lageSauber, inSicht, wegOk, pferdAussehen, parcoursSauber, parcoursFehler, parcoursSchwer, parcoursGleich, istPatin, patenAngebot, patenbriefAus } from './regeln.mjs';
 
 const hier = path.dirname(fileURLToPath(import.meta.url)), PORT = +(process.env.PORT || 8080), DATEN = process.env.DATEN || path.join(hier, 'daten'), TESTSHOP = process.env.TESTSHOP === '1', VERTRAUE_PROXY = process.env.PROXY === '1', PRUEFTEMPO = +(process.env.PRUEFTEMPO || 1); // größer als 1 nur für automatische Tests
 fs.mkdirSync(DATEN, { recursive: true }); const db = new DatabaseSync(path.join(DATEN, 'erbhof.db'));
@@ -60,7 +60,10 @@ function wende(o, b) {
   const s = o.s, art = b[0];
   if (art === 'woche' && !(b[1] <= woche() && b[1] >= woche() - 1)) return false; // die Vorwoche gilt noch, falls das Paket um Mitternacht unterwegs war
   if (art === 'paket' && !TESTSHOP) return false; if (art === 'talziel') { const [t, n] = summen(); if (!(b[1] <= talErreicht(t, n))) return false; }
-  if (art === 'brief') { const p = b[1] && Q.postEin.get(String(b[1].id), o.id); if (!p) return false; const echt = { id: p.id, art: p.art, von: p.von, wert: p.wert, ...(p.angebot ? { angebot: p.angebot } : {}) }; Q.postWeg.run(p.id); fuehreAus(s, ['brief', echt]); return true; }
+  // Patenschaft: Der Dienst zählt nur, wenn der andere Hof diesen Hof wirklich zur Patin gemacht hat. Zu Hause kommt er als Post an.
+  if (art === 'patendienst') { const ziel = String(b[1]), p = ziel !== o.id && hole(ziel)?.s.pferde.find(q => q.id === b[2]); if (!p || !istPatin(p, o.id)) return false; const r = fuehreAus(s, b); if (!r.f) brief(ziel, s.name, 'patin', patenAngebot(o.id, b[2], b[3], b[4])); return true; }
+  if (art === 'patenbrief') { const p = b[1] && Q.postEin.get(String(b[1].id), o.id); if (p?.art !== 'patin') return false; Q.postWeg.run(p.id); fuehreAus(s, ['patenbrief', patenbriefAus(p)]); return true; }
+  if (art === 'brief') { const p = b[1] && Q.postEin.get(String(b[1].id), o.id); if (!p || p.art === 'patin') return false; const echt = { id: p.id, art: p.art, von: p.von, wert: p.wert, ...(p.angebot ? { angebot: p.angebot } : {}) }; Q.postWeg.run(p.id); fuehreAus(s, ['brief', echt]); return true; }
   if (art === 'zurueck' && verkauft.has(o.id + ':' + b[1])) return false;
   if (art === 'kaufe') {
     const id = String(b[1]?.id), [hof, ang] = id.split(':'); if (hof === o.id || Q.kauf.get(id)) return false; const v = hole(hof), a = v?.s.angebote.find(x => x.id === ang); if (!a || Q.kontoId.get(hof)?.gesperrt) return false;

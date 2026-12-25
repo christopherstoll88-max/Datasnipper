@@ -7,10 +7,10 @@ type DorfHaltung = 'steht' | 'sitzt' | 'winkt' | 'arbeitet' | 'tisch' | 'trinkt'
  *  Bei „weg“ ist ort das Ziel, von und nach nennen Anfang und Ende als „ort“ oder „ort:platz“, t läuft von 0 bis 1. */
 interface LeuteLage { art: 'platz' | 'stube' | 'weg' | 'daheim'; ort: string; platz?: string; haltung: DorfHaltung; satz: string[]; von?: string; nach?: string; t?: number }
 
-const STUBEN_NAME: Record<DorfStube, string> = { gasthaus: 'Gasthaus', schule: 'Schule', schmiede: 'Schmiede', kirche: 'Kirche', bahnhof: 'Bahnhof', laden: 'Dorfladen' };
+const STUBEN_NAME: Record<DorfStube, string> = { gasthaus: 'Gasthaus', schule: 'Schule', schmiede: 'Schmiede', kirche: 'Kirche', bahnhof: 'Bahnhof', laden: 'Bäckerei' };
 /** Plätze im Freien, je einer für eine Person. */
 const DORFPLAETZE = {
-  brunnen: 'am Brunnen', saeule: 'an der Litfaßsäule', bank1: 'auf der Bank am Gasthaus', bank2: 'auf der Bank am Laden', bank3: 'auf der Bank an der Schule', bank4: 'auf der Bank an der Post', bank5: 'auf der Bank am Markt', bank6: 'auf der Bank an der Dorfstraße',
+  brunnen: 'am Brunnen', saeule: 'an der Litfaßsäule', bank1: 'auf der Bank am Gasthaus', bank2: 'auf der Bank an der Bäckerei', bank3: 'auf der Bank an der Schule', bank4: 'auf der Bank an der Post', bank5: 'auf der Bank am Markt', bank6: 'auf der Bank an der Dorfstraße',
   stand1: 'am Blumenstand', stand2: 'am Käsestand', stand3: 'am Kuchenstand', schulhof: 'vor der Schule', kirchhof: 'vor der Kirche', schmiedetuer: 'vor der Schmiede', gasthoftuer: 'vor dem Gasthaus', anbinde1: 'am Anbindebalken', anbinde2: 'am Anbindebalken',
   trecker: 'am Trecker', dorfstrasse: 'an der Dorfstraße', buehne: 'an der Bühne', bahnsteig: 'am Gleis',
 } as const;
@@ -71,7 +71,7 @@ function dorfOrt(id: string, min: number, tag: number, jz: number, wetter: Wette
   return { art, ort, ...(platz ? { platz } : {}), haltung, satz };
 }
 /** Kurze Beschreibung für Listen: „im Gasthaus“, „am Brunnen“, „bei dir im Stall“. */
-function dorfWo(l: LeuteLage): string { return l.art === 'weg' ? 'unterwegs' : l.art === 'stube' ? ({ gasthaus: 'im Gasthaus', schule: 'in der Schule', schmiede: 'in der Schmiede', kirche: 'in der Kirche', bahnhof: 'im Bahnhof', laden: 'im Dorfladen' })[l.ort as DorfStube] : l.art === 'platz' ? DORFPLAETZE[l.ort as DorfPlatz] : DAHEIM[l.ort] || 'daheim'; }
+function dorfWo(l: LeuteLage): string { return l.art === 'weg' ? 'unterwegs' : l.art === 'stube' ? ({ gasthaus: 'im Gasthaus', schule: 'in der Schule', schmiede: 'in der Schmiede', kirche: 'in der Kirche', bahnhof: 'im Bahnhof', laden: 'in der Bäckerei' })[l.ort as DorfStube] : l.art === 'platz' ? DORFPLAETZE[l.ort as DorfPlatz] : DAHEIM[l.ort] || 'daheim'; }
 /** Wer die Leute aus der Geschichte schon kennt, trifft sie auch im Dorf. */
 const dorfBekannt = (s: Spielstand, id: string) => id in DORFPLAN && MENSCHEN[id].ab <= s.stufe;
 const dorfLage = (s: Spielstand, id: string, min = s.min): LeuteLage => dorfOrt(id, min, s.tag, jahreszeit(s), s.wetter);
