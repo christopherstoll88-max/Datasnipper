@@ -26,7 +26,7 @@ function laubwand(f: Form, b: number, h: number, dicht = 1, tief = .05): void {
 }
 /** Grüner Kasten von z0 bis z1: innen dunkel, vorn, hinten und oben Laub. */
 function laubkasten(f: Form, x: number, y: number, z0: number, z1: number, t: number, h: number, dicht = 1): void {
-  const b = z1 - z0, m = (z0 + z1) / 2, d = t / 2; f.kasten('laub', ['#4c6a2c', '#345022', '#55532a', '#36452f'][JZ3], x - d * .82, y, z0 + .02, t * .82, h * .93, b - .04, .4, 'nswoO');
+  const b = z1 - z0, m = (z0 + z1) / 2, d = t / 2; f.kasten('laub', ['#4c6a2c', '#345022', '#55532a', '#7c8872'][JZ3], x - d * .82, y, z0 + .02, t * .82, h * .93, b - .04, .4, 'nswoO');
   f.in(x + d * .8, y, m, Math.PI / 2, () => laubwand(f, b, h, dicht)); f.in(x - d * .8, y, m, -Math.PI / 2, () => laubwand(f, b, h, dicht)); f.in(x + d * .85, y + h * .9, m, Math.PI / 2, () => laubwand(f, b, t * .85, dicht * 1.15, .07), 1, [-Math.PI / 2, 0, 0]);
 }
 /** Eine Blüte: kleiner Kegel mit hellem Herz, im Winter ein roter Beerenzweig. */
