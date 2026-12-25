@@ -58,8 +58,8 @@ const KUESTENWEGE: Weg[] = (() => {
   ];
 })();
 /** Namen am Strand, von Westen nach Osten: bis zu welchem u sie gelten. */
-const KUESTENNAMEN: [number, string][] = [[88, 'Hafen von Möwenhörn'], [200, 'Badestrand'], [300, 'Buhnenstrand'], [372, 'Am Wrack'], [432, 'Prielmündung'], [590, 'Robbenwatt'], [700, 'Hohe Dünen'], [999, 'Leuchtturm']];
-function kuestenName(x: number, z: number): string { const u = x - KU, q = z - kLinie(x); if (Math.hypot(x - KSTATION[0], z - KSTATION[1]) < 13) return 'Bahnhof Möwenhörn'; if (Math.abs(u - PLATE.u) < PLATE.b && Math.abs(q - PLATE.q) < PLATE.t + 3) return 'Robbenplate'; return KUESTENNAMEN.find(n => u < n[0])![1]; }
+const KUESTENNAMEN: [number, string][] = [[88, 'Möwenhörn'], [200, 'Badestrand'], [300, 'Buhnenstrand'], [372, 'Am Wrack'], [432, 'Prielmündung'], [590, 'Robbenwatt'], [700, 'Hohe Dünen'], [999, 'Leuchtturm']];
+function kuestenName(x: number, z: number): string { const u = x - KU, q = z - kLinie(x); if (Math.hypot(x - KSTATION[0], z - KSTATION[1]) < 13) return 'Bahnhof'; if (Math.abs(u - PLATE.u) < PLATE.b && Math.abs(q - PLATE.q) < PLATE.t + 3) return 'Robbenplate'; return KUESTENNAMEN.find(n => u < n[0])![1]; }
 
 // ---------------------------------------------------------------- Kleinbahn ans Meer
 
@@ -103,7 +103,7 @@ const strandArten = (s: Spielstand): number => STRANDGUT.filter(g => s.strand?.d
 interface Kuestenmensch { id: string; name: string; x: number; z: number; blick: number; sagt: string[] }
 const KUESTENLEUTE: Kuestenmensch[] = [
   { id: 'wiebke', name: 'Wiebke', x: KU + 20.4, z: 13.4, blick: -.5, sagt: ['Moin. Pferd zählt als Beiboot.', 'Heute Schollen. Gestern auch.', 'Bei Ebbe liegt mein Kutter faul herum. Wie mein Mann.', 'Die Möwe da heißt Finanzamt.', 'Wer bei Flut rausreitet, kommt nass heim.'] },
-  { id: 'schaffnerin', name: 'Frau Harms', x: KSTEIG[0] - 4.4, z: KSTEIG[1] + 1.1, blick: -1.2, sagt: ['Der letzte Zug fährt um halb neun.', 'Pferde bitte in den hinteren Wagen.', 'Wir warten auf niemanden. Außer auf Herrn Tamm.', 'Ihr Pferd hat aus dem Fenster geschaut. Das dürfen sie.'] },
+  { id: 'schaffnerin', name: 'Frau Harms', x: KSTEIG[0] - 2.7, z: KSTEIG[1] - 3.4, blick: -1.2, sagt: ['Der letzte Zug fährt um halb neun.', 'Pferde bitte in den hinteren Wagen.', 'Wir warten auf niemanden. Außer auf Herrn Tamm.', 'Ihr Pferd hat aus dem Fenster geschaut. Das dürfen sie.'] },
   { id: 'fiete', name: 'Fiete', x: kOrt(138, 9)[0], z: kOrt(138, 9)[1], blick: 2.2, sagt: ['Mein Drachen war schon in Dänemark!', 'Darf das Pferd mal halten?', 'Ich darf bis zum Rettungsturm. Alleine.', 'Der Wind ist heute genau richtig!'] },
   { id: 'onno', name: 'Onno', x: TURM_ORT[0] - 4.2, z: TURM_ORT[1] - 2.6, blick: 2.6, sagt: ['Hundertsechzig Stufen. Oben gibt es Aussicht, unten Tee.', 'Ein Pferd war noch nie bei mir. Doch, einmal. Das war ein Esel.', 'Wenn die Robben gähnen, dreht der Wind.', 'Ich mache nachts das Licht an. Einer muss ja.'] },
 ];
