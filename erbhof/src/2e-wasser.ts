@@ -6,7 +6,13 @@ const WELTLICHT = {
   uLP: { value: Array.from({ length: LAMPEN_ZAHL }, () => new THREE.Vector4(0, -99, 0, 1)) }, uLF: { value: Array.from({ length: LAMPEN_ZAHL }, () => new THREE.Color(0, 0, 0)) }, uLN: { value: 0 },
   uSV: { value: new THREE.Vector3(0, 1, 0) }, uSN: { value: new THREE.Color() }, uDunst: { value: 0 }, uDunstA: { value: 5 }, uDunstF: { value: new THREE.Color() },
   uWK: { value: null as THREE.Texture | null }, uWZ: { value: new THREE.Vector2() }, uWS: { value: 0 },
+  /** Wind: Richtung x und z, Stärke mit Böen (Sturm über 1), zurückgelegter Weg. Geschrieben wird er in 2n-wind. */
+  uWind: { value: new THREE.Vector4(.92, .38, .2, 0) },
 };
+/** Derselbe Wert unter dem Namen des Wetters, damit ihn auch Stoffe finden, die nur WETTERWERT einbinden. */
+Object.assign(WETTERWERT, { uWind: WELTLICHT.uWind });
+/** boeBei: wie stark die Bö gerade an dieser Stelle drückt, 0 bis 1. Böen laufen mit dem Wind durchs Tal. windLokal: Windrichtung im Raum einer gedrehten Pflanze. */
+const WIND_GLSL = 'uniform vec4 uWind;float boeBei(vec2 p){float a=dot(p,uWind.xy)-uWind.w,b=dot(p,vec2(-uWind.y,uWind.x));return clamp((.5+.5*sin(a*.23+sin(b*.14+uWind.w*.02)*1.7))*(.62+.38*sin(a*.07+b*.05+2.))+.12*sin(a*.9+b*.4),0.,1.);}\n#ifdef USE_INSTANCING\nvec3 windLokal(){vec3 l=(vec4(uWind.x,0.,uWind.y,0.)*instanceMatrix).xyz;return l/max(length(l),.001);}\n#else\nvec3 windLokal(){return vec3(uWind.x,0.,uWind.y);}\n#endif\n';
 const WELT_GLSL = `uniform vec4 uLP[${LAMPEN_ZAHL}];uniform vec3 uLF[${LAMPEN_ZAHL}];uniform float uLN,uDunst,uDunstA;uniform vec3 uSV,uSN,uDunstF;uniform sampler2D uWK;uniform vec2 uWZ;uniform float uWS;`;
 /** Wolkenschatten: das Sonnenlicht wird schwächer, wo eine Wolke darüber zieht. */
 const SCHATTEN_GLSL = THREE.ShaderChunk.lights_fragment_begin.replace('IncidentLight directLight;', 'IncidentLight directLight;float wsch=1.;if(uWS>0.){vec2 wq=(cameraPosition+(-vViewPosition)*mat3(viewMatrix)).xz;wsch=1.-uWS*smoothstep(.5,.66,texture2D(uWK,wq*.0098+uWZ).a);}').split('getDirectionalLightInfo( directionalLight, directLight );').join('getDirectionalLightInfo( directionalLight, directLight );directLight.color*=wsch;');
@@ -16,7 +22,19 @@ const DUNST_GLSL = `#ifdef USE_FOG
  {vec3 wv=-vViewPosition;float wd=length(wv),wy=dot(viewMatrix[1].xyz,wv-viewMatrix[3].xyz),wf=smoothstep(fogNear,fogFar,vFogDepth);float du=uDunst*(1.-exp(-max(wd-uDunstA,0.)*.045))*exp(-max(wy+.3,0.)*.5);
  vec3 wc=mix(fogColor,uSN,pow(max(dot(wv/wd,uSV),0.),5.)*.55);gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,wc,wf),uDunstF,clamp(du,0.,.9));}
 #endif`;
-function weltStoff(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }): void {
+/** Fahnen: Ecken mit u ab 1000 (Vorderseite) oder 2000 (Rückseite) hängen am Mast, der Rest von u ist ihr Abstand davon. Bei Flaute hängen sie, im Wind stehen sie und schlagen. Siehe fahnenUv. */
+const FAHNEN_GLSL = `if(uv.x>=1000.){float se=uv.x>=2000.?-1.:1.,fd=mod(uv.x,1000.);vec3 fr=normalize(cross(vec3(0.,1.,0.),objectNormal))*se,ma=transformed-fr*fd,mw=(modelMatrix*vec4(ma.x,0.,ma.z,1.)).xyz,wl=normalize((vec4(uWind.x,0.,uWind.y,0.)*modelMatrix).xyz);float kr=uWind.z*(.55+.75*boeBei(mw.xz)),ha=mix(1.25,.05,smoothstep(.02,.55,kr)),ph=fd*8.-uZeit*(4.+7.*min(kr,1.5))+mw.x*3.;vec3 qu=cross(wl,vec3(0.,1.,0.));transformed=ma+wl*fd*cos(ha)-vec3(0.,fd*sin(ha),0.)+(qu*sin(ph)+vec3(0.,.35*sin(ph*.7+1.),0.))*fd*(.1+.1*min(kr,1.2));
+#ifndef FLAT_SHADED
+vNormal=normalize(normalMatrix*(qu*se+wl*cos(ph)*.7));
+#endif
+}
+#include <project_vertex>`;
+/** uv für ein Viereck einer Fahne, a und d am Mast im Abstand i, b und c im Abstand j. hinten für die Rückseite, deren Ecken andersherum laufen. */
+const fahnenUv = (i: number, j: number, hinten = false): number[] => hinten ? [2000 + j, 0, 2000 + i, 0, 2000 + i, 0, 2000 + j, 0] : [1000 + i, 0, 1000 + j, 0, 1000 + j, 0, 1000 + i, 0];
+/** Ein Stück Fahnentuch von beiden Seiten. a und d am Mast im Abstand i, b und c im Abstand j, das Tuch zeigt nach +x. */
+function tuch(f: Form, farbe: string, a: V3, b: V3, c: V3, d: V3, i: number, j: number): void { const n = (z: number): V3[] => [0, 1, 2, 3].map(() => [0, 0, z]); f.viereck('glatt', farbe, a, b, c, d, fahnenUv(i, j), [1, 1, 1, 1], n(1)); f.viereck('glatt', farbe, b, a, d, c, fahnenUv(i, j, true), [1, 1, 1, 1], n(-1)); }
+function weltStoff(s: { uniforms: Record<string, THREE.IUniform>; vertexShader?: string; fragmentShader: string }, fahnen = false): void {
+  if (fahnen && s.vertexShader) { s.uniforms.uZeit = WETTERWERT.uZeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uZeit;' + WIND_GLSL).replace('#include <project_vertex>', FAHNEN_GLSL); }
   Object.assign(s.uniforms, WELTLICHT); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WELT_GLSL).replace('#include <lights_fragment_begin>', SCHATTEN_GLSL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LAMPEN_GLSL).replace('#include <fog_fragment>', DUNST_GLSL);
 }
 
