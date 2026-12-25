@@ -31,7 +31,7 @@ class Spuren {
   /** Deckkraft: voll, im letzten Drittel der Dauer schwindend. */
   private kraft(o: number): number { const t = this.d[o + 5], a = (this.jetzt - t) / SPUR_DAUER[this.d[o + 6]]; return a < -.001 || a >= 1 ? 0 : 1 - glatt(.66, 1, a); }
   private merke(x: number, z: number, blick: number, b: number, l: number, tag: number, art: SpurArt) {
-    this.uhr(tag); const o = this.kopf * 7, d = this.d; d[o] = x; d[o + 1] = z; d[o + 2] = blick; d[o + 3] = b; d[o + 4] = l; d[o + 5] = tag; d[o + 6] = art; const alt = this.kopf < this.n; this.kopf = (this.kopf + 1) % SPUR_VORRAT; this.n = Math.min(SPUR_VORRAT, this.n + (alt ? 0 : 1));
+    if (tag >= this.jetzt || tag < this.jetzt - 1 || JZ3 !== this.jz) this.uhr(tag); /* Ältere Abdrücke vom selben Tag lassen die Uhr stehen */ const o = this.kopf * 7, d = this.d; d[o] = x; d[o + 1] = z; d[o + 2] = blick; d[o + 3] = b; d[o + 4] = l; d[o + 5] = tag; d[o + 6] = art; const alt = this.kopf < this.n; this.kopf = (this.kopf + 1) % SPUR_VORRAT; this.n = Math.min(SPUR_VORRAT, this.n + (alt ? 0 : 1));
     if (this.netz && Math.hypot(x - this.ort[0], z - this.ort[1]) < 40 && this.voll < this.netz.instanceMatrix.count) { this.leg(this.voll++, o); this.netz.count = this.voll; } }
   /** Ein Hufabdruck. groesse ist die Größe des Pferds, 1 ist ein Großpferd. */
   huf(x: number, z: number, blick: number, groesse: number, tag: number): void {
