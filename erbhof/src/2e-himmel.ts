@@ -26,7 +26,7 @@ const kuppelFS = () => `varying vec3 v;${HIMMEL_GLSL}${RAUSCH_GLSL}
  if(uNacht>.3){vec3 qs=d*170.,q=floor(qs);float r1=hsh(q),n=(uNacht-.3)*1.4*(1.-uWolken*.8);c+=vec3(.9,.95,1.)*step(.9962,r1)*smoothstep(.5,.12,length(qs-q-.5))*1.7*n*(.45+.55*sin(uT*2.+r1*900.))*smoothstep(.04,.2,h);float mi=dot(d,normalize(vec3(.5,.35,-.8)));c+=vec3(.16,.2,.36)*exp(-mi*mi*26.)*fbm(d*5.)*n*smoothstep(.05,.4,h);
   vec3 mo=normalize(vec3(-.62,.44,-.66));float md=dot(d,mo),mr=smoothstep(.99885,.99905,md);vec3 fl=vec3(1.,.97,.88)*(.95-.3*smoothstep(.45,.65,fbm(d*46.)));c=mix(c,fl*2.1,mr*n*1.02);c+=vec3(.5,.6,.95)*(pow(max(md,0.),420.)*.5+pow(max(md,0.),30.)*.14)*n;}
  // Wolkenfarben: beschienene Seite, Schattenseite
- vec3 hell=mix(mix(uUnten,vec3(1.03),.72),mix(uSF*1.12,uGlut*1.25,r*.42),.28+.55*r)*(1.-uNacht*.8)*mix(1.12,.8,uWolken*uWolken),dkl=mix(mix(uUnten,uOben,.42),vec3(.56,.4,.58),r*.45)*mix(.98,.66,uWolken)*(1.-uNacht*.35);
+ vec3 hell=mix(mix(uUnten,vec3(1.03),.72),mix(uSF*1.12,uGlut*1.25,r*.42),.28+.55*r)*(1.-uNacht*.8)*mix(1.12,.8,uWolken*uWolken);hell=mix(hell,uUnten*(1.18-.2*uNacht),smoothstep(.83,.95,uWolken)*.85);vec3 dkl=mix(mix(uUnten,uOben,.42),vec3(.56,.4,.58),r*.45)*mix(.98,.66,uWolken)*(1.-uNacht*.35);
  // Schleier hoch oben
  vec2 p=d.xz/(h+.26);float zi=texture2D(uWK,vec2(p.x*.05+p.y*.02,p.y*.19-p.x*.05)+uWZ*.35).b*texture2D(uWK,p*.03+.2).a,zw=smoothstep(.27,.62,zi)*smoothstep(.05,.3,h)*(1.-uWolken*.8)*(1.-uNacht*.75);c=mix(c,mix(hell,uGlut*1.15,r*.45*(1.-h)),zw*.5);
  // Haufenwolken über dem Tal
