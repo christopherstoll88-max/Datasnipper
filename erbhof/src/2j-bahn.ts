@@ -15,12 +15,12 @@ function bahnStand(min: number): BahnStand {
 
 // ---------------------------------------------------------------- Lok und Wagen
 
-/** Dampflok mit zwei Wagen, Fahrtrichtung +x. Drei Teile hintereinander, damit der Zug durch Kurven fahren kann. */
-function kleinbahn(): THREE.Group {
+/** Dampflok mit zwei Wagen, Fahrtrichtung +x. Drei Teile hintereinander, damit der Zug durch Kurven fahren kann. nur baut allein das Teil mit dieser Nummer. */
+function kleinbahn(nur = -1): THREE.Group {
   const g = new THREE.Group(), GR = '#2c5a46', MS = '#d8b04a', SW = '#24262b', RO = '#8a2434', CR = '#f0e4c4';
   const rad = (f: Form, x: number, r: number, sp = 6) => { for (const z of [-.22, .22]) f.in(x, r + .08, z, 0, () => { f.dreh('metall', '#8a8f94', 0, 0, 0, [[r * .8, -.016], [r + .012, -.016], [r + .012, .0], [r, .016], [r * .8, .016]], 14); f.dreh('metall', RO, 0, 0, 0, [[0, -.024], [r * .28, -.024], [r * .28, .024], [0, .024]], 8); for (let i = 0; i < sp; i++) { const a = i / sp * 6.2832 + x; f.latte('metall', RO, [Math.cos(a) * r * .2, 0, Math.sin(a) * r * .2], [Math.cos(a) * r * .84, 0, Math.sin(a) * r * .84], .022, .018); } }, 1, [Math.PI / 2, 0, 0]); };
   const liegt = (f: Form, x: number, y: number, tu: () => void) => f.in(x, y, 0, 0, tu, 1, [0, 0, -Math.PI / 2]), puffer = (f: Form, x: number, s: number) => { f.kasten('metall', RO, x - .02, .25, -.27, .04, .1, .54, 0); for (const z of [-.18, .18]) f.stab('metall', '#7c838a', [x, .3, z], [x + s * .07, .3, z], .022, 7); f.latte('metall', SW, [x, .27, 0], [x + s * .14, .27, 0], .03); };
-  const teil = (x: number, tu: (f: Form) => void) => { const f = new Form(); tu(f); const o = f.gruppe(); o.position.x = -x; g.add(o); };
+  const teil = (x: number, tu: (f: Form) => void) => { if (nur >= 0 && x !== ZUG_ABSTAND[nur]) return; const f = new Form(); tu(f); const o = f.gruppe(); o.position.x = -x; g.add(o); };
   teil(ZUG_ABSTAND[0], f => {
     f.kasten('metall', SW, -.98, .28, -.24, 1.9, .07, .48, 0); puffer(f, .94, 1); puffer(f, -.99, -1); for (const x of [-.12, .22, .56]) rad(f, x, .15); rad(f, -.68, .1, 5);
     for (const z of [-.262, .262]) { f.latte('metall', '#b9bec4', [-.12, .17, z], [.56, .17, z], .028, .012); f.latte('metall', '#b9bec4', [.22, .17, z], [.76, .24, z], .02, .012); f.stab('metall', SW, [.66, .26, z * .95], [.88, .26, z * .95], .06, 10); }
@@ -123,11 +123,12 @@ class BahnFahrt {
   /** min ist die Spielminute, auch in Sprüngen: Dazwischen läuft die Uhr weich weiter. (x, z) ist der Ort der Kamera. */
   schritt(min: number, dt: number, x: number, z: number): void {
     this.uhr = Math.abs(min - this.uhr) > 6 ? min : this.uhr + dt * Math.max(0, 1.6 + (min + .8 - this.uhr) * .6); const b = this.stand = bahnStand(this.uhr), da = b.da && Math.hypot(b.wagen[0].x - x, b.wagen[0].z - z) < 95; if (da !== this.da) { this.da = da; if (this.zug) this.zug.visible = da; for (const d of this.dampf) d.visible = false; } if (!da) return;
-    if (!this.zug) { const f = FEIN; FEIN = buehne.q.fein; try { this.zug = kleinbahn(); } finally { FEIN = f; } this.sz.add(this.zug); const n = buehne.guete === 'niedrig' ? 9 : 20; for (let i = 0; i < n; i++) { const d = new THREE.Sprite(new THREE.SpriteMaterial({ map: dampfBild ||= dampfMalen(), transparent: true, depthWrite: false })); d.renderOrder = 60; d.visible = false; this.dampf.push(d); this.sz.add(d); } }
+    if (this.zug && this.zug.children.length < ZUG_ABSTAND.length) this.teil(); if (!this.zug) { this.zug = new THREE.Group(); this.teil(); this.sz.add(this.zug); const n = buehne.guete === 'niedrig' ? 9 : 20; for (let i = 0; i < n; i++) { const d = new THREE.Sprite(new THREE.SpriteMaterial({ map: dampfBild ||= dampfMalen(), transparent: true, depthWrite: false })); d.renderOrder = 60; d.visible = false; this.dampf.push(d); this.sz.add(d); } }
     this.zug.children.forEach((o, i) => { const w = b.wagen[i]; o.position.set(w.x, w.y, w.z); o.rotation.set(0, w.blick, w.neigung, 'YZX'); });
     // Jede Wolke entsteht zu einer festen Minute und steigt von dort auf, wo die Esse damals war
     const n = this.dampf.length, T = n > 9 ? .26 : .5, hell = 1 - WELTLICHT.uLN.value * .62; this.dampf.forEach((d, i) => { const k = Math.floor(this.uhr / T) - i, t = k * T, alt = (this.uhr - t) / (n * T), q = bahnStand(t); d.visible = q.da && alt < 1 && (q.dampf > .3 || k % 3 === 0); if (!d.visible) return; const w = rausch(k * 3.1); d.position.set(q.esse[0] + alt * (.5 + w * .5), q.esse[1] + .06 + alt * (1.3 + w * .5), q.esse[2] + alt * .3); d.scale.setScalar((.3 + alt * 1.25 * (.7 + w * .5)) * (.5 + q.dampf * .55)); const m = d.material; m.rotation = w * 6 + alt; m.opacity = Math.min(1, alt * 9) * (1 - alt) ** 1.3 * (.25 + q.dampf * .6); m.color.setRGB(hell, hell, hell * 1.03); });
   }
+  private teil(): void { const f = FEIN; FEIN = buehne.q.fein; try { this.zug!.add(...kleinbahn(this.zug!.children.length).children); } finally { FEIN = f; } }
   weg(): void { if (this.zug) { this.sz.remove(this.zug); leere(this.zug); this.zug = null; } for (const d of this.dampf) { this.sz.remove(d); d.material.dispose(); } this.dampf = []; this.da = false; }
 }
 function dampfMalen(): THREE.CanvasTexture { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 13 : 0, x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r, v = g.createRadialGradient(x, y, 0, x, y, 17); v.addColorStop(0, 'rgba(255,255,255,.5)'); v.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = v; g.fillRect(0, 0, 64, 64); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
