@@ -1,7 +1,7 @@
 // Die Küste als Landschaft: Höhen, Sand, Meer und Dünen. Lage und Gezeiten stehen in 1o2-kueste.ts, Bauten in 2o2, Tiere in 2o3.
 
 /** Wasserspiegel, bis wohin der Sand noch feucht ist und wo zuletzt Hochwasser stand. Geschrieben je Bild aus der Spieluhr. */
-const SEE = { y: -.5, feucht: -.3, saum: .05, sturm: 0 };
+const SEE = { y: -.5, feucht: -.3, saum: .05, sturm: 0, min: 720, wetter: 'sonne' as Wetter3 };
 const kWolken = merkWolken(9), kHuegel = merkWolken(14), KKLINIE = new Map<number, number>();
 /** kLinie mit Gedächtnis: Das Gelände fragt dasselbe x für viele z. */
 let klX = NaN, klZ = 0; const kLin = (x: number): number => x === klX ? klZ : (klX = x, klZ = kLinie(x));
@@ -58,16 +58,18 @@ function kBewuchs(x: number, z: number): [number, number] {
 const SEE_TIEF = (x: number, z: number): boolean => { const q = z - kLin(x); return q < 66 && Math.abs(x - prielX(q)) < 5.4; };
 class Kuestenkarte implements TeppichKarte {
   mx = KU + 384; mz = 6; gx = 896; gz = 224; farbe: THREE.DataTexture; hoehen: THREE.DataTexture; fertig = false; private A: number; private B: number;
-  constructor(grob: boolean) { [this.A, this.B] = grob ? [640, 160] : [1024, 256]; this.farbe = new THREE.DataTexture(new Uint8Array(this.A * this.B * 4), this.A, this.B); this.farbe.colorSpace = THREE.SRGBColorSpace; this.hoehen = new THREE.DataTexture(new Uint16Array(this.A * this.B * 4), this.A, this.B, THREE.RGBAFormat, THREE.HalfFloatType); for (const t of [this.farbe, this.hoehen]) t.magFilter = t.minFilter = THREE.LinearFilter; }
+  constructor(grob: boolean) { [this.A, this.B] = grob ? [640, 160] : [1024, 256]; this.farbe = new THREE.DataTexture(new Uint8Array(this.A * this.B * 4), this.A, this.B); this.farbe.colorSpace = THREE.SRGBColorSpace; this.hoehen = new THREE.DataTexture(new Uint16Array(this.A * this.B * 4), this.A, this.B, THREE.RGBAFormat, THREE.HalfFloatType); const wiese = new THREE.DataTexture(new Uint8Array(this.A * this.B * 4), this.A, this.B); wiese.colorSpace = THREE.SRGBColorSpace; for (const t of [this.farbe, this.hoehen, wiese]) t.magFilter = t.minFilter = THREE.LinearFilter; this.gras = { mx: this.mx, mz: this.mz, gx: this.gx, gz: this.gz, farbe: wiese, hoehen: this.hoehen }; }
   *rechne(): Generator<void> {
-    const { A, B, mx, mz, gx, gz } = this, H = THREE.DataUtils.toHalfFloat, h = new Float32Array(A * B), d = this.hoehen.image.data as unknown as Uint16Array, f = this.farbe.image.data as unknown as Uint8Array, ex = gx / A, ez = gz / B, X = (i: number) => mx + ((i + .5) / A - .5) * gx, Z = (j: number) => mz + ((j + .5) / B - .5) * gz;
+    const { A, B, mx, mz, gx, gz } = this, H = THREE.DataUtils.toHalfFloat, h = new Float32Array(A * B), d = this.hoehen.image.data as unknown as Uint16Array, gr = this.gras.farbe.image.data as unknown as Uint8Array, f = this.farbe.image.data as unknown as Uint8Array, ex = gx / A, ez = gz / B, X = (i: number) => mx + ((i + .5) / A - .5) * gx, Z = (j: number) => mz + ((j + .5) / B - .5) * gz;
     for (let i = 0; i < A; i++) { const x = X(i); for (let j = 0; j < B; j++) h[j * A + i] = kHoehe(x, Z(j)); if (i % 8 === 7) yield; }
     // Strandhafer blaugrün mit Stroh, Marschwiese satter
     const halm = [[142, 158, 108], [150, 164, 104], [178, 166, 104], [176, 170, 128]][JZ3], stroh = [198, 184, 128], wiese = [[122, 158, 74], [126, 156, 76], [146, 150, 78], [146, 156, 108]][JZ3];
-    for (let i = 0; i < A; i++) { const x = X(i); for (let j = 0; j < B; j++) { const o = j * A + i, k = o * 4, a = i ? o - 1 : o, b = i < A - 1 ? o + 1 : o, e = j ? o - A : o, c = j < B - 1 ? o + A : o; d[k] = H(h[o]); d[k + 1] = H((h[a] - h[b]) / (2 * ex)); d[k + 2] = H((h[e] - h[c]) / (2 * ez)); const z = Z(j), [w, wi] = kBewuchs(x, z), n = kWolken(x * .16 + 40, z * .16); d[k + 3] = H(wi); for (let r = 0; r < 3; r++) f[k + r] = klemm(misch(misch(halm[r], stroh[r], klemm(n * 1.5 - .35, 0, 1)), wiese[r] * (.8 + .4 * n), wi), 0, 255); f[k + 3] = klemm(w, 0, 1) * 255; } if (i % 16 === 15) yield; }
-    this.farbe.needsUpdate = this.hoehen.needsUpdate = true; this.fertig = true;
+    for (let i = 0; i < A; i++) { const x = X(i); for (let j = 0; j < B; j++) { const o = j * A + i, k = o * 4, a = i ? o - 1 : o, b = i < A - 1 ? o + 1 : o, e = j ? o - A : o, c = j < B - 1 ? o + A : o; d[k] = H(h[o]); d[k + 1] = H((h[a] - h[b]) / (2 * ex)); d[k + 2] = H((h[e] - h[c]) / (2 * ez)); const z = Z(j), [w, wi] = kBewuchs(x, z), n = kWolken(x * .16 + 40, z * .16); d[k + 3] = H(wi); for (let r = 0; r < 3; r++) f[k + r] = klemm(misch(misch(halm[r], stroh[r], klemm(n * 1.5 - .35, 0, 1)), wiese[r] * (.8 + .4 * n), wi), 0, 255); f[k + 3] = klemm(w, 0, 1) * 255; const q = z - kLin(x); for (let r = 0; r < 3; r++) gr[k + r] = wiese[r] * (.8 + .4 * n); gr[k + 3] = klemm(w * wi, 0, 1) * (1 - .4 * weich(64, 70, q) * weich(100, 94, q)) * 255; } if (i % 16 === 15) yield; }
+    this.farbe.needsUpdate = this.hoehen.needsUpdate = this.gras.farbe.needsUpdate = true; this.fertig = true;
   }
-  weg() { this.farbe.dispose(); this.hoehen.dispose(); }
+  /** Dieselbe Karte nur mit der Marschwiese, für die Grasteppiche. Auf dem Deich ist das Gras kurz, dort weiden die Schafe. */
+  gras!: TeppichKarte;
+  weg() { this.farbe.dispose(); this.hoehen.dispose(); this.gras.farbe.dispose(); }
 }
 
 // ---------------------------------------------------------------- Wellen, gemeinsam für Sand, Meer und Gischt
@@ -165,21 +167,29 @@ class Meer {
 
 /** Alles, was nur an der Küste steht. Es entsteht erst, wenn jemand hinfährt, und bleibt danach liegen. */
 class KuestenWelt {
-  gruppe = new THREE.Group(); fertig = false; karte: Kuestenkarte; land: Gelaende; meer: Meer; halme: Teppich[]; lampen: Lampe[] = []; kamine: V3[] = []; lauf: Generator<void> | null = null; private jz = JZ3;
+  gruppe = new THREE.Group(); fertig = false; karte: Kuestenkarte; land: Gelaende; meer: Meer; /** Was in diesem Bild an Halmen gezeichnet wird: Marschgras, Strandhafer oder beides */ halme: Pick<Teppich, 'netz' | 'voll' | 'stelle' | 'weg'>[]; private gras: Teppich[]; private hafer: Strandhafer[]; lampen: Lampe[] = []; kamine: V3[] = []; lauf: Generator<void> | null = null; tiere: KuestenTiere; private jz = JZ3; private zeit = -1; private reiter: [number, number] | null = null;
   constructor(public g: Guete) {
     const q = GUETEN[g]; this.karte = new Kuestenkarte(g === 'niedrig'); SEE_U.uKK.value = this.karte.farbe; SEE_U.uKH.value = this.karte.hoehen; this.land = new Gelaende(q, g, null as unknown as BodenWerte, KUESTENLAND); this.meer = new Meer(g);
-    this.halme = q.teppiche.map((t, i) => new Teppich(this.karte, { ...t, n: Math.round(t.n * (i ? .9 : .8)), feld: t.feld * (i ? 1 : 1.15), breit: t.breit * 1.1, hoch: i ? .62 : .54 })); this.gruppe.add(this.land.gruppe, this.meer.netz, ...this.halme.map(t => t.netz));
+    this.gras = q.teppiche.map((t, i) => new Teppich(this.karte.gras, { ...t, n: Math.round(t.n * (i ? .8 : 1.05)), feld: t.feld * (i ? 1 : 1.05), breit: t.breit * (i ? .8 : .62), hoch: i ? .34 : .29 })); this.hafer = [new Strandhafer(this.karte, g, false), new Strandhafer(this.karte, g, true)]; this.halme = [...this.gras, ...this.hafer];
+    this.tiere = new KuestenTiere(g); this.gruppe.add(this.land.gruppe, this.meer.netz, ...this.halme.map(t => t.netz), this.tiere.gruppe);
   }
   passt(g: Guete) { return this.g === g && this.jz === JZ3; }
   /** Rechnet die Region fertig. Läuft in Häppchen, während der Zug fährt. */
-  *rechne(): Generator<void> { yield* this.karte.rechne(); this.fertig = true; }
-  /** Rückt Meer und Halme unter die Kamera. vx, vz ist die Blickrichtung. */
-  stelle(px: number, pz: number, vx: number, vz: number, jz: number, durch: THREE.Color) { this.meer.stelle(px + vx * 6, pz + vz * 6); this.halme.forEach((t, i) => { const a = i ? 30 : 9.4; t.stelle(px + vx * a, pz + vz * a, this.karte, jz, durch, buehne.dicht, 8); }); }
-  weg() { this.land.leeren(); this.meer.weg(); for (const t of this.halme) t.weg(); this.karte.weg(); this.gruppe.parent?.remove(this.gruppe); }
+  *rechne(): Generator<void> { yield* this.karte.rechne(); yield* this.tiere.rechne(); this.fertig = true; }
+  /** Rückt Meer und Halme unter die Kamera und bewegt die Tiere. vx, vz ist die Blickrichtung. um: genaue Lage für die Tiere. Fehlt sie, kommt sie aus dem, was ohnehin je Bild geschrieben wird. */
+  stelle(px: number, pz: number, vx: number, vz: number, jz: number, durch: THREE.Color, um?: { cam: THREE.Vector3; reiter: Reiter | null; min: number; wetter: Wetter3 }) {
+    this.meer.stelle(px + vx * 6, pz + vz * 6); const u = px - KU, q = pz - kLin(px); this.halme = [];
+    for (const l of [this.gras, this.hafer]) l.forEach((t, i) => { const a = i ? 30 : 9.4, r = i ? 46 : 15, h = l === this.hafer, an = h ? q + vz * a > 10 - r && q + vz * a < 68 + r && u + vx * a > 68 - r && u + vx * a < 742 + r : q + vz * a > 64 - r || u + vx * a < 78 + r || u + vx * a > 732 - r; t.netz.visible = an; if (!an) return; this.halme.push(t); t.stelle(px + vx * a, pz + vz * a, h ? this.karte : this.karte.gras, jz, durch, buehne.dicht, 8); });
+    const t = WETTERWERT.uZeit.value, dt = this.zeit < 0 ? 0 : klemm(t - this.zeit, 0, .1), o = SICHTFREI.uRitt.value, a = this.reiter; this.zeit = t; let r: Reiter | null = um ? um.reiter : null; if (!um && o.w > 0) { r = { x: o.x, y: o.y - .85, z: o.z, v: a && dt ? Math.min(8, Math.hypot(o.x - a[0], o.z - a[1]) / dt) : 0 }; this.reiter = [o.x, o.z]; }
+    this.tiere.blick = [vx, vz]; this.tiere.stelle(um ? um.cam : this.auge.set(px, r ? r.y + 1.9 : kHoehe(px, pz) + 1.9, pz), r, t, dt, um ? um.min : SEE.min, um ? um.wetter : SEE.wetter);
+  }
+  private auge = new THREE.Vector3();
+  weg() { this.land.leeren(); this.meer.weg(); this.tiere.weg(); for (const t of [...this.gras, ...this.hafer]) t.weg(); this.karte.weg(); this.gruppe.parent?.remove(this.gruppe); }
 }
 
 /** Stellt das Meer auf die Spieluhr. dt 0 springt, sonst gleitet der Spiegel. */
 function seeStelle(s: { tag: number; min: number; wetter: string }, dt: number): void {
+  SEE.min = s.min; SEE.wetter = s.wetter as Wetter3;
   const y = wasserstand(s), k = dt ? 1 - Math.exp(-dt * .8) : 1; SEE.y += (y - SEE.y) * k; let f = SEE.y; for (let i = 1; i < 16; i++) f = Math.max(f, tideHoehe(s.tag, s.min - i * 30, s.wetter) - i * .027); SEE.feucht += (f + .05 - SEE.feucht) * k; SEE.saum = tideHoehe(0, flutNr(s.tag, s.min) * TIDE - 95) + .06;
   SEE.sturm += ((s.wetter === 'gewitter' ? 1 : s.wetter === 'regen' ? .5 : s.wetter === 'wolken' ? .18 : 0) - SEE.sturm) * k; SEE_U.uSee.value.set(SEE.y, SEE.feucht, SEE.saum, SEE.sturm); SEE_U.uFlach.value = glatt(-.75, -1.1, SEE.y);
 }
