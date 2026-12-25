@@ -164,19 +164,21 @@ function buegelOrt(p: PferdFigur): V3 {
 function sitzPose(f: MenschFigur, o: SitzLage, zeit: number, dt = klemm(zeit - f.leben.t, 0, .1)) {
   f.rotation.set(0, 0, 0); f.position.set(0, -.065 - .835 * f.mass * f.scale.y, 0); if (f.leben.haltung !== 'reitet') { f.leben.haltung = 'reitet'; f.leben.alt = null; nimm(f); } sitzKern(f, o, zeit, dt); mimik(f, zeit);
 }
+/** Um so viel eines Taktes später hebt sich der Rücken des Pferdes, gemessen an der Bewegung der Reiterin. */
+const SITZ_TAKT: Partial<Record<Gang, number>> = { schritt: .109, trab: .276, galopp: .126, renn: .063 };
 const SITZ_ART: Partial<Record<Gang, { lehn: number; hub: number; zur: number; auf: number; aus: number; gal: number; renn: number; vor: number; hoch: number; tempo: number }>> = {
   steht: { lehn: .02, hub: 0, zur: 0, auf: 0, aus: 0, gal: 0, renn: 0, vor: 0, hoch: 0, tempo: 0 }, schritt: { lehn: .03, hub: 0, zur: 0, auf: 0, aus: 0, gal: 0, renn: 0, vor: 0, hoch: 0, tempo: .15 },
   trab: { lehn: .15, hub: .012, zur: 0, auf: 1, aus: 0, gal: 0, renn: 0, vor: .01, hoch: .01, tempo: .4 }, galopp: { lehn: .1, hub: .012, zur: .01, auf: 0, aus: 0, gal: 1, renn: 0, vor: .03, hoch: .01, tempo: .75 }, renn: { lehn: .92, hub: .07, zur: .125, auf: 0, aus: 0, gal: .45, renn: 1, vor: .13, hoch: -.01, tempo: 1.15 }, sprung: { lehn: .6, hub: .1, zur: .06, auf: 0, aus: 0, gal: 0, renn: 1, vor: .16, hoch: .02, tempo: .8 },
 };
 function sitzKern(f: MenschFigur, o: SitzLage, zeit: number, dt: number) {
-  const L = f.leben, k = f.knochen, W = Math.PI * 2, ph = o.phase - Math.floor(o.phase), art = SITZ_ART[o.gang] || (['toelt', 'piaffe', 'passage', 'spanisch', 'rueck'] as string[]).includes(o.gang) && SITZ_ART.schritt || SITZ_ART.steht!, neu = !L.sitz, neig = o.neigung || 0;
+  const L = f.leben, k = f.knochen, W = Math.PI * 2, takt = o.phase + (SITZ_TAKT[o.gang] || 0), ph = takt - Math.floor(takt), art = SITZ_ART[o.gang] || (['toelt', 'piaffe', 'passage', 'spanisch', 'rueck'] as string[]).includes(o.gang) && SITZ_ART.schritt || SITZ_ART.steht!, neu = !L.sitz, neig = o.neigung || 0;
   const S = L.sitz ||= { ...art, hand: 1, warte: 0, off: 0, will: 0, mx: 0, my: 0, mz: 0, frisch: true, seit: 0 }, q = neu ? 1 : 1 - Math.exp(-dt * 8), aussitzen = o.gang === 'trab' && o.leicht === false || ['piaffe', 'passage'].includes(o.gang), zu = (a: keyof typeof art, z: number) => { S[a] += (z - S[a]) * q; };
   // Sprung: beim Abdruck in die Hüfte knicken, über dem Hindernis ganz im leichten Sitz, bei der Landung wieder aufrichten
   let lehn = art.lehn, hub = art.hub, zur = art.zur, vor = art.vor, hoch = art.hoch; if (o.gang === 'sprung') { const t = klemm(o.sprungT ?? .5, 0, 1), m = glatt(0, .3, t) * glatt(.98, .6, t); lehn = misch(.2, 1.05, m); hub = misch(.045, .09, m); zur = misch(.03, .14, m); vor = misch(.05, .2, m); hoch = misch(0, .05, m); }
   zu('lehn', aussitzen ? -.02 : lehn); zu('hub', aussitzen ? 0 : hub); zu('zur', zur); zu('auf', aussitzen ? 0 : art.auf); zu('aus', aussitzen ? 1 : 0); zu('gal', art.gal); zu('renn', art.renn); zu('vor', vor); zu('hoch', hoch); zu('tempo', art.tempo);
   // Leichttraben auf dem richtigen Fuß: aufstehen, wenn das äußere Vorderbein vorgeht. Beim Handwechsel einmal sitzen bleiben.
   const kurve = o.hand || (Math.abs(neig) > .035 ? Math.sign(neig) : S.hand); if (kurve !== S.hand) { S.warte += dt; if (S.warte > .9 || neu) { S.hand = kurve; S.warte = 0; } } else S.warte = 0;
-  const ziel = S.hand > 0 ? .5 : 0, hebe = (a: number) => .5 - .5 * Math.cos(W * (ph - .2 - a)); let steh = hebe(S.off); if (S.off !== ziel) { if (S.will === 0 && steh < .04) S.will = 1; if (S.will) { steh = 0; if (hebe(ziel) < .04) { S.off = ziel; S.will = 0; } } } if (neu) { S.off = ziel; steh = hebe(ziel); }
+  const ziel = S.hand > 0 ? .5 : 0, hebe = (a: number) => .5 - .5 * Math.cos(W * (o.phase - .05 - a)); let steh = hebe(S.off); if (S.off !== ziel) { if (S.will === 0 && steh < .04) S.will = 1; if (S.will) { steh = 0; if (hebe(ziel) < .04) { S.off = ziel; S.will = 0; } } } if (neu) { S.off = ziel; steh = hebe(ziel); }
   steh = Math.pow(steh, .85) * S.auf;
   // Rumpf des Pferdes: gemeinsame Neigung aus Gang, Absprung und Hang
   const pf = o.pferd, nick = pf ? k0Nick(pf) : 0, hang = pf ? pf.rotation.z : (o.steigung || 0) * .82, sprung = o.gang === 'sprung', c2 = Math.cos(W * (2 * ph - .38)), schrittA = o.gang === 'schritt' || o.gang === 'spanisch' || o.gang === 'rueck' ? 1 : 0, gal = Math.cos(W * (ph - (o.gang === 'renn' ? .32 : .33)));
