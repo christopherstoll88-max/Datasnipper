@@ -43,7 +43,7 @@ let GEIST_STOFF: THREE.MeshStandardMaterial | null = null;
 const geistStoff = (): THREE.MeshStandardMaterial => { if (GEIST_STOFF) return GEIST_STOFF; const m = GEIST_STOFF = new THREE.MeshStandardMaterial({ color: '#e8f4ff', emissive: '#8fc6ec', emissiveIntensity: .55, transparent: true, opacity: .8, roughness: 1 }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n float rand = 1.0 - abs(dot(normalize(vViewPosition), normal)); gl_FragColor.a *= mix(.2, 1.0, smoothstep(.15, .95, rand));'); }; return m; };
 /** Reitet eine Aufzeichnung nach, vom Überqueren der Startlinie an. */
 class Geist {
-  private paar: Reitpaar; private l: Ort[]; private luft: [number, number][] = []; x = 0; z = 0; y = 0; phase = 0; private blick = 0; dauer: number;
+  private paar: Reitpaar; private l: Ort[]; private luft: [number, number][] = []; x = 0; z = 0; y = 0;  private blick = 0; dauer: number;
   constructor(private sz: THREE.Scene, public name: string, p: Parcours, spur: Spur, private w: Wertung, pferd: PferdBild, mensch: MenschBild) {
     this.l = spurPunkte(spur) || [[0, 0], [0, 0]]; this.dauer = w.zeit; this.paar = new Reitpaar(sz, pferd, mensch, 0 as Detail); const s = geistStoff(); this.paar.f.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = s; m.castShadow = m.receiveShadow = false; m.renderOrder = 3; } });
     for (const a of spur.ab) { const i = Math.min(this.l.length - 1, Math.floor(a)), [x, z] = this.l[i]; let q: Sprung | null = null, d = 4; for (const h of p.h) { const [u] = zuLinie(x, z, h.x, h.z, drehVon(h.d)), e = Math.hypot(h.x - x, h.z - z); if (u < 0 && e < d) { d = e; q = h; } } const v = this.tempo(a); this.luft.push([a, q ? klemm((d + sprungInfo(q).t / 2 + .55) / Math.max(1, v), .38, 1.2) * SPUR_TAKT : 4]); }
@@ -52,8 +52,8 @@ class Geist {
   private tempo(k: number): number { const a = this.bei(k - 1), b = this.bei(k + 1); return Math.hypot(b[0] - a[0], b[1] - a[1]) * SPUR_TAKT / 2; }
   /** t: Sekunden seit dem eigenen Start. Vor dem Start wartet sie an der Linie. */
   stelle(t: number, zeit: number, dt: number) {
-    const k = Math.min(this.w.von + Math.max(0, t) * SPUR_TAKT, this.l.length - 1), a = this.bei(k - 1.5), b = this.bei(k + 1.5), v = t > 0 && k < this.l.length - 1.01 ? this.tempo(k) : 0; [this.x, this.z] = this.bei(k); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > .03) this.blick = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); this.phase += dt * gangTakt(v); const s = this.luft.find(([q, d]) => k >= q && k < q + d), st = s ? (k - s[0]) / s[1] : undefined; this.y = reitHoehe(this.x, this.z);
-    this.paar.stelle({ x: this.x, y: this.y + (st === undefined ? 0 : 1.6 * st * (1 - st)), z: this.z, blick: this.blick, gang: st === undefined ? GANG_BILD[gangVon(v)] : 'sprung', phase: this.phase, sprungT: st }, zeit, dt);
+    const k = Math.min(this.w.von + Math.max(0, t) * SPUR_TAKT, this.l.length - 1), a = this.bei(k - 1.5), b = this.bei(k + 1.5), v = t > 0 && k < this.l.length - 1.01 ? this.tempo(k) : 0; [this.x, this.z] = this.bei(k); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > .03) this.blick = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); const s = this.luft.find(([q, d]) => k >= q && k < q + d), st = s ? (k - s[0]) / s[1] : undefined; this.y = reitHoehe(this.x, this.z);
+    this.paar.stelle({ x: this.x, y: this.y + (st === undefined ? 0 : 1.6 * st * (1 - st)), z: this.z, blick: this.blick, gang: st === undefined ? GANG_BILD[gangVon(v)] : 'sprung', sprungT: st }, zeit, dt);
   }
   zeige(an: boolean) { this.paar.zeige(an); }
   weg() { this.paar.weg(); }
