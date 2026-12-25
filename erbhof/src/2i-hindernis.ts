@@ -28,27 +28,31 @@ const gedreht = (x: number, z: number, dreh: number, l: [number, number, number,
 const SCHLOSS_KAESTEN: [number, number, number, number][] = [[0, -.05, 9.8, 2.1], [-3.8, 1.75, 1.3, 2.4], [3.8, 1.75, 1.3, 2.4], [0, 3.78, 9.6, .3], [-4.62, 3.3, .2, 1], [4.62, 3.3, .2, 1]];
 /** Feste Körper der Landschaft. Die Hindernisse zum Springen behandelt die Reitsteuerung selbst, Hofgebäude und Dorf kommen von dort. */
 function landKloetze(s: Spielstand): Klotz[] {
-  const l: Klotz[] = []; for (const p of bestandAlle(s)) { const r = WUCHS[p.art].klotz * p.g; if (p.art === 'hecke') l.push({ x: p.x, z: p.z, r: 1.15 * p.g, b: 2.2 * p.g, t: .5, dreh: p.dreh }); else if (r > .05) l.push({ x: p.x, z: p.z, r }); }
+  const l: Klotz[] = []; for (const p of bestandAlle(s)) { const r = p.weich ? 0 : WUCHS[p.art].klotz * p.g; if (p.art === 'hecke') l.push({ x: p.x, z: p.z, r: 1.15 * p.g, b: 2.2 * p.g, t: .5, dreh: p.dreh }); else if (r > .05) l.push({ x: p.x, z: p.z, r }); }
   for (const [x, z, r] of [...DICKICHT.hecke, ...DICKICHT.mauer]) l.push({ x, z, r: r * .9 });
   l.push(...gedreht(SCHLOSS_ORT[0], SCHLOSS_ORT[2], .16, SCHLOSS_KAESTEN), ...(dorfStufe < 7 ? [{ x: MUEHLE[0], z: MUEHLE[1], r: 1.35 }] : []), { x: WARTE_TURM[0], z: WARTE_TURM[1], r: 1.2 });
   for (const [x, z, d] of fernHoefe()) l.push(...gedreht(x, z, d, [[0, 0, 2.7, 1.7], [2.75, .1, 1.8, 3.1]]));
   for (const b of BRUECKEN) if (b.id !== 'schloss' || s.stufe > 3 || s.projekte.includes('allee')) for (const k of [-1, 1]) l.push({ x: b.x + k * b.b, z: b.z, r: b.l, b: .1, t: b.l * 2, dreh: 0 });
-  for (const z of zaunListe()) l.push({ x: z.x, z: z.z, r: z.l / 2, b: z.l, t: .12, dreh: z.dreh }); for (const w of WEGWEISER) l.push({ x: w.x, z: w.z, r: .12 }); for (const o of SEHENSWERT) l.push({ x: o.x, z: o.z, r: o.r });
+  for (const z of zaunListe()) l.push({ x: z.x, z: z.z, r: z.l / 2, b: z.l, t: .12, dreh: z.dreh }); for (const z of WIESENZAUN) l.push({ x: z.x + Math.sin(z.dreh) * .1, z: z.z + Math.cos(z.dreh) * .1, r: z.l / 2, b: z.l, t: .4, dreh: z.dreh }); l.push(...turnierKloetze()); for (const w of WEGWEISER) l.push({ x: w.x, z: w.z, r: .12 }); for (const o of SEHENSWERT) l.push({ x: o.x, z: o.z, r: o.r });
   return l;
 }
 /** Wegweiser an den Abzweigen: Standort und wohin die Bretter zeigen. */
 const WEGWEISER: { x: number; z: number; bretter: [string, number][] }[] = [
   { x: 57.6, z: 13.1, bretter: [['Dorf', 1.1], ['Erbhof', 3.14]] }, { x: -9.4, z: 13.0, bretter: [['Schloss', 1.55], ['Buchenwald', 2.0], ['Erbhof', 0]] }, { x: -54.5, z: 13.0, bretter: [['Steg', 1.6], ['Erbhof', 0]] },
-  { x: 25.6, z: 16.3, bretter: [['Alte Warte', -1.5], ['Erbhof', 2.9]] }, { x: 67.7, z: 1.2, bretter: [['Auen', -.5], ['Dorf', 1.571], ['Erbhof', -2.1]] }, { x: 64.5, z: -9.2, bretter: [['Schloss', 2.95], ['Dorf', 1.571]] }, { x: 67.7, z: -9.4, bretter: [['Schilfpfad', -.1]] },
+  { x: 25.5, z: 17.5, bretter: [['Alte Warte', -1.5], ['Erbhof', 2.9]] }, { x: 67.7, z: 1.2, bretter: [['Auen', -.5], ['Dorf', 1.571], ['Erbhof', -2.1]] }, { x: 64.5, z: -9.2, bretter: [['Schloss', 2.95], ['Dorf', 1.571]] }, { x: 67.7, z: -9.4, bretter: [['Schilfpfad', -.1]] },
   { x: -8.6, z: -9.0, bretter: [['Schloss', 1.2], ['Buchenwald', 2.7]] }, { x: -37.4, z: -25.6, bretter: [['Waldrunde', 2.7], ['Schloss', -.5]] }, { x: 112.4, z: 12.9, bretter: [['Auen', 2.3], ['Dorf', 3.14]] },
 ];
 interface Zaun3 { x: number; z: number; l: number; dreh: number }
+/** Einritt der Turnierwiese von der Landstraße. */
+const EINRITT = { x: .3, z: TURNIERWIESE.z0 - .5, b: 2.8 };
+/** Weißer Zaun mit niedriger Hecke davor, an der Straße und im Osten. Nach Süden und Westen bleibt die Wiese offen, dort reiten die Geländeparcours hinaus. dreh zeigt so, dass außen hinter dem Zaun liegt. */
+const WIESENZAUN: Zaun3[] = (() => { const l: Zaun3[] = [], T = TURNIERWIESE, z = EINRITT.z, x = T.x1 + .5, lauf = (ax: number, az: number, bx: number, bz: number) => { const L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 1.6), d = Math.atan2(-(bz - az), bx - ax); for (let i = 0; i < n; i++) { const t = (i + .5) / n; l.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, l: L / n, dreh: d }); } }; lauf(EINRITT.x - EINRITT.b / 2, z, T.x0, z); lauf(x, z, EINRITT.x + EINRITT.b / 2, z); lauf(x, T.z1, x, z); return l; })();
 let zaunCache: Zaun3[] | null = null;
 /** Weidezäune in kurzen Stücken entlang der Wege, immer nur auf einer Seite und mit Lücken. */
 function zaunListe(): Zaun3[] {
   if (zaunCache) return zaunCache; const l: Zaun3[] = zaunCache = [], frei = (x: number, z: number) => hofAbstand(x, z) > 8 && dorfAbstand(x, z) > 19 && ortAbstand(WALD_ORT, x, z) > 22 && neuWegAbstand(x, z) > 1 && Math.abs(z - STRASSE_Z) > 1.3 && wegAbstand(x, z) > 2.5 && Math.abs(z - flussZ(x)) > flussBreit(x) + 1.4 && ortAbstand(WARTE_ORT, x, z) > 9 && istFrei(x, z, .5) && !WEGWEISER.some(w => Math.hypot(w.x - x, w.z - z) < 1.6) && Math.abs(hoehe(x + .8, z) - hoehe(x - .8, z)) < .9;
   const lauf = (p: Ort[], ab: number, von: number, bis: number) => { let s = 0; for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L; for (let k = Math.max(0, Math.ceil((von - s) / 1.6)); (k + 1) * 1.6 < L && s + (k + 1) * 1.6 < bis; k++) { const t = (k + .5) * 1.6 / L, x = misch(ax, bx, t) + nx * ab, z = misch(az, bz, t) + nz * ab; if (frei(x, z)) l.push({ x, z, l: 1.6, dreh: Math.atan2(-(bz - az), bx - ax) }); } s += L; } };
-  const weg = (id: string) => WEGE.find(w => w.id === id)!.p; lauf(weg('strasse'), -1.55, 27, 46); lauf(weg('strasse'), 1.6, 58, 66); lauf(weg('strasse'), 1.55, 118, 131); lauf(weg('strasse'), -1.6, 146, 160); lauf(weg('strasse'), 1.6, 172, 186); lauf(weg('furt'), 1.35, 1.5, 9); lauf(weg('dorf'), -1.7, 2, 11); lauf(weg('auen'), -1.5, 3, 15); lauf(weg('ufer'), 1.5, 22, 33); lauf(weg('warte'), 1.45, 3, 12); lauf(weg('steg'), -1.4, 2, 11); return l;
+  const weg = (id: string) => WEGE.find(w => w.id === id)!.p; lauf(weg('strasse'), -1.55, 27, 46); lauf(weg('strasse'), 1.55, 118, 131); lauf(weg('strasse'), -1.6, 146, 160); lauf(weg('strasse'), 1.6, 172, 186); lauf(weg('furt'), 1.35, 1.5, 9); lauf(weg('dorf'), -1.7, 2, 11); lauf(weg('auen'), -1.5, 3, 15); lauf(weg('ufer'), 1.5, 22, 33); lauf(weg('warte'), 1.45, 3, 12); lauf(weg('steg'), -1.4, 2, 11); return l;
 }
 
 // ---------------------------------------------------------------- Bilder der Hindernisse und Orte
@@ -146,7 +150,7 @@ function schilderNetz(): THREE.Mesh {
 /** Schwan auf dem Wasser und Reiher im Flachen. */
 const schwan = (f: Form) => { f.kugel('glatt', '#fbfaf5', 0, .06, 0, .27, .15, 12, .16); f.kugel('glatt', '#f2f0e8', -.13, .14, 0, .2, .12, 9, .13); f.in(-.28, .12, 0, 0, () => f.kugel('glatt', '#fbfaf5', 0, 0, 0, .1, .05, 7, .06), 1, [0, 0, -.5]); f.rohr('glatt', '#fbfaf5', [[.2, .1, 0], [.31, .24, 0], [.25, .42, 0], [.3, .53, 0], [.37, .5, 0]], [.07, .045, .036, .042, .038], 8); f.dreh('glatt', '#e8843a', .39, .48, 0, [[.028, 0], [.02, .02], [0, .024]], 6); f.stab('glatt', '#e8843a', [.38, .5, 0], [.47, .455, 0], .02, 5); f.kugel('glatt', '#241c18', .385, .525, .03, .009, .009, 4); f.kugel('glatt', '#241c18', .385, .525, -.03, .009, .009, 4); };
 const reiher = (f: Form) => { for (const s of [-.035, .035]) f.stab('glatt', '#8a7a4a', [s, -.25, s], [s, .42, s * .5], .01, 4); f.in(0, .52, 0, 0, () => f.kugel('glatt', '#a9b2ba', 0, 0, 0, .2, .1, 10, .09), 1, [0, 0, .35]); f.kugel('glatt', '#7f8a94', -.14, .47, 0, .15, .06, 8, .08); f.rohr('glatt', '#e4e6e6', [[.14, .57, 0], [.22, .68, 0], [.15, .82, 0], [.2, .95, 0]], [.05, .032, .026, .034], 7); f.kugel('glatt', '#eceeee', .21, .97, 0, .045, .036, 7, .034); f.stab('glatt', '#2a2a30', [.17, 1.0, 0], [.02, .96, 0], .01, 4); f.stab('glatt', '#d9a03a', [.24, .97, 0], [.4, .94, 0], .014, 4); };
-interface Landmarke { x: number; z: number; weit: number; bau: (f: Form) => void; spiegel?: boolean }
+interface Landmarke { x: number; z: number; weit: number; bau: (f: Form) => void; spiegel?: boolean; /** Teile mit eigenem Stoff, etwa beschriftete Schilder */ dazu?: () => THREE.Object3D }
 /** Feste Bilder draußen im Tal. Sie entstehen nach und nach und zeigen sich erst ab ihrer Sichtweite. */
 class Landmarken {
   gruppe = new THREE.Group(); private da: { m: Landmarke; g: THREE.Group }[] = []; private tiere: { g: THREE.Group; x: number; z: number; r: number; nr: number }[] = []; fertig = false;
@@ -157,10 +161,11 @@ class Landmarken {
     for (const w of WEGWEISER) l.push({ x: w.x, z: w.z, weit: 42, bau: f => { const y = hoehe(w.x, w.z); f.latte('balken', '#7a5c3e', [w.x, y - .1, w.z], [w.x, y + 1.5, w.z], .1); f.dreh('balken', '#6a4e34', w.x, y + 1.5, w.z, [[.08, 0], [0, .09]], 4); w.bretter.forEach(([, a], k) => f.in(w.x, y + 1.22 - k * .19, w.z, a, () => f.kasten('brett', '#a57c4e', -.12, .015, -.045, .8, .115, .09, 0))); stein3(f, w.x + .16, y, w.z + .1, .1, w.x); stein3(f, w.x - .14, y, w.z + .12, .08, w.z); } });
     // Zäune in Abschnitten von etwa zwanzig Metern
     const z = new Map<string, Zaun3[]>(); for (const q of zaunListe()) { const k = Math.floor(q.x / 12) + '|' + Math.floor(q.z / 12); z.set(k, [...(z.get(k) || []), q]); } for (const q of z.values()) l.push({ x: q[0].x, z: q[0].z, weit: 44, bau: f => { for (const e of q) { const c = Math.cos(e.dreh) * e.l / 2, s = -Math.sin(e.dreh) * e.l / 2, P = (k: number): V3 => [e.x + c * k, hoehe(e.x + c * k, e.z + s * k), e.z + s * k]; zaun3(f, P(-1), P(1), rausch(e.x) > .86 ? 'morsch' : 'holz'); } } });
-    return l;
+    const w = new Map<string, Zaun3[]>(); for (const q of WIESENZAUN) { const k = Math.floor(q.x / 12) + '|' + Math.floor(q.z / 12); w.set(k, [...(w.get(k) || []), q]); } for (const q of w.values()) l.push({ x: q[0].x, z: q[0].z, weit: 70, bau: f => { for (const e of q) { const c = Math.cos(e.dreh) * e.l / 2, s = -Math.sin(e.dreh) * e.l / 2; zaun3(f, [e.x - c, 0, e.z - s], [e.x + c, 0, e.z + s], 'weiss'); } } });
+    l.push(...turnierMarken()); return l;
   }
   *rechne(): Generator<void> {
-    this.leeren(); this.fertig = false; for (const m of this.liste()) { const alt = FEIN, f = new Form(); m.bau(f); FEIN = alt; const g = f.gruppe(); g.visible = false; if (m.spiegel) g.traverse(o => o.layers.enable(1)); this.gruppe.add(g); this.da.push({ m, g }); yield; }
+    this.leeren(); this.fertig = false; for (const m of this.liste()) { const alt = FEIN, f = new Form(); m.bau(f); FEIN = alt; const g = f.gruppe(); if (m.dazu) g.add(m.dazu()); g.visible = false; if (m.spiegel) g.traverse(o => o.layers.enable(1)); this.gruppe.add(g); this.da.push({ m, g }); yield; }
     const s = schilderNetz(); this.gruppe.add(s); yield; for (const [i, art] of ['s', 's', 's', 'r', 'r', 'r'].entries()) { const f = new Form(); (art === 's' ? schwan : reiher)(f); const g = f.gruppe(), x = art === 's' ? 87 + i * 1.6 : [83.6, 100.4, 91.5][i - 3], u = art === 's' ? -2.6 + i * .8 : [3.9, -3.7, -4.3][i - 3], z = flussZ(x) + u; g.position.set(x, art === 's' ? FLUSS_Y : hoehe(x, z) + .22, z); g.rotation.y = i * 2.1; g.traverse(o => o.layers.enable(1)); g.visible = false; this.gruppe.add(g); this.tiere.push({ g, x, z, r: art === 's' ? 1 : 0, nr: i }); } this.fertig = true;
   }
   stelle(c: THREE.Vector3, zeit: number, nah = true) { const k = (this.g === 'niedrig' ? .7 : 1) * (nah ? 1 : .75); for (const { m, g } of this.da) g.visible = Math.hypot(m.x - c.x, m.z - c.z) < m.weit * k; for (const t of this.tiere) { t.g.visible = Math.hypot(t.x - c.x, t.z - c.z) < 46 * k; if (!t.g.visible || !t.r) continue; const a = zeit * .07 + t.nr * 2.1; t.g.position.set(t.x + Math.cos(a) * 1.3, FLUSS_Y + Math.sin(zeit * 1.3 + t.nr) * .008, t.z + Math.sin(a) * .6); t.g.rotation.y = Math.atan2(-Math.cos(a) * .6, -Math.sin(a) * 1.3); } }

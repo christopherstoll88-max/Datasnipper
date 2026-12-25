@@ -21,27 +21,62 @@ function geh(l: Laeufer, dt: number, v: number, takt = .85): boolean {
 }
 const WOHIN: Record<Rolle, Bauart[]> = { pflege: ['stall', 'marstall', 'zucht', 'koppel', 'mist', 'wasser'], lehrer: ['platz', 'halle', 'sattel', 'koppel'], meister: ['stall', 'heuboden', 'estall', 'sattel'], bereiter: ['platz', 'reitbahn', 'tplatz', 'gelaende', 'halle'], arzt: ['stall', 'zucht', 'estall'], landwirt: ['wiese', 'feld', 'heuboden'], verwalter: ['gutshaus', 'park'], planer: ['tplatz', 'gutshaus', 'park'], kutscher: ['remise', 'marstall'], koch: ['gutshaus', 'stueb', 'haus'], gaertner: ['park', 'beet' as Bauart, 'rosenbogen' as Bauart, 'baum'] };
 
+// ---------------------------------------------------------------- Herde
+
+/** Ein Pferd auf der Weide oder in der Box. tut und dauer: wie lange die Ruhebewegung schon läuft und wie lange sie dauern soll. mit: Partner bei der Fellpflege, platz: wo und wie herum es dafür steht. */
+interface Weidepferd extends Laeufer { b: string; v: number; dreh: number; tempo: number; ruhe?: Ruhe; tut: number; dauer: number; zuletzt?: Ruhe; mit?: string; platz?: [number, number, number]; bock: number; geht: number }
+const weidepferd = (x: number, z: number, blick: number, b: string): Weidepferd => ({ ...laeufer(x, z, blick), b, v: 0, dreh: 0, tempo: .6, tut: 0, dauer: 1 + Math.random() * 6, bock: 0, geht: 0 });
+const RUHE_DAUER: Record<Ruhe, [number, number]> = { grasen: [10, 26], doesen: [16, 45], waelzen: [WAELZ_DAUER, WAELZ_DAUER], fellpflege: [12, 26], schuetteln: [2.2, 2.4], scharren: [3, 6], kratzen: [3, 6], fliegen: [5.2, 10.4], gaehnen: [4, 4.2], flehmen: [5, 7], liegen: [25, 70], schauen: [5, 12] };
+/** Was ein Pferd als Nächstes tut, ausgelost nach Laune, Uhrzeit, Wetter und Nachbarschaft. Ohne Ergebnis steht es einfach da. */
+function ruheWahl(p: Pferd, st: PferdStimmung, o: { min: number; wetter: Wetter; jz: number; box?: boolean; frei?: boolean; freund?: boolean; zuletzt?: Ruhe }, los = Math.random()): Ruhe | undefined {
+  const nass = o.wetter === 'regen' || o.wetter === 'gewitter', schnee = o.wetter === 'schnee', nacht = o.min > 1200 || o.min < 330, hell = !nass && !schnee && !nacht, warm = hell && o.wetter !== 'nebel' && (o.jz === 1 ? 1 : o.jz === 3 ? 0 : .35), ruhig = 1 - st.aengstlich, w = !o.box;
+  const g: [Ruhe | undefined, number][] = [[undefined, nass ? 5 : 1.4], ['doesen', (.4 + 6 * st.muede + (nass ? 1.2 : 0)) * ruhig], ['schauen', (.7 + 2 * st.neugierig + 4 * st.aengstlich) * (nacht ? .3 : 1)], ['gaehnen', .25 + 1.3 * st.muede], ['schuetteln', .3 + (nass ? 1.6 : 0)], ['flehmen', p.art === 'Hengst' ? .5 : .15], ['fliegen', (warm || 0) * (1.3 + st.genervt)], ['scharren', o.box ? 0 : .08 + 1.6 * st.hungrig + .7 * st.genervt + (schnee ? 1.4 : 0)], ['kratzen', w ? .4 : 0],
+    ['grasen', w ? (p.bed.futter > 95 && !st.hungrig ? 2 : 6 + 5 * st.hungrig) * (nacht ? .25 : nass ? .5 : 1) * (1 - st.krank * .7) : 0], ['liegen', w && !nass && !schnee ? (.1 + 2.2 * st.muede + (p.fohlen ? .7 : 0) + st.krank) * ruhig : 0], ['waelzen', w && hell && o.frei ? .35 + .4 * st.verspielt + (p.bed.sauber > 60 ? .25 : 0) : 0], ['fellpflege', w && o.freund && !nass ? 1.1 * ruhig * (1 - st.genervt) * (1 - st.krank) : 0]];
+  let summe = 0; for (const q of g) { if (q[0] && q[0] === o.zuletzt && q[0] !== 'grasen') q[1] *= .15; summe += q[1]; } let x = los * summe; for (const [k, n] of g) if ((x -= n) < 0) return k; return undefined;
+}
+/** Ein Stück auf dem Weg, in Bögen und mit weichem An- und Auslaufen. Weicht den anderen aus. Liefert true am Ziel. */
+function weideGeh(q: Weidepferd, dt: number, gross: number, b: Bau, andere: Weidepferd[]): boolean {
+  let da = false; if (q.ziel.length) {
+    const [zx, zz] = q.ziel[0], d = Math.hypot(zx - q.x, zz - q.z), letzt = q.ziel.length === 1; let ax = (zx - q.x) / (d || 1), az = (zz - q.z) / (d || 1); for (const n of andere) { if (q.mit && d < .8) continue; const ex = q.x - n.x, ez = q.z - n.z, e = Math.hypot(ex, ez), nah = .85 * gross + .25 + q.v * .15; if (e < nah && e > .01) { const k = (nah - e) * 3.4 / e; ax += ex * k; az += ez * k; } }
+    const zaun = (v: number, a: number, l: number) => (Math.max(0, a + .62 - v) - Math.max(0, v - a - l + .62)) * 7; ax += zaun(q.x, b.x, b.w); az += zaun(q.z, b.y, b.h);
+    const w0 = richtung(ax, az) - q.blick, w = Math.atan2(Math.sin(w0), Math.cos(w0)); let soll = q.tempo * Math.max(.22, Math.cos(w)); if (letzt) soll = Math.min(soll, .1 + d * 1.7); q.v += klemm(soll - q.v, -dt * 4, dt * 2); q.dreh += klemm(klemm(w * 3.2, -2.4 - q.v * .5, 2.4 + q.v * .5) - q.dreh, -dt * 12, dt * 12);
+    q.geht += dt; if (d < (letzt ? .1 : .32) || letzt && d < .3 && Math.abs(w) > 1.4 || q.geht > 12) { q.ziel.shift(); q.geht = 0; da = !q.ziel.length; }
+  } else { q.v = Math.max(0, q.v - dt * 3); q.dreh *= Math.exp(-dt * 9); }
+  q.blick += q.dreh * dt; q.x = klemm(q.x + Math.cos(q.blick) * q.v * dt, b.x + .45, b.x + b.w - .45); q.z = klemm(q.z - Math.sin(q.blick) * q.v * dt, b.y + .45, b.y + b.h - .45); return da;
+}
+/** Gang zum Tempo auf der Weide. Kleine Pferde galoppieren früher an. */
+const weideGang = (v: number, gross: number): Gang => { const u = v / Math.sqrt(gross); return u < .06 ? 'steht' : u < 1.05 ? 'schritt' : u < 1.7 ? 'trab' : 'galopp'; };
+const liegtGerade = (q: Weidepferd) => q.ruhe === 'liegen' || q.ruhe === 'waelzen';
+/** Wer liegt, steht erst ordentlich auf. Liefert true, solange das dauert. */
+function aufstehen(q: Weidepferd): boolean { if (!liegtGerade(q)) return false; if (q.ruhe === 'waelzen') { if (q.tut > 10.4) return true; if (q.tut < 2) return false; q.ruhe = 'liegen'; q.tut = 9; q.dauer = 11.6; } else if (q.tut < 1.4 && q.dauer > 3) return false; else q.dauer = Math.min(q.dauer, q.tut + 2.6); return true; }
+
+const OHR = new THREE.Vector3();
 class Hofleben {
-  ich = laeufer(6.5, 12.5); herde = new Map<string, Laeufer & { b: string }>(); private team = new Map<string, Laeufer>(); private tiere = new Map<string, Laeufer & { f: TierFigur; tut: number }>(); private bahn: THREE.Group | null = null; private zahl = 0;
+  ich = laeufer(6.5, 12.5); herde = new Map<string, Weidepferd>(); private box = new Map<string, Weidepferd>(); private team = new Map<string, Laeufer>(); private tiere = new Map<string, Laeufer & { f: TierFigur; tut: number }>(); private bahn: THREE.Group | null = null; private zahl = 0;
   constructor(public w: HofWelt) { }
-  leer() { this.herde.clear(); this.team.clear(); for (const t of this.tiere.values()) this.w.sz.remove(t.f); this.tiere.clear(); }
+  leer() { this.herde.clear(); this.box.clear(); this.team.clear(); for (const t of this.tiere.values()) this.w.sz.remove(t.f); this.tiere.clear(); }
   koppelVon(s: Spielstand, p: Pferd): Bau | undefined { const alle = s.bauten.filter(b => b.art === 'koppel' && b.ok && !b.arbeit); let n = s.pferde.filter(q => q.ort === 'koppel').indexOf(p); for (const b of alle) { const c = b.w === 5 ? 3 : 2; if (n < c) return b; n -= c; } return alle[0]; }
   kinder(s: Spielstand) { return s.gaeste.map((g, i) => ({ g, x: 7.95 + i % 7 * .72, z: 13.35 - (i % 2) * .5 - Math.floor(i / 7) * .7 })); }
   /** Wo ein Pferd gerade steht. */
-  pferdOrt(s: Spielstand, id: string): [number, number] | null { const q = this.herde.get(id); if (q) return [q.x, q.z]; const i = s.pferde.filter(p => p.ort === 'stall').findIndex(p => p.id === id), t = boxTueren(s)[i]; return t ? [t[0], t[1] - .34] : null; }
+  pferdOrt(s: Spielstand, id: string): [number, number] | null { const q = this.herde.get(id); if (q) return [q.x, q.z]; const i = s.pferde.findIndex(p => p.id === id && p.ort === 'stall'), t = boxTueren(s)[i]; return t ? [t[0], t[1] - .34] : null; }
   private ziel(s: Spielstand, l: Bauart[]): [number, number] | null { const b = s.bauten.filter(q => l.includes(q.art) && !q.arbeit), q = b[Math.floor(Math.random() * b.length)]; if (!q) return null; return FLACH.has(q.art) && q.art !== 'koppel' ? [q.x + .4 + Math.random() * (q.w - .8), q.y + .4 + Math.random() * (q.h - .8)] : [q.x + .3 + Math.random() * (q.w - .6), q.y + q.h + .45]; }
   schritt(s: Spielstand, dt: number, zeit: number, o: { bild: MenschBild; haltung: Haltung; halt?: string; ruhe: boolean; gastgeber?: MenschBild; ohne?: string }) {
     const w = this.w, nachtruhe = s.min > 1140 || s.min < 375;
     // Herde
-    for (const p of s.pferde) {
-      if (p.id === o.ohne) { this.herde.delete(p.id); continue; } const bild = pferdBild(p), dreck = klemm(1 - p.bed.sauber / 55, 0, 1); if (p.ort !== 'koppel') { this.herde.delete(p.id); continue; } const b = this.koppelVon(s, p); if (!b) continue; let q = this.herde.get(p.id);
-      const drin = (v: number, a: number, l: number) => klemm(v, a + .75, a + l - .75); if (!q || q.b !== b.id + b.x + ':' + b.y) { q = { ...laeufer(b.x + 1 + Math.random() * (b.w - 2), b.y + 1 + Math.random() * (b.h - 2), Math.random() * 6), b: b.id + b.x + ':' + b.y }; this.herde.set(p.id, q); }
-      const jung = !!p.fohlen, gross = gr(p); let gang: Gang = 'grast'; if (o.halt === p.id) { q.ziel = []; q.warte = 1.5; gang = 'steht'; dreheZu(q, richtung(this.ich.x - q.x, this.ich.z - q.z), dt, 3); }
-      else if (q.ziel.length) { const v = jung ? 1.5 : .62; gang = jung ? 'trab' : 'schritt'; if (geh(q, dt, v * gross, .92 / gross)) q.warte = 3 + Math.random() * 9; }
-      else { gang = p.bed.futter > 92 || nachtruhe ? 'steht' : (q.warte % 5 < 3.6 ? 'grast' : 'steht'); if ((q.warte -= dt) < 0 && !o.ruhe) { const zx = drin(b.x + Math.random() * b.w, b.x, b.w), zz = drin(b.y + Math.random() * b.h, b.y, b.h); if (![...this.herde.values()].some(r => r !== q && Math.hypot(r.x - zx, r.z - zz) < .9)) q.ziel = [[zx, zz]]; else q.warte = 1; } }
-      w.pferdStelle(p.id, bild, q.x, q.z, q.blick, { gang, phase: q.phase, seit: gang === 'steht' ? Math.sin(zeit * .3 + p.name.length) * .4 : 0 }, zeit + p.name.length * 3.1, dreck);
+    const jz = jahreszeit(s), nass = s.wetter === 'regen' || s.wetter === 'gewitter'; FELL_JAHR.winter = jz === 3 ? 1 : jz === 2 ? .35 : 0; PFERDEWIND.k = { sonne: .18, wolken: .32, regen: .55, gewitter: .95, schnee: .3, nebel: .08 }[s.wetter];
+    for (const p of s.pferde) if (p.id === o.ohne || p.ort !== 'koppel') this.herde.delete(p.id); else {
+      const b = this.koppelVon(s, p); if (!b) continue; const kenn = b.id + b.x + ':' + b.y, gross = gr(p); let q = this.herde.get(p.id); if (!q || q.b !== kenn) { let x = 0, z = 0, weit = -1; for (let n = 0; n < 14 && weit < 1.15; n++) { const u = b.x + .85 + Math.random() * (b.w - 1.7), v = b.y + .85 + Math.random() * (b.h - 1.7), e = Math.min(9, ...[...this.herde.values()].filter(r => r.b === kenn).map(r => Math.hypot(r.x - u, r.z - v))); if (e > weit) { x = u; z = v; weit = e; } } q = weidepferd(x, z, Math.random() * 6, kenn); if (s.min > 330 && s.min < 1200) { q.ruhe = 'grasen'; q.dauer = 3 + Math.random() * 15; } this.herde.set(p.id, q); }
+      const st = stimmungVon(p, { min: s.min, wetter: s.wetter, nah: o.ohne ? 9 : Math.hypot(this.ich.x - q.x, this.ich.z - q.z) }), halt = o.halt === p.id, pose = this.weideSchritt(s, p, q, b, st, dt, zeit, o.ruhe, halt, nass, jz);
+      w.pferdStelle(p.id, pferdBild(p), q.x, q.z, q.blick, { ...pose, stimmung: st, zu: o.ohne ? undefined : [this.ich.x, this.ich.z] }, zeit, klemm(1 - p.bed.sauber / 55, 0, 1));
     }
-    const t = boxTueren(s); s.pferde.filter(p => p.ort === 'stall').forEach((p, i) => { if (t[i] && p.id !== o.ohne) w.pferdStelle(p.id, pferdBild(p), t[i][0], t[i][1] - .27 * gr(p), -Math.PI / 2, { gang: 'steht', phase: 0, seit: Math.sin(zeit * .24 + i * 2) * .55, kopf: Math.sin(zeit * .4 + i) * .1 }, zeit + i * 2.7, klemm(1 - p.bed.sauber / 55, 0, 1), false, undefined, true); });
+    // Stall: dösen, herausschauen, gähnen
+    const t = boxTueren(s); s.pferde.forEach((p, i) => {
+      if (p.ort !== 'stall' || !t[i] || p.id === o.ohne) return; let q = this.box.get(p.id); if (!q) this.box.set(p.id, q = weidepferd(0, 0, 0, '')); const z = t[i][1] - .27 * gr(p), st = stimmungVon(p, { min: s.min, wetter: s.wetter === 'gewitter' ? 'gewitter' : 'wolken', nah: o.ohne ? 9 : Math.hypot(this.ich.x - t[i][0], this.ich.z - z) });
+      if (!o.ruhe && (q.tut += dt) > q.dauer || o.halt === p.id && q.ruhe) { q.zuletzt = q.ruhe; q.ruhe = o.halt === p.id ? undefined : ruheWahl(p, st, { min: s.min, wetter: 'wolken', jz: 3, box: true, zuletzt: q.zuletzt }); const [c, d] = q.ruhe ? RUHE_DAUER[q.ruhe] : [3, 8]; q.tut = 0; q.dauer = c + Math.random() * (d - c); }
+      const f = w.pferdStelle(p.id, pferdBild(p), t[i][0], z - q.z, -Math.PI / 2, { gang: 'steht', phase: 0, ruhe: q.ruhe, tut: q.tut, rest: q.dauer - q.tut, seit: q.ruhe ? 0 : Math.sin(zeit * .24 + i * 2) * .45, kopf: q.ruhe === 'schauen' || q.ruhe === 'flehmen' ? -.34 : -.1, stimmung: st, zu: o.ohne ? undefined : [this.ich.x, this.ich.z] }, zeit, klemm(1 - p.bed.sauber / 55, 0, 1), false, undefined, true);
+      // Unter dem schrägen Dach ist vorn weniger Platz: Große Pferde stehen etwas tiefer im Stroh (das verdeckt die untere Türhälfte) und so weit hinten, dass die Ohren frei bleiben
+      if (f.knochen[22]) { const tief = klemm((gr(p) - .9) * .7, 0, .15); f.position.y -= tief; let eng = -9; for (const o of [21, 22]) { f.knochen[o].updateWorldMatrix(true, false); OHR.set(0, .17, 0).applyMatrix4(f.knochen[o].matrixWorld); eng = Math.max(eng, OHR.y - f.position.y - tief - 1.31 + (OHR.z - t[i][1]) * 1.14); } const neu = q.z === 0; q.z = Math.max(1e-6, q.z + klemm(eng / 1.14 + (eng < 0 ? .03 : 0), -1, 1) * (neu ? 1 : 1 - Math.exp(-dt * (eng > 0 ? 9 : .8)))); }
+    });
     // Menschen
     if (!o.ohne) w.menschStelle({ id: 'ich', bild: o.bild, x: this.ich.x, z: this.ich.z, blick: this.ich.blick, haltung: this.ich.ziel.length ? 'geht' : o.haltung, phase: this.ich.ziel.length ? this.ich.phase : zeit }, zeit);
     const lauf = (id: string, bild: MenschBild, start: () => [number, number], hin: () => [number, number] | null, v: number, tut: Haltung) => {
@@ -57,6 +92,42 @@ class Hofleben {
     w.raeumeAuf(); if (this.team.size > 40) this.team.clear();
     this.tierSchritt(s, dt, zeit, o.ruhe);
     if (s.projekte.includes('bahn') && s.min > 480 && s.min < 1200) { if (!this.bahn) { this.bahn = kleinbahn(); w.sz.add(this.bahn); } const L = HOFBREITE + 60, x = -30 + (o.ruhe ? 12 : zeit * 2.6 % (L + 90)); this.bahn.visible = x < HOFBREITE + 30; this.bahn.position.set(x, .06, 18.58); } else if (this.bahn) { w.sz.remove(this.bahn); leere(this.bahn); this.bahn = null; }
+  }
+  /** Lässt ein Weidepferd weitermachen: ausruhen, gehen, spielen, sich pflegen lassen. Liefert die Haltung dazu. */
+  private weideSchritt(s: Spielstand, p: Pferd, q: Weidepferd, b: Bau, st: PferdStimmung, dt: number, zeit: number, ruhe: boolean, halt: boolean, nass: boolean, jz: number): Pose {
+    const gross = gr(p), rand = .55 + .2 * gross, inX = (x: number) => klemm(x, b.x + rand, b.x + b.w - rand), inZ = (z: number) => klemm(z, b.y + rand, b.y + b.h - rand), alle = [...this.herde], nachbarn = alle.filter(([, r]) => r !== q && r.b === q.b), mit = q.mit ? this.herde.get(q.mit) : undefined;
+    const tu = (r: Ruhe | undefined, dauer?: number) => { const [c, d] = r ? RUHE_DAUER[r] : [3, 9]; q.zuletzt = q.ruhe; q.ruhe = r; q.tut = 0; q.dauer = dauer ?? c + Math.random() * (d - c); q.mit = q.platz = undefined; q.bock = 0; }, frei = (x: number, z: number, weit: number, ohne?: Weidepferd) => !nachbarn.some(([, r]) => r !== ohne && Math.hypot(r.x - x, r.z - z) < weit);
+    if (q.mit && (!mit || mit.mit !== p.id)) { q.ziel = []; tu(undefined, 2); } q.tut += dt; let gang: Gang = 'steht', seit = 0, kopf = 0;
+    if (halt) { // Wird versorgt: bleibt stehen und wendet sich der Spielfigur zu
+      q.ziel = []; if (q.v > .01) weideGeh(q, dt, gross, b, []); if (!aufstehen(q) || q.tut >= q.dauer) { if (q.ruhe || q.mit) tu(undefined); q.tut = 0; q.dauer = 1.5; dreheZu(q, richtung(this.ich.x - q.x, this.ich.z - q.z), dt, 2.5); }
+    } else if (q.ziel.length) { if (weideGeh(q, dt, gross, b, nachbarn.map(r => r[1]))) { if (q.platz) { q.tut = 0; q.dauer = 9; } else if (q.tempo > 1.2) { q.bock = st.verspielt > .3 ? 2 + Math.floor(Math.random() * 3) : 0; q.ruhe = undefined; q.dauer = q.tut + 1.6; } else tu(Math.random() < .75 && !nass && s.min > 330 && s.min < 1200 ? 'grasen' : undefined); } }
+    else if (q.platz && mit) { // Neben dem Partner einrichten, dann knabbern beide
+      const [x, z, a] = q.platz, e = 1 - Math.exp(-dt * 3); q.v = 0; q.x += (x - q.x) * e; q.z += (z - q.z) * e; dreheZu(q, a, dt, 3); if (q.ruhe !== 'fellpflege' && Math.hypot(x - q.x, z - q.z) < .04 && Math.abs(Math.sin((a - q.blick) / 2)) < .05) { const d = 12 + Math.random() * 14; for (const r of [q, mit]) { r.ruhe = 'fellpflege'; r.tut = 0; r.dauer = d; } }
+    } else if (q.bock > 0) { weideGeh(q, dt, gross, b, []); if (q.v < .55) { gang = 'bockt'; q.v = frei(q.x + Math.cos(q.blick) * .4, q.z - Math.sin(q.blick) * .4, .85) ? .5 * Math.sqrt(gross) : 0; const vor = q.phase; q.phase += taktVor('bockt', gross, q.v, dt); if (Math.floor(q.phase) > Math.floor(vor) && --q.bock <= 0) { q.v = 0; tu('schuetteln'); } if (inX(q.x) !== q.x || inZ(q.z) !== q.z) dreheZu(q, richtung(b.x + b.w / 2 - q.x, b.y + b.h / 2 - q.z), dt, 2.5); } }
+    else weideGeh(q, dt, gross, b, []);
+    // Niemand läuft in den anderen hinein: wer ausweichen muss, sucht bald ein neues Ziel. Wer zu dicht steht, macht dem Nachbarn Platz
+    if (!liegtGerade(q)) for (const [k, r] of nachbarn) {
+      const ex = q.x - r.x, ez = q.z - r.z, e = Math.hypot(ex, ez), eng = .3 + .34 * gross; if (r.mit === p.id || q.mit === k || e >= eng) continue; if (q.v > .02) { const k = Math.min(eng - e, dt * (.3 + q.v)) / (e || 1); q.x += ex * k; q.z += ez * k; q.geht += dt * 9; }
+      else if (!halt && !ruhe && !q.mit && !q.ziel.length && !q.bock && !r.ziel.length) { const a0 = Math.atan2(ez, ex); for (const a of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) { const x = q.x + Math.cos(a0 + a) * .9, z = q.z + Math.sin(a0 + a) * .9; if (inX(x) === x && inZ(z) === z && frei(x, z, .9)) { tu(undefined); q.tempo = .6 * Math.sqrt(gross); q.ziel = [[x, z]]; break; } } }
+    }
+    if (!halt && !q.ziel.length && q.tut >= q.dauer && !ruhe && !q.bock) { // Was kommt als Nächstes?
+      q.v = 0; const los = Math.random(), toben = st.verspielt > .25 && los < st.verspielt * .4 || st.aengstlich > .4 && los < .3;
+      if (toben && !nachbarn.some(([, r]) => liegtGerade(r) || r.mit || r.ziel.length)) { // Eine Runde um die Koppel, danach wird gebuckelt
+        const mx = b.x + b.w / 2, mz = b.y + b.h / 2, rx = b.w / 2 - rand, rz = b.h / 2 - rand, w0 = Math.atan2((q.z - mz) / rz, (q.x - mx) / rx), sinn = Math.sin(w0) * Math.cos(q.blick) + Math.cos(w0) * Math.sin(q.blick) < 0 ? 1 : -1, n = 7 + Math.floor(Math.random() * 9); tu(undefined); q.tempo = (Math.random() < .5 ? 1.45 : 1.95) * Math.sqrt(gross); q.ziel = Array.from({ length: n }, (_, i) => { const a = w0 + sinn * (i + 1) * .62; return [mx + Math.cos(a) * rx, mz + Math.sin(a) * rz] as [number, number]; });
+        for (const k of q.ziel) for (const [, r] of nachbarn) { const e = Math.hypot(k[0] - r.x, k[1] - r.z), c = Math.hypot(mx - r.x, mz - r.z) || 1; if (e < .95) { k[0] = r.x + (mx - r.x) / c * .95; k[1] = r.z + (mz - r.z) / c * .95; } } if (q.ziel.some(k => !frei(k[0], k[1], .8))) { q.ziel = []; q.bock = 3; } // kein Platz: auf der Stelle buckeln
+      } else if (Math.random() < (q.ruhe === 'grasen' ? .4 : .22) * (nass ? .4 : 1) * (1 - st.krank * .8)) { // Ein paar Schritte weiter, Fohlen gern zu einem Großen
+        const m = p.fohlen ? nachbarn.find(([k]) => !s.pferde.find(r => r.id === k)?.fohlen)?.[1] : undefined, wa = Math.random() * 6.3, x = inX(m && Math.random() < .6 ? m.x + Math.cos(wa) * .95 : b.x + Math.random() * b.w), z = inZ(m ? m.z + Math.sin(wa) * .95 : b.y + Math.random() * b.h); if (frei(x, z, .8) && Math.hypot(x - q.x, z - q.z) > .5) { tu(undefined); q.tempo = (p.fohlen && Math.random() < .5 ? 1.4 : .6 + st.verspielt * .15 - st.muede * .12) * Math.sqrt(gross); q.ziel = [[x, z]]; } else tu(undefined, 1.5);
+      } else {
+        const fr = nachbarn.find(([k, r]) => !r.ziel.length && !r.mit && !r.bock && !liegtGerade(r) && r.v < .05 && !s.pferde.find(t => t.id === k)?.fohlen), wahl = ruheWahl(p, st, { min: s.min, wetter: s.wetter, jz, frei: frei(q.x, q.z, 1.25), freund: !!fr && !p.fohlen, zuletzt: q.zuletzt === q.ruhe ? q.zuletzt : q.ruhe });
+        if (wahl === 'fellpflege' && fr) { const [k, r] = fr, g2 = gross + gr(s.pferde.find(t => t.id === k)!), c = Math.cos(r.blick), n = Math.sin(r.blick), dx = .31 * g2, dz = -.17 * g2, x = r.x + dx * c + dz * n, z = r.z - dx * n + dz * c; tu(undefined, 14); if (Math.abs(x - inX(x)) + Math.abs(z - inZ(z)) < .25 && frei(x, z, .7, r)) { q.mit = k; q.platz = [x, z, r.blick + Math.PI]; q.tempo = .6 * Math.sqrt(gross); const vor = .55 * gross; q.ziel = [[inX(x + Math.cos(r.blick) * vor), inZ(z - Math.sin(r.blick) * vor)], [x, z]]; r.mit = p.id; r.ruhe = undefined; r.tut = 0; r.dauer = 15; r.platz = undefined; } else tu('schauen'); }
+        else tu(wahl);
+      }
+    }
+    if (gang === 'steht' && q.v > .02) { gang = weideGang(q.v, gross); if (gang !== 'steht') { q.phase += q.v * dt / schrittWeg(gang, gross, q.v); return { gang, phase: q.phase, tempo: q.v, hand: q.dreh > 0 ? -1 : 1 }; } }
+    if (gang === 'bockt') return { gang, phase: q.phase, tempo: q.v }; if (ruhe && !q.ruhe) return { gang: s.min > 1140 || s.min < 375 ? 'steht' : 'grast', phase: 0 };
+    if (q.ruhe === 'grasen' && !halt) { const v = .035 * Math.max(0, Math.sin(q.tut * .97)), x = q.x + Math.cos(q.blick) * v * dt, z = q.z - Math.sin(q.blick) * v * dt; if (inX(x) === x && inZ(z) === z && frei(x, z, .7)) { q.x = x; q.z = z; } } else if (nass && !halt && !q.mit && (!q.ruhe || q.ruhe === 'doesen')) dreheZu(q, richtung(PFERDEWIND.x, PFERDEWIND.z) + (p.name.length % 3 - 1) * .25, dt, .9); // Hinterteil in den Wind
+    if (q.ruhe === 'fellpflege') seit = -1; else if (!q.ruhe) { seit = halt || q.mit ? 0 : Math.sin(zeit * .3 + p.name.length) * .3; kopf = nass ? -.42 : 0; }
+    return { gang: 'steht', phase: q.phase, ruhe: q.ruhe, tut: q.tut, rest: q.dauer - q.tut, seit, kopf };
   }
   private tierSchritt(s: Spielstand, dt: number, zeit: number, ruhe: boolean) {
     const soll: [string, string][] = []; for (const t of s.tiere) { const n = { huehner: 6, enten: 4 }[t] || 1; for (let i = 0; i < n; i++) soll.push([t + i, ({ huehner: 'huhn', enten: 'ente' } as Record<string, string>)[t] || t]); }

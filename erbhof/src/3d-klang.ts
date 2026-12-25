@@ -248,8 +248,8 @@ namespace Ton {
       const f = dp / dt; freq = freq && abs(f - freq) < freq * .6 ? misch(freq, f, 1 - exp(-dt / .055)) : f; bild = misch(bild, dt, .2); if (o.gang === 2) trabFreq = misch(trabFreq, klemm(freq, 1, 2.2), min(1, dt * .5)); if (t < flug) { bis = o.phase; return; } sprungBoden = null;
       // Bis hinter das übernächste Bild, dazu die Laufzeit zum Lautsprecher
       const spaet = fest ? 0 : min(.07, c.outputLatency || c.baseLatency || 0), ziel = o.phase + freq * (min(.21, bild * 2.1) + .012 + spaet), l: [number, number][] = []; if (ziel <= bis) return;
-      // Aufsetzen wie in stellePferd() (2b2-gang.ts), dort beginnt der Stand bei phase = ab. Beides nur gemeinsam ändern
-      const { ab } = (TAKT as Record<string, { ab: number[] }>)[['', 'schritt', 'trab', 'galopp', 'renn'][o.gang]]; for (let k = floor(bis); k <= ziel; k++) ab.forEach((a, i) => { const p = k + a % 1; if (p > bis && p <= ziel) l.push([t - spaet + (p - o.phase) / freq, i]); }); bis = ziel; l.sort((a, b) => a[0] - b[0]);
+      // Aufsetzen wie in haltungGang() (2b2-gang.ts), dort beginnt der Stand bei phase = auf. Beides nur gemeinsam ändern
+      const { auf } = TAKT[(['schritt', 'schritt', 'trab', 'galopp', 'renn'] as const)[o.gang]]!; for (let k = floor(bis); k <= ziel; k++) auf.forEach((a, i) => { const p = k + a % 1; if (p > bis && p <= ziel) l.push([t - spaet + (p - o.phase) / freq, i]); }); bis = ziel; l.sort((a, b) => a[0] - b[0]);
       // Verpasste Schläge rücken gemeinsam nach vorn
       const frueh = t + .003, frei = max(0, frueh - l[0]?.[0]); for (const [w, i] of l) {
         // Beine wie in TAKT: vorn rechts, vorn links, hinten rechts, hinten links

@@ -1,7 +1,7 @@
 // Freies Reiten: aufsitzen, durch das Tal, absitzen. Hier steht, was heute draußen liegt, was ein Ritt bewirkt und wie der Server ihn prüft.
 
-/** ritt: gesatteltes Pferd, Tag und Uhrzeit des Aufsitzens */
-interface Spielstand { ritt?: { p: string; tag: number; min: number } }
+/** ritt: gesatteltes Pferd, Tag und Uhrzeit des Aufsitzens, war: Gegenden, die es dabei schon gesehen hat */
+interface Spielstand { ritt?: { p: string; tag: number; min: number; war?: Revier[] } }
 /** liegt: Fundstücke von heute („wald:3“), stueck: davon frei gefunden, eisen: aufgesammelte Hufeisen */
 interface Heute { ein: number; aus: number; ansehen: number; goldritt: boolean; tausch?: boolean; liegt?: string[]; stueck?: number; eisen?: number[] }
 
@@ -31,7 +31,7 @@ function legeFunde(s: Spielstand): string[] {
   return l;
 }
 /** Fundstücke, die heute noch in der Landschaft liegen. */
-const fundeHeute = (s: Spielstand): { revier: Revier; nr: number }[] => s.tut < TUT_ENDE ? [] : (s.heute.liegt || legeFunde(s)).filter(x => !s.funde.includes(x)).map(x => { const [r, i] = x.split(':'); return { revier: r as Revier, nr: +i }; });
+const fundeHeute = (s: Spielstand): { revier: Revier; nr: number }[] => s.tut < TUT_ENDE || (s.heute.stueck || 0) >= STUECKE_AM_TAG ? [] : (s.heute.liegt || legeFunde(s)).filter(x => !s.funde.includes(x)).map(x => { const [r, i] = x.split(':'); return { revier: r as Revier, nr: +i }; });
 let eisenTag = 0, eisenOrte: number[] = [];
 /** Die Stellen eines Tages: Jede neue liegt möglichst weit weg von den schon gewählten. */
 function hufeisenAm(tag: number): number[] {
@@ -61,11 +61,12 @@ Object.assign(BEFEHLE, {
   aufsitzen: (s, pid: string) => { const g = rittHindernis(s, pid); if (g) return { f: g }; s.ritt = { p: pid, tag: s.tag, min: s.min }; s.heute.liegt = s.heute.liegt || legeFunde(s); return { t: `${pferd(s, pid)!.name} ist gesattelt.` }; },
   absitzen: (s, meter: number, spruenge: number) => {
     const p = s.ritt && pferd(s, s.ritt.p); delete s.ritt; if (!p) return { f: 'Du sitzt gar nicht im Sattel' }; const m = zahlR(meter, 0, 99999), f = m < RITT_GANZ ? m / RITT_GANZ : 1 + (Math.min(m, RITT_VOLL) - RITT_GANZ) / 2400, n = Math.min(6, Math.floor(zahlR(spruenge, 0, m / SPRUNG_WEG)));
-    rittWirkung(s, p, f, .7, .4 * f + .5 * n); if (m >= RITT_ZAEHLT) { zaehl(s, 'ausritt'); getan(s, 'ausritt'); } return { t: m < 20 ? `${p.name} steht wieder am Tor.` : `${p.name} war ${rittWeite(m)} unterwegs.`, w: { zaehlt: m >= RITT_ZAEHLT } };
+    satteln(p); rittWirkung(s, p, f, .7, .4 * f + .5 * n); if (m >= RITT_ZAEHLT) { zaehl(s, 'ausritt'); getan(s, 'ausritt'); }
+    return { t: m < 20 ? `${p.name} steht wieder am Tor.` : `${p.name} war ${rittWeite(m)} unterwegs.${m >= RITT_ZAEHLT ? erlebe(s, p, 'wetter', s.wetter) : ''}${s.stat.absatteln ? '' : ' Zum Schluss noch absatteln.'}`, w: { zaehlt: m >= RITT_ZAEHLT } };
   },
   fund: (s, revier: Revier, nr: number) => {
-    const p = s.ritt && pferd(s, s.ritt.p), h = huerdeVor(revier, nr); if (!p) return { f: 'Nur vom Sattel aus' }; if (!fundeHeute(s).some(x => x.revier === revier && x.nr === nr)) return { f: 'Hier liegt heute nichts' };
-    if (h && !kann(p, h)) return { f: `${WERT_NAME[h.wert]} ${h.ab} nötig` }; if ((s.heute.stueck || 0) >= STUECKE_AM_TAG) return { f: 'Die Satteltasche ist voll. Morgen wieder.' };
+    const p = s.ritt && pferd(s, s.ritt.p), h = huerdeVor(revier, nr); if (!p) return { f: 'Nur vom Sattel aus' }; if ((s.heute.stueck || 0) >= STUECKE_AM_TAG) return { f: 'Die Satteltasche ist voll. Morgen wieder.' }; if (!fundeHeute(s).some(x => x.revier === revier && x.nr === nr)) return { f: 'Hier liegt heute nichts' };
+    if (h && !kann(p, h)) return { f: `${WERT_NAME[h.wert]} ${h.ab} nötig` };
     s.heute.stueck = (s.heute.stueck || 0) + 1; const t = steckEin(s, revier, nr), blatt = tagebuchblatt(s, revier); return { t: (t + blatt).trim(), w: { stueck: STRECKEN[revier].funde[nr], blatt: !!blatt } };
   },
   hufeisen: (s, nr: number) => {
@@ -78,20 +79,22 @@ Object.assign(BEFEHLE, {
 
 /** Ein offener Ritt überlebt das Laden nur am selben Tag und mit vorhandenem Pferd. Unlesbare Tageszähler beginnen neu. */
 function rittLaden(s: Spielstand): Spielstand {
-  const r = s.ritt, h = s.heute, zahl = (n: unknown) => typeof n === 'number' && isFinite(n); if ('ritt' in s && !(r && r.tag === s.tag && zahl(r.min) && Array.isArray(s.pferde) && pferd(s, r.p))) delete s.ritt; if (!h) return s;
+  const r = s.ritt, h = s.heute, zahl = (n: unknown) => typeof n === 'number' && isFinite(n); if ('ritt' in s && !(r && r.tag === s.tag && zahl(r.min) && Array.isArray(s.pferde) && pferd(s, r.p))) delete s.ritt; if (s.ritt && 'war' in s.ritt && !Array.isArray(s.ritt.war)) delete s.ritt.war; if (!h) return s;
   if ('stueck' in h && !zahl(h.stueck)) delete h.stueck; if ('eisen' in h && !(Array.isArray(h.eisen) && h.eisen.every(zahl))) delete h.eisen; if ('liegt' in h && !(Array.isArray(h.liegt) && h.liegt.every(x => { const [a, i] = String(x).split(':'); return !!FUNDORTE[a as Revier]?.[+i]; }))) delete h.liegt; return s;
 }
 
 /** Zeit eines Ritts für den Server. Uhr und Weg laufen nebeneinander, deshalb zählt nur, was länger dauert, ohne das schon Bezahlte.
  *  Ein ehrlicher Ritt kostet so nie mehr, als er gedauert hat; wer Stücke oder Strecke erfindet, muss die Zeit trotzdem abwarten. */
 class RittUhr {
-  private uhr = 0; private weg = 0; private ort: Ort | null;
+  private uhr = 0; private weg = 0; private nah = 0; private ort: Ort | null;
   /** mitten: Der Server ist während des Ritts neu gestartet und kennt den Weg bis hier nicht. */
   constructor(private mitten = false) { this.ort = mitten ? null : [6.65, 13.85]; }
   /** Echte Sekunden, die dieser Befehl kostet. */
   kostet(b: Befehl): number {
-    const vor = Math.max(this.uhr, this.weg), zu = b[0] === 'fund' ? FUNDORTE[b[1] as Revier]?.[b[2] as number] : b[0] === 'hufeisen' ? HUFEISEN_ORTE[b[1] as number] : undefined;
-    if (zu) { const o: Ort = Array.isArray(zu) ? zu : [zu.x, zu.z]; if (this.ort) this.weg += Math.max(0, Math.hypot(o[0] - this.ort[0], o[1] - this.ort[1]) - 3) / RITT_TEMPO; this.ort = o; }
+    const vor = Math.max(this.uhr, this.weg), kap = b[0] === 'ort' ? UMSCHLAG_ORTE[b[1] as string] : undefined, zu = kap ? kap : b[0] === 'fund' ? FUNDORTE[b[1] as Revier]?.[b[2] as number] : b[0] === 'hufeisen' ? HUFEISEN_ORTE[b[1] as number] : undefined;
+    if (zu) { const o: Ort = Array.isArray(zu) ? zu : [zu.x, zu.z]; if (this.ort) this.weg += Math.max(0, (Math.hypot(o[0] - this.ort[0], o[1] - this.ort[1]) - (kap ? kap.r : 3)) / RITT_TEMPO - this.nah); this.nah = kap ? Math.max(0, kap.r - 3) / RITT_TEMPO : 0; this.ort = o; }
+    // Eine Gegend hat keinen genauen Ort: Der Weg bis an ihren Rand zählt, wird aber auf das nächste Ziel angerechnet
+    else if (b[0] === 'gebiet') { if (this.ort && REVIERE.includes(b[1] as Revier)) { const n = Math.max(0, gegendWeite(b[1] as Revier, ...this.ort)) / RITT_TEMPO; if (n > this.nah) { this.weg += n - this.nah; this.nah = n; } } }
     else if (b[0] !== 'absitzen') this.uhr += mindestZeit(b); else if (!this.mitten) this.weg = Math.max(this.weg, mindestZeit(b));
     return Math.max(this.uhr, this.weg) - vor;
   }

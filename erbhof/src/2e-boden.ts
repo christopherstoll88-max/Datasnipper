@@ -11,7 +11,11 @@ function merkWolken(saat: number, N = 256, V = 96): (x: number, y: number) => nu
 }
 /** Ausschnitt, den die Bodenkarten decken: das Reitgebiet und gut zwanzig Einheiten darüber hinaus. */
 const TK = { mx: 20, mz: 2, gx: 232, gz: 172 };
-const waldWolken = merkWolken(2), waldDichte = (x: number, z: number) => waldWolken(x * .06 + 3, z * .06 + 8);
+/** Abstand zur Turnierwiese, innen 0. */
+const wieseAbstand = (x: number, z: number) => Math.hypot(Math.max(TURNIERWIESE.x0 - x, 0, x - TURNIERWIESE.x1), Math.max(TURNIERWIESE.z0 - z, 0, z - TURNIERWIESE.z1));
+/** Turnierwiese und Geländestrecke: Hier baut jeder seine Hindernisse, darum steht in diesem Rechteck nichts, woran man hängen bleibt. r dehnt es aus. */
+const reitflaeche = (x: number, z: number, r = 0) => x > GELAENDE.x0 - r && x < GELAENDE.x1 + r && z > GELAENDE.z0 - r && z < GELAENDE.z1 + r;
+const waldWolken = merkWolken(2), waldRoh = (x: number, z: number) => waldWolken(x * .06 + 3, z * .06 + 8), waldDichte = (x: number, z: number) => reitflaeche(x, z, 1) ? 0 : waldRoh(x, z);
 const hofAbstand = (x: number, z: number) => Math.hypot(Math.max(-1.5 - x, 0, x - HOFBREITE - 1.5), Math.max(-1.5 - z, 0, z - 16.5));
 const schlossAbstand = (x: number, z: number) => Math.hypot(x - SCHLOSS_ORT[0], z - SCHLOSS_ORT[2]);
 const dorfAbstand = (x: number, z: number) => Math.hypot(x - DORF_ORT[0], z - DORF_ORT[1]);
@@ -21,7 +25,7 @@ const MUEHLE: Ort = [30, -37];
 function neuWegAbstand(x: number, z: number): number { if (bettFuer !== HOFBREITE) bettBauen(); let d = 99; for (const q of bettZellen.get(bettKey(x, z)) || []) { if (!q.w) continue; const t = klemm(((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.l2, 0, 1); d = Math.min(d, Math.hypot(x - q.ax - q.dx * t, z - q.az - q.dz * t)); } return d; }
 const ortAbstand = (o: Ort, x: number, z: number) => Math.hypot(x - o[0], z - o[1]);
 /** Freie Fläche, die niemand sonst braucht: kein Weg, kein Fluss, kein Schloss, kein Dorf, kein Nachbarhof, kein Buchenwald. */
-const freiesLand = (x: number, z: number) => Math.abs(z - flussZ(x)) > flussBreit(x) + 1 && ortAbstand(WALD_ORT, x, z) > 21 && ortAbstand(LICHTUNG_ORT, x, z) > 6.5 && ortAbstand(GARTEN_ORT, x, z) > 7 && wegAbstand(x, z) > 2.4 && Math.abs(z - 14.7) > 2.3 && schlossAbstand(x, z) > 11.5 && dorfAbstand(x, z) > 21 && fernHoefe().every(([a, b]) => Math.hypot(x - a, z - b) > 4.8) && Math.hypot(x - MUEHLE[0], z - MUEHLE[1]) > 3 && Math.hypot(x - WARTE_ORT[0], z - WARTE_ORT[1]) > 11 && neuWegAbstand(x, z) > 2 && gleisFrei(x, z);
+const freiesLand = (x: number, z: number) => Math.abs(z - flussZ(x)) > flussBreit(x) + 1 && ortAbstand(WALD_ORT, x, z) > 21 && ortAbstand(LICHTUNG_ORT, x, z) > 6.5 && ortAbstand(GARTEN_ORT, x, z) > 7 && wegAbstand(x, z) > 2.4 && Math.abs(z - 14.7) > 2.3 && wieseAbstand(x, z) > (x > 14 ? 4.4 : 1.8) && schlossAbstand(x, z) > 11.5 && dorfAbstand(x, z) > 21 && fernHoefe().every(([a, b]) => Math.hypot(x - a, z - b) > 4.8) && Math.hypot(x - MUEHLE[0], z - MUEHLE[1]) > 3 && Math.hypot(x - WARTE_ORT[0], z - WARTE_ORT[1]) > 11 && neuWegAbstand(x, z) > 2 && gleisFrei(x, z);
 
 // ---------------------------------------------------------------- Felder rund um den Hof
 
@@ -40,14 +44,20 @@ function felder(): Feld[] {
   if (felderFuer === HOFBREITE) return felderListe; felderFuer = HOFBREITE; felderListe = []; const orte: [number, number][] = [];
   for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) {
     const n = i * 31 + j * 7, B = 8.6 + Math.floor(rausch(j * 5) * 3) * 1.7, T = 6.6, u = i * 2.6 + (j & 1), v = j * 2.4; if (orte.some(([a, b], k) => Math.abs(a - u) < (felderListe[k].b + 1.3 + B) / 2 && Math.abs(b - v) < (felderListe[k].t + 1.3 + T) / 2)) continue; let ok = true;
-    for (const a of [-.46, -.2, .1, .46]) for (const b of [-.44, 0, .44]) { const [x, z] = feldOrt(u + a * B, v + b * T), d = hofAbstand(x, z); if (d < 3.6 || d > 62 || Math.abs(x - WELT_X) > 91 || Math.abs(z - 2) > 71 || !freiesLand(x, z) || waldDichte(x, z) > .53) { ok = false; break; } }
+    for (const a of [-.46, -.2, .1, .46]) for (const b of [-.44, 0, .44]) { const [x, z] = feldOrt(u + a * B, v + b * T), d = hofAbstand(x, z); if (d < 3.6 || d > 62 || Math.abs(x - WELT_X) > 91 || Math.abs(z - 2) > 71 || !freiesLand(x, z) || waldRoh(x, z) > .53) { ok = false; break; } }
     if (!ok || rausch(n + 40) < .1 && hofAbstand(...feldOrt(u, v)) > 9) { if (ok) orte.push([1e4, 1e4]), felderListe.push({ x: 1e4, z: 1e4, b: 0, t: 0, art: 3, nr: 0 }); continue; } const [x, z] = feldOrt(u, v), q = rausch(n + 3); orte.push([u, v]); felderListe.push({ x, z, b: B - 1.3, t: T - 1.3, art: q < .27 ? 0 : q < .46 ? 1 : q < .64 ? 2 : q < .9 ? 3 : 4, nr: n });
   }
   felderListe = felderListe.filter(f => f.x < 1e3);
   return felderListe;
 }
+/** Rasen der Turnierwiese: helle und dunkle Bahnen, wie der Mäher hin und her fährt, außen herum einmal im Kreis. */
+function wieseMalen(g: CanvasRenderingContext2D): void {
+  const { x0, x1, z0, z1 } = TURNIERWIESE, G = ['#86b04a', '#84a84a', '#93984c', '#94a070'][JZ3], hell = ton(G, .13), dunkel = ton(G, -.17), R = 1.5, b = (x1 - x0 - 2 * R) / 16; g.fillStyle = hell; g.fillRect(x0 - .4, z0 - .5, x1 - x0 + .8, z1 - z0 + .9); g.fillStyle = ton(G, -.05); g.fillRect(x0 + .55, z0 + .5, x1 - x0 - 1.1, z1 - z0 - 1.05);
+  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? hell : dunkel; g.fillRect(x0 + R + i * b, z0 + R, b, z1 - z0 - 2 * R); } g.fillStyle = 'rgba(244,246,236,.8)'; for (const [x, z, w, t] of [[x0, z0, .1, z1 - z0], [x0, z1 - .1, x1 - x0, .1]]) g.fillRect(x, z, w, t);
+}
 /** Malt alle Felder mit ihren Reihen. dichte malt statt der Farbe, wie hoch die Halme stehen. */
 function felderMalen(g: CanvasRenderingContext2D, dichte = false): void {
+  if (!dichte) wieseMalen(g);
   for (const f of felder()) {
     const [grund, reihe, abst, halme] = FELD_BILD[f.art][JZ3]; g.save(); g.translate(f.x, f.z); g.rotate(FELD_DREH); if (dichte) { g.fillStyle = `rgb(${halme},${halme},${halme})`; g.fillRect(-f.b / 2, -f.t / 2, f.b, f.t); g.restore(); continue; }
     g.beginPath(); for (let k = 0; k < 40; k++) { const w = k / 40 * 4, s = Math.floor(w), q = w - s, x = [q - .5, .5, .5 - q, -.5][s] * f.b, z = [-.5, q - .5, .5, .5 - q][s] * f.t, r = 1 + (rausch(f.nr + k) - .5) * .05; if (k) g.lineTo(x * r, z * r); else g.moveTo(x * r, z * r); } g.closePath(); g.clip(); g.fillStyle = grund; g.fillRect(-f.b, -f.t, f.b * 2, f.t * 2);
@@ -90,7 +100,7 @@ function talPlan(ziel: Bodenplan | null, baeume: { x: number; z: number; g: numb
   const ufer = (q: CanvasRenderingContext2D, zu: number, st: number) => { q.fillStyle = `rgba(255,255,255,${st})`; q.beginPath(); for (let x = x0; x <= x1; x += 1) q.lineTo(x, flussZ(x) - flussBreit(x) - zu); for (let x = x1; x >= x0; x -= 1) q.lineTo(x, flussZ(x) + flussBreit(x) + zu); q.fill(); };
   const [wx, wz] = WALD_ORT, buche = (q: CanvasRenderingContext2D, r: number, st: number) => { for (let i = 0; i < 150; i++) { const a = i * 2.4, d = Math.sqrt((i + .5) / 150) * r; fleck(q, wx + Math.cos(a) * d, wz + Math.sin(a) * d, 2.1, st); } };
   return planMalen(ziel, TK.mx, TK.mz, TK.gx, TK.gz, px, [
-    g => weichMalen(g, .15, q => { bodenLinie(q, STRASSE, 1.34); bodenLinie(q, al, allee ? 1.25 : 1.05, allee ? 1 : .8); for (const w of kies) bodenLinie(q, w.p, breitW(w), .95); for (const w of erdig) if (w.id !== 'wald' && w.id !== 'steg') bodenLinie(q, w.p, w.b * .8, .4); fleck(q, -7.5, -12.8, 1.5, 1, .8); for (const [x, z, a, b] of kiesbaenke()) { fleck(q, x, z, a, .55, b); fleck(q, x + a * .2, z, a * .7, .6, b * .6); } fleck(q, WARTE_ORT[0], WARTE_ORT[1], 3.6, .62); for (const [x, z] of fernHoefe()) fleck(q, x, z, 2.6, .5); fleck(q, MUEHLE[0], MUEHLE[1], 2, .55); fleck(q, GARTEN_ORT[0], GARTEN_ORT[1], 1.1, .9); dorfWegePlan(q, 0); }),
+    g => weichMalen(g, .15, q => { bodenLinie(q, STRASSE, 1.34); bodenLinie(q, al, allee ? 1.25 : 1.05, allee ? 1 : .8); for (const w of kies) bodenLinie(q, w.p, breitW(w), .95); for (const w of erdig) if (w.id !== 'wald' && w.id !== 'steg') bodenLinie(q, w.p, w.b * .8, .4); fleck(q, -7.5, -12.8, 1.5, 1, .8); for (const [x, z, a, b] of kiesbaenke()) { fleck(q, x, z, a, .55, b); fleck(q, x + a * .2, z, a * .7, .6, b * .6); } fleck(q, WARTE_ORT[0], WARTE_ORT[1], 3.6, .62); for (const [x, z] of fernHoefe()) fleck(q, x, z, 2.6, .5); fleck(q, MUEHLE[0], MUEHLE[1], 2, .55); fleck(q, GARTEN_ORT[0], GARTEN_ORT[1], 1.1, .9); for (const p of TURNIERWEGE) bodenLinie(q, p, 1.1, .85); fleck(q, ...RICHTERTURM, 1.05, .8); dorfWegePlan(q, 0); }),
     g => { weichMalen(g, .3, q => dorfWegePlan(q, 1)); weichMalen(g, .45, q => { for (const [x, z, a] of wald) fleck(q, x, z, 1.7, a); buche(q, 19, .8); ufer(q, .1, .4); bodenLinie(q, al, 2, .36); bodenLinie(q, STRASSE, 2.1, .36); for (const w of kies) bodenLinie(q, w.p, w.b + .7, .36); for (const w of erdig) bodenLinie(q, w.p, w.b + .75, .45); for (const b of baeume) fleck(q, b.x, b.z, .62 * b.g, .85); for (const h of HUERDEN) if (h.art === 'stamm' || h.art === 'balken' || h.art === 'hecke') for (const s of [-1, 1]) fleck(q, h.x + Math.cos(h.dreh) * s * 1.1, h.z - Math.sin(h.dreh) * s * 1.1, .8, .42); for (const [x, z] of fernHoefe()) fleck(q, x, z, 3.6, .6); fleck(q, WARTE_ORT[0], WARTE_ORT[1], 4.6, .45); }); weichMalen(g, .16, q => { ufer(q, -.45, 1); for (const w of erdig) bodenLinie(q, w.p, breitW(w), .95); }); for (const h of GRAEBEN) weichMalen(g, .16, q => { for (const [b, a] of [[1.9, .3], [1.25, .85]]) bodenLinie(q, [[h.x - h.s * h.b / 2, h.z - h.c * h.b / 2], [h.x + h.s * h.b / 2, h.z + h.c * h.b / 2]], b, a); }); },
     g => weichMalen(g, .4, q => { for (const b of baeume) if (b.art !== 'fichte') { fleck(q, b.x, b.z, 1.5 * b.g, .55); fleck(q, b.x, b.z, .9 * b.g, .6); } for (const [x, z] of wald) fleck(q, x, z, 1.7, .22); buche(q, 20, .8); dorfWegePlan(q, 2); }),
     g => weichMalen(g, .11, q => { for (const s of spurPaar(al, .33)) bodenLinie(q, s, .2, .9); for (const s of spurPaar(STRASSE, .33)) bodenLinie(q, s, .22, .95); for (const w of kies) for (const s of spurPaar(w.p, .3)) bodenLinie(q, s, .18, .75); for (const w of erdig) for (const s of spurPaar(w.p, .2, .12)) bodenLinie(q, s, .2, .6); dorfWegePlan(q, 3); }),
