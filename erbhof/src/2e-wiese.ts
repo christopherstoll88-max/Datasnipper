@@ -66,7 +66,7 @@ const teppichGLSL = (blume: boolean, weit: boolean) => `vec2 g=mod(ort.xy*uFeld-
   float rand=1.-smoothstep(.36,.49,max(abs(g.x),abs(g.y))/uFeld);vec2 ku=(wo-uKM.xy)/uKM.zw+.5;vec4 kf=texture2D(uKF,ku),kh=texture2D(uKH,ku);${weit ? 'vec2 kr=min(ku,1.-ku);float ki=smoothstep(.02,.06,min(kr.x,kr.y));if(ki<1.){vec2 kv=(wo-uWM.xy)/uWM.zw+.5;vec4 wf=texture2D(uWF,kv);wf.a*=uWA;if(kv.x<.01||kv.x>.99||kv.y<.01||kv.y>.99)wf.a=0.;kf=mix(wf,kf,ki);kh=mix(texture2D(uWH,kv),kh,ki);}' : 'if(ku.x<.01||ku.x>.99||ku.y<.01||ku.y>.99)kf.a=0.;'}
   ${blume ? 'float bu=ns2(wo*.17+3.)*.65+ns2(wo*.6)*.35,gr=kf.a*rand*smoothstep(.4,.56,bu)*step(.5,kf.a)*uBl;' : 'float gr=kf.a*rand*(.55+.75*h1*h1+.25*ns2(wo*.45));gr*=1.-uSchnee*.45;if(uBr>.95)gr*=smoothstep(uNah,uNah*1.64,distance(cameraPosition,vec3(wo.x,kh.r,wo.y)));'}
   float ca=cos(ort.z*6.283),sa=sin(ort.z*6.283),ho=${blume ? '(.75+.5*h1)*uHo' : 'uHo*gr'},br=uBr*(.8+.45*h2);vec3 q=position;q.xz=wz+(q.xz-wz)*${blume ? '1.' : 'min(1.,.22+gr)'};vH=hoch;vA=vec3(h1,h2,h3);
-  float boe=boeBei(wo)*min(1.4,.25+2.2*uWind.z),wi=(sin(uZeit*1.3+wo.x*.5+wo.y*.35)+.5*sin(uZeit*(2.7+2.*step(.6,uWind.z))+wo.x*1.7+h1*6.))*(.3+.5*uWind.z)+boe*1.5;vBoe=min(boe,1.2);
+  float boe=boeBei(wo)*min(1.4,.25+2.2*uWind.z),wi=(sin(uZeit*1.3+wo.x*.5+wo.y*.35)+.5*sin(uZeit*(2.7+2.*step(.6,uWind.z))+wo.x*1.7+h1*6.))*(.3+.5*uWind.z)+boe*1.5;wi=wi>1.?1.+(wi-1.)/(1.+.5*(wi-1.)):wi;vBoe=min(boe,1.2);
   vec3 tp=vec3((q.x*ca-q.z*sa)*br,q.y*ho,(q.x*sa+q.z*ca)*br);tp.xz+=uWind.xy*(wi*hoch*hoch*ho*.37);tp.y-=max(wi-.8,0.)*hoch*hoch*ho*.12;
   tp+=vec3(wo.x,kh.r-.015,wo.y);if(gr<.07)tp=vec3(0.,-90.,0.);vB=kf.rgb;vec3 transformed=tp;`;
 type TeppichMass = { n: number; feld: number; breit: number; hoch: number; halme: number; glied: number };
