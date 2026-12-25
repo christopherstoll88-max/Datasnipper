@@ -452,7 +452,7 @@ const wer = o.wer ? o.wer === 'tante' ? 'Großtante Adelheid' : o.wer === 'raben
   // ---- Bild für Bild
   function groesse() {
     const st = document.documentElement.style, kopf = mini ? $('mini').offsetHeight : modus === 'raum' ? $('raumkopf').offsetHeight : 0, fuss = modus === 'raum' ? $('raumfuss').offsetHeight : 0; st.setProperty('--kopf', kopf + 'px'); st.setProperty('--fuss', fuss + 'px'); const r = cv.getBoundingClientRect(); if (!r.width) return; buehne.groesse(r.width, r.height); ob = Math.min(2, devicePixelRatio || 1); oc.width = Math.round(r.width * ob); oc.height = Math.round(r.height * ob); }
-  new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (Math.abs(r.width - buehne.b) > .5 || Math.abs(r.height - buehne.h) > .5) groesse(); }).observe(cv);
+  new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (Math.abs(r.width - buehne.b) > .5 || Math.abs(r.height - buehne.h) > .5) { groesse(); zeichneAlles(1e-4); } }).observe(cv);
   let sek = 0, sich = 0, gitter: THREE.LineSegments | null = null, gitterB = 0;
   function gitterAn(an: boolean) { if (an && gitterB !== breite(s)) { if (gitter) { welt.sz.remove(gitter); gitter.geometry.dispose(); } gitterB = breite(s); const p: number[] = []; for (let x = 0; x <= gitterB; x++) p.push(x, .035, 0, x, .035, WEG_Y); for (let z = 0; z <= WEG_Y; z++) p.push(0, .035, z, gitterB, .035, z); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gitter = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#fffaf0', transparent: true, opacity: .42 })); welt.sz.add(gitter); } if (gitter) gitter.visible = an; }
   function hofBild(dt: number) {
@@ -465,9 +465,13 @@ const wer = o.wer ? o.wer === 'tante' ? 'Großtante Adelheid' : o.wer === 'raben
   }
   function bild(t: number) {
     requestAnimationFrame(bild); const roh = (t - letzte) / 1000 || 0, dt = Math.min(.1, roh); letzte = t; zeit += dt; WETTERWERT.uZeit.value = ruhe ? 5 : zeit; maleBilder(s, mini ? 3 : 9);
-    if (mini) { const m = mini; m.bild(dt); if (mini === m) { og.setTransform(ob, 0, 0, ob, 0, 0); og.clearRect(0, 0, buehne.b, buehne.h); m.hud(og, buehne.b, buehne.h); } } else if (modus === 'raum' && editor) { editor.zeige(zeit, ruhe); og.clearRect(0, 0, oc.width, oc.height); } else if (modus === 'platz') platzSchritt(dt); else if (modus === 'ritt' && ritt) rittSchritt(dt); else if (modus === 'bau' && bau) bauSchritt(dt); else hofBild(dt); klangUmgebung();
     if (meldT > 0 && (meldT -= dt) <= 0) $('meld').className = ''; if ((sek += dt) > .4) { sek = 0; maleRate(); male(); pruefe(); } if ((sich += dt) > 4) { sich = 0; if (laeuft) void netz.raus(s); } messe(roh);
+    zeichneAlles(dt); if (buehne.verschmutzt) zeichneAlles(1e-4); klangUmgebung();
   }
-  if (window.ResizeObserver) { const r = new ResizeObserver(() => groesse()); r.observe($('raumfuss')); r.observe($('raumkopf')); r.observe($('mini')); }
+  /** Das Bild kommt immer zuletzt: Kacheln und Größenwechsel leeren die Fläche, danach darf nichts mehr kommen, sonst blitzt es. */
+  function zeichneAlles(dt: number) {
+    if (mini) { const m = mini; m.bild(dt); if (mini === m) { og.setTransform(ob, 0, 0, ob, 0, 0); og.clearRect(0, 0, buehne.b, buehne.h); m.hud(og, buehne.b, buehne.h); } } else if (modus === 'raum' && editor) { editor.zeige(zeit, ruhe); og.clearRect(0, 0, oc.width, oc.height); } else if (modus === 'platz') platzSchritt(dt); else if (modus === 'ritt' && ritt) rittSchritt(dt); else if (modus === 'bau' && bau) bauSchritt(dt); else hofBild(dt);
+  }
+  if (window.ResizeObserver) { const r = new ResizeObserver(() => { groesse(); zeichneAlles(1e-4); }); r.observe($('raumfuss')); r.observe($('raumkopf')); r.observe($('mini')); }
   groesse(); gueteSetzen(); void los(); requestAnimationFrame(bild); setInterval(() => { if (laeuft && !document.hidden && (blatt?.art === 'tal' || modus === 'platz')) netz.holeTal(); }, 20000);
 }

@@ -205,10 +205,11 @@ class HofWelt {
   /** Sucht die Pflanzen für dieses Bild heraus. Der Schattenkreis kommt vom Licht. */
   private pflanzen(c: THREE.PerspectiveCamera, x: number, z: number) { c.aspect = buehne.b / buehne.h; c.updateProjectionMatrix(); c.updateMatrixWorld(); const s = this.licht.sonne; this.wald?.stelle(c, x, z, this.nah, this.umDt, s.target.position.x, s.target.position.z, s.shadow.camera.right + 1); this.marken?.stelle(c.position, WETTERWERT.uZeit.value, this.nah); if (this.marken?.fertig && !this.lampenMit) this.alleLampen(); this.hofGrob(this.nah && Math.hypot(x - klemm(x, 0, HOFBREITE), z - klemm(z, 0, 14)) > (buehne.guete === 'hoch' ? 38 : buehne.guete === 'mittel' ? 26 : 16) - (this.hofFern ? 2 : 0)); }
   private umDt = .016; private umZeit = 0; private umDa = false; private nah = false; private rv = new THREE.Vector3();
-  private bildF = new THREE.Frustum();
+  /** Die Lage der Schatten gehört zu dem Bild, in dem sie gezeichnet wurden. Beim Zählen darf sie sich nicht ändern, sonst springen alle Schatten, sobald sich die Kamera bewegt. */
+  private bildF = new THREE.Frustum(); private sm = new THREE.Matrix4();
   /** Zählt vor dem Zeichnen, was außer Halmen und Bäumen in Bild, Schatten und Spiegel liegt. Der Schatten zählt immer mit, auch wenn er in diesem Bild nicht neu gezeichnet wird. */
   private zaehle(c: THREE.PerspectiveCamera, spiegel: boolean): number {
-    const f = this.bildF.setFromProjectionMatrix(this.bm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), l = this.licht.sonne; l.updateMatrixWorld(); l.target.updateMatrixWorld(); l.shadow.updateMatrices(l); const sf = l.shadow.getFrustum(), aus = new Set<THREE.Object3D>(this.teppiche.map(t => t.netz)); if (this.wald) aus.add(this.wald.gruppe); let n = 0;
+    const f = this.bildF.setFromProjectionMatrix(this.bm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), l = this.licht.sonne; l.updateMatrixWorld(); l.target.updateMatrixWorld(); this.sm.copy(l.shadow.matrix); l.shadow.updateMatrices(l); l.shadow.matrix.copy(this.sm); const sf = l.shadow.getFrustum(), aus = new Set<THREE.Object3D>(this.teppiche.map(t => t.netz)); if (this.wald) aus.add(this.wald.gruppe); let n = 0;
     const geh = (o: THREE.Object3D) => {
       if (!o.visible || aus.has(o)) return; if (o instanceof THREE.Mesh) {
         const g = o.geometry as THREE.BufferGeometry, q = g.userData.schatten as number[] | undefined, mal = o instanceof THREE.InstancedMesh ? o.count : (g as THREE.InstancedBufferGeometry).instanceCount ?? 1, a = Math.min((g.index || g.getAttribute('position')).count, g.drawRange.count) / 3 * mal, m = o.layers.mask;
