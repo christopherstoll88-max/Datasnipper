@@ -246,7 +246,7 @@ function handle2(s: Spielstand, h: Handlung, id: string, guete: number, id2: str
 const AUFGABEN: Record<string, [string, number]> = { putzen: ['Pferde putzen', 2], ausritt: ['Ausreiten', 1], boden: ['Bodenarbeit machen', 1], stunde: ['Reitstunden geben', 2], auftrag: ['Nachbarn helfen', 1], futter: ['Pferde füttern', 3], runde: ['Stallrunden machen', 2], maehen: ['Heu machen', 1], misten: ['Stall misten', 1], kunst: ['Lektionen üben', 1], fest: ['Ein Fest geben', 1] };
 const AUFGABE_AB: Record<string, number> = { runde: 2, kunst: 4, fest: 3 };
 /** Jeden Morgen kommt eine Aufgabe dazu, bis drei warten. Keine verfällt. */
-function neueAufgaben(s: Spielstand, n = 1) { while (n-- > 0 && s.aufgaben.length < 3) { const k = waehle(Object.keys(AUFGABEN).filter(a => (AUFGABE_AB[a] || 1) <= s.stufe && !s.aufgaben.some(x => x.k === a) && !(['futter', 'runde', 'misten'].includes(a) && kraft(s, 'pflege').length) && !(a === 'maehen' && kraft(s, 'landwirt').length) && (a !== 'kunst' || s.pferde.some(p => Object.keys(LEKTIONEN).some(l => p.wert.rittig >= LEKTIONEN[l].ab))))); s.aufgaben.push({ k, soll: AUFGABEN[k][1], ist: 0 }); } }
+function neueAufgaben(s: Spielstand, n = 1) { if (!offen(s, 'kalender')) return; while (n-- > 0 && s.aufgaben.length < 3) { const k = waehle(Object.keys(AUFGABEN).filter(a => (AUFGABE_AB[a] || 1) <= s.stufe && offen(s, TU_NEU[a as Handlung] || '') && !s.aufgaben.some(x => x.k === a) && !(['futter', 'runde', 'misten'].includes(a) && kraft(s, 'pflege').length) && !(a === 'maehen' && kraft(s, 'landwirt').length) && (a !== 'kunst' || s.pferde.some(p => Object.keys(LEKTIONEN).some(l => p.wert.rittig >= LEKTIONEN[l].ab))))); s.aufgaben.push({ k, soll: AUFGABEN[k][1], ist: 0 }); } }
 function aufgabeZaehlen(s: Spielstand, k: string) {
   const a = s.aufgaben.find(x => x.k === k); if (!a || ++a.ist < a.soll) return; s.aufgaben = s.aufgaben.filter(x => x !== a); const l = 20 + s.stufe * 5; geld(s, l); ruf(s, 1); s.punkte++; s.meldung = tuerFrei(s) ? 'Aufgabe geschafft. Im Hofkalender ist eine Tür offen.' : `Aufgabe geschafft: ${l} Taler.`;
 }
@@ -271,13 +271,17 @@ function abrechnung(s: Spielstand, z: string[]) {
     for (const k of [...s.personal]) { k.tage++; k.laune = klemm(k.laune + (da ? 1 : -25) + (meister ? 2 : 0) + (k.rolle === 'pflege' && last ? -4 : 0)); if (!k.spezial && k.tage >= 14) { k.spezial = true; k.koennen = Math.min(5, k.koennen + 1); z.push(`${k.name} hat sich weitergebildet und schafft jetzt mehr.`); } kraftGeschichte(k, z); if (k.laune < 10) { s.personal = s.personal.filter(x => x !== k); z.push(`${k.name} kündigt.`); } } }
 }
 /** Morgen: neue Einsteller, Geburten, Bauarbeiten in Räumen, Dienst des Personals. */
+function einstellerKommt(s: Spielstand): string {
+  const f = waehle(Object.values(FARBEN).slice(0, 8)), n = waehle(['Frau Sommer', 'Herr Yilmaz', 'Familie Brandt', 'Frau Lind', 'Herr Nowak', 'Frau Ahrens', 'Familie Costa', 'Herr Behrens'].filter(x => !s.einsteller.some(e => e.name === x)));
+  const e = { id: 'e' + s.nr++, name: n, pferd: freierName(s, zufall() < 0.5), fell: f[0], maehne: f[1], froh: 60, versorgt: false }; s.einsteller.push(e); return `${n} stellt ${e.pferd} bei uns ein.`;
+}
 function morgen(s: Spielstand, z: string[]) {
   const jz = jahreszeit(s); s.starts = 0; s.ergebnis = null;
   if (saisonTag(s) === 1) { z.push(`Es wird ${JAHR[jz]}.`); if (jz === 0) s.pferde.forEach(p => { p.alter++; }); }
   if (s.stufe >= 2) {
     const frei = zahlBau(s, 'estall') * 4 - s.einsteller.length, kom = (['paddock', 'wasch', 'stueb', 'platz'] as Bauart[]).filter(a => zahlBau(s, a)).length;
-    if (frei > 0 && zufall() < 0.5 + kom * 0.12) { const f = waehle(Object.values(FARBEN).slice(0, 8)), n = waehle(['Frau Sommer', 'Herr Yilmaz', 'Familie Brandt', 'Frau Lind', 'Herr Nowak', 'Frau Ahrens', 'Familie Costa', 'Herr Behrens'].filter(x => !s.einsteller.some(e => e.name === x))); const e = { id: 'e' + s.nr++, name: n, pferd: freierName(s, zufall() < 0.5), fell: f[0], maehne: f[1], froh: 60, versorgt: false }; s.einsteller.push(e); z.push(`${n} stellt ${e.pferd} bei uns ein.`); }
-    if ((s.tag - 1) % 7 === 0 || !s.bewerber.length) neueBewerber(s); if (wochentag(s) === 2) marktAusbau(s); if (wochentag(s) === 5) z.push('Heute ist Turniertag.');
+    if (frei > 0 && offen(s, 'einst') && zufall() < 0.5 + kom * 0.12) z.push(einstellerKommt(s));
+    if ((s.tag - 1) % 7 === 0 || !s.bewerber.length) neueBewerber(s); if (wochentag(s) === 2 && offen(s, 'markt')) marktAusbau(s); if (wochentag(s) === 5 && offen(s, 'turnier')) z.push('Heute ist Turniertag.');
     if (s.tag > 20 && zufall() < 0.07) { const k = s.bauten.find(b => b.art === 'koppel' && b.ok && !b.arbeit); if (k) { k.ok = false; s.pferde.forEach(p => { p.ort = 'stall'; }); z.push('In der Nacht hat der Sturm einen Koppelzaun umgeworfen.'); } }
     else if (s.tag > 16 && zufall() < 0.06) { const p = waehle(s.pferde); p.bed.sauber = klemm(p.bed.sauber - 30); p.bed.bewegung = klemm(p.bed.bewegung + 25); z.push(`${p.name} ist ausgebüxt und stand morgens in Frau Petersens Garten.`); }
   }
@@ -310,5 +314,5 @@ const ALLEE_PREIS = 2000;
 function ergaenze(s: Spielstand): Spielstand {
   const neu = { personal: [], bewerber: [], einsteller: [], schleifen: [], traechtig: [], raeume: [], zuchtbuch: [], projekte: [], aufgaben: [], punkte: 0, starts: 0, feste: {}, ergebnis: null, meldung: '', decke: '#f5f0e4', ...dauerNeu(s) };
   const sauber = (v: unknown): unknown => typeof v === 'string' ? v.replace(/[<>&"]/g, '') : Array.isArray(v) ? v.map(sauber) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, sauber(w)])) : v;
-  return winterLaden(schuleLaden(dorfLaden(parcoursLaden(wesenLaden(rittLaden(nachruestung({ ...neu, ...(sauber(s) as Spielstand), figur: figurSauber(s.figur) })), !Array.isArray(s.zeug))))));
+  return neuesLaden(winterLaden(schuleLaden(dorfLaden(parcoursLaden(wesenLaden(rittLaden(nachruestung({ ...neu, ...(sauber(s) as Spielstand), figur: figurSauber(s.figur) })), !Array.isArray(s.zeug)))))));
 }

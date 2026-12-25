@@ -181,7 +181,7 @@ function vergeht(s: Spielstand, minuten: number) {
 
 const KINDER = ['Lena', 'Mia', 'Emma', 'Jonas', 'Clara', 'Ida', 'Paul', 'Frieda', 'Leni', 'Ben', 'Hanna', 'Greta'];
 function gaesteKommen(s: Spielstand) {
-  if (s.tut < TUT_ENDE) return;
+  if (s.tut < TUT_ENDE || !offen(s, 'kinder')) return;
   const wo = wochentag(s) >= 5;
   let n = wo ? 3 : 1 + (s.ansehen > 30 ? 1 : 0) + (s.ansehen > 65 ? 1 : 0);
   if (s.stufe > 1) n += 1 + zahlBau(s, 'parkplatz') + (jahreszeit(s) === 1 && zahlBau(s, 'stueb') ? 3 : 0) + (nass(s) || s.wetter === 'schnee' ? 0 : zahlBau(s, 'platz'));
@@ -287,7 +287,7 @@ function handle(s: Spielstand, h: Handlung, id: string, guete = 0.6, id2 = ''): 
     case 'ausritt':
       rittWirkung(s, p, 1, guete, 1 + 2 * guete); satteln(p);
       t = `Ausritt mit ${p.name}: ${Math.round(guete * 100)} %.`;
-      if (guete > 0.95 && !s.heute.goldritt && zufall() < 0.4) { s.heute.goldritt = true; s.gold++; t += ' Goldhufeisen gefunden!'; }
+      if (guete > 0.95 && !s.heute.goldritt && offen(s, 'gold') && zufall() < 0.4) { s.heute.goldritt = true; s.gold++; t += ' Goldhufeisen gefunden!'; }
       t += erkunde(s, id2 || 'dorf', guete) + (s.tut < TUT_ENDE - 1 ? '' : erlebe(s, p, 'gelaende', STRECKENART[id2 || 'dorf']) + erlebe(s, p, 'wetter', s.wetter)) + (s.stat.absatteln ? '' : ' Zum Schluss noch absatteln.');
       break;
     case 'boden': plus('bewegung', 18); plus('laune', p.charakter === 'stur' ? 1 : 4); bind(1 + 2 * guete); lern('gehorsam', 5 + 6 * guete); lern('rittig', 2 + 2 * guete); t = p.wert.gehorsam < p.anlage.gehorsam ? `${p.name} hat dazugelernt.` : `${p.name} kann das längst und macht trotzdem gern mit.`; break;
@@ -374,18 +374,22 @@ function ziele(s: Spielstand): { k: string; text: string; ok: boolean; stand?: s
   ];
 }
 
-const TUTORIAL: { k: Handlung; text: string; wo: string }[] = [
-  { k: 'futter', text: 'Da bist du ja! Ich bin Frau Petersen von nebenan. Die beiden haben Hunger. Tipp auf ein Pferd und gib ihm Heu.', wo: 'p1' },
+/** Der erste Vormittag, ein Handgriff nach dem anderen. Alles Weitere erklären die Neuheiten. */
+const TUTORIAL: { k: Handlung | 'absatteln'; text: string; wo: string }[] = [
+  { k: 'futter', text: 'Da bist du ja! Ich bin Frau Petersen von nebenan. Die beiden haben Hunger. Tipp auf Rosalie und gib ihr Heu.', wo: 'p1' },
+  { k: 'wasser', text: 'So ein Ballen ist trocken wie mein Sandkuchen. Bring ihr gleich einen Eimer Wasser hinterher.', wo: 'p1' },
   { k: 'misten', text: 'Puh, hier hat lange keiner gemistet. Tipp auf den Stall und nimm die Gabel.', wo: 'b1' },
   { k: 'putzen', text: 'Nun das Fell. Rosalie liebt es, geputzt zu werden. Rubbel die Flecken weg.', wo: 'p1' },
   { k: 'zaun', text: 'Der Zaun an der Koppel ist morsch. Bretter kosten 60 Taler, dann können die Pferde endlich raus.', wo: 'b2' },
-  { k: 'ausritt', text: 'Und jetzt das Schönste: Reite mit Rosalie aus. Moritz braucht vorher noch Bodenarbeit.', wo: 'p1' },
+  { k: 'fuehren', text: 'Moritz schaut schon die ganze Zeit zum Gras. Tipp auf ihn und führ ihn auf die Koppel, das macht gute Laune.', wo: 'p2' },
+  { k: 'ausritt', text: 'Und jetzt das Schönste: Reite mit Rosalie aus. Moritz bleibt hier, der hält Reiter noch für ein Gerücht.', wo: 'p1' },
+  { k: 'absatteln', text: 'Schön war das, man hört sie bis hier schnauben. Nimm ihr noch den Sattel ab. Mit Sattel schläft es sich schlecht.', wo: 'p1' },
 ];
 const TUT_ENDE = TUTORIAL.length;
 function tutorialWeiter(s: Spielstand): boolean {
   const vor = s.tut;
   while (s.tut < TUT_ENDE && s.stat[TUTORIAL[s.tut].k]) s.tut++;
-  if (s.tut === TUT_ENDE && vor < TUT_ENDE) { geld(s, 50); s.gold++; neuerAuftrag(s); return true; }
+  if (s.tut === TUT_ENDE && vor < TUT_ENDE) { geld(s, 50); if (!s.neues) { s.gold++; neuerAuftrag(s); } return true; }
   return false;
 }
 
@@ -441,10 +445,10 @@ function schlafen(s: Spielstand): Bericht {
   if (s.bestellt.includes('arzt')) { s.pferde.forEach(p => { p.bed.gesund = 100; }); z.push('Die Tierärztin war da. Alle Pferde sind gesund.'); }
   s.bestellt = []; s.gaeste = []; s.tag++; s.min = 360; s.heute = { ein: 0, aus: 0, ansehen: 0, goldritt: false }; delete s.ritt;
   s.wetter = neuesWetter(s);
-  if (s.tut >= TUT_ENDE && s.auftraege.length < 3) { neuerAuftrag(s); z.push('Am Brett hängt ein neuer Auftrag.'); }
-  s.markt = []; if (wochentag(s) === 2) { if (s.stufe === 1) marktTag(s); z.push('Heute ist Pferdemarkt im Dorf.'); }
+  if (s.tut >= TUT_ENDE && offen(s, 'auftrag') && s.auftraege.length < 3) { neuerAuftrag(s); z.push('Am Brett hängt ein neuer Auftrag.'); }
+  s.markt = []; if (wochentag(s) === 2 && offen(s, 'markt')) { if (s.stufe === 1) marktTag(s); z.push('Heute ist Pferdemarkt im Dorf.'); }
   morgen(s, z); dauerMorgen(s, z); if (aufstieg(s) || s.stufe > vorher) ber.stufe = s.stufe;
-  if (wochentag(s) === 5 && s.stufe === 1) z.push('Wochenende: Am Nachmittag kommen Dorfkinder zum Ponyreiten.');
+  if (wochentag(s) === 5 && s.stufe === 1 && offen(s, 'kinder')) z.push('Wochenende: Am Nachmittag kommen Dorfkinder zum Ponyreiten.');
   if (s.stufe > vorher) s.kapTag = s.tag;
   if (s.tut >= TUT_ENDE) s.heute.liegt = legeFunde(s);
   return ber;

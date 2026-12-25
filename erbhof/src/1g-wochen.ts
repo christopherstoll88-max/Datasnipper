@@ -41,5 +41,5 @@ const TALWOCHEN: Talwoche[] = [
 ];
 
 /** Welche Talwochen dieser Hof beginnen darf, älteste zuerst. */
-const talwocheOffen = (s: Spielstand): number[] => TALWOCHEN.map((_, i) => i + 1).filter(n => n <= s.woche.n && !s.fertigeFolgen.includes('tw' + n) && !s.folgen.some(f => f.id === 'tw' + n));
+const talwocheOffen = (s: Spielstand): number[] => !offen(s, 'talwoche') ? [] : TALWOCHEN.map((_, i) => i + 1).filter(n => n <= s.woche.n && !s.fertigeFolgen.includes('tw' + n) && !s.folgen.some(f => f.id === 'tw' + n));
 const talwocheLaeuft = (s: Spielstand) => s.folgen.find(f => istTalwoche(f.id));

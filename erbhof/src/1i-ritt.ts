@@ -31,7 +31,7 @@ function legeFunde(s: Spielstand): string[] {
   return l;
 }
 /** Fundstücke, die heute noch in der Landschaft liegen. */
-const fundeHeute = (s: Spielstand): { revier: Revier; nr: number }[] => s.tut < TUT_ENDE || (s.heute.stueck || 0) >= STUECKE_AM_TAG ? [] : (s.heute.liegt || legeFunde(s)).filter(x => !s.funde.includes(x)).map(x => { const [r, i] = x.split(':'); return { revier: r as Revier, nr: +i }; });
+const fundeHeute = (s: Spielstand): { revier: Revier; nr: number }[] => s.tut < TUT_ENDE || !offen(s, 'funde') || (s.heute.stueck || 0) >= STUECKE_AM_TAG ? [] : (s.heute.liegt || legeFunde(s)).filter(x => !s.funde.includes(x)).map(x => { const [r, i] = x.split(':'); return { revier: r as Revier, nr: +i }; });
 let eisenTag = 0, eisenOrte: number[] = [];
 /** Die Stellen eines Tages: Jede neue liegt möglichst weit weg von den schon gewählten. */
 function hufeisenAm(tag: number): number[] {

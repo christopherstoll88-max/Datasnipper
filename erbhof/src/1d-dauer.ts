@@ -85,7 +85,7 @@ function steckEin(s: Spielstand, id: string, i: number): string { s.funde.push(`
 /** Sind alle fünf Stücke einer Strecke da, liegt das Blatt aus dem Tagebuch dabei. */
 function tagebuchblatt(s: Spielstand, id: string): string { if (s.blaetter.includes(id) || STRECKEN[id].funde.some((_, i) => !s.funde.includes(`${id}:${i}`))) return ''; s.blaetter.push(id); ruf(s, 6); s.gold++; return ' Dabei lag ein Blatt aus Adelheids Tagebuch.'; }
 function erkunde(s: Spielstand, id: string, guete: number, mindestens = 0): string {
-  zaehl(s, 'strecke_' + id); if (s.tut < TUT_ENDE) return ''; const da = fundeVon(s, id), rest = STRECKEN[id].funde.map((_, i) => i).filter(i => !da.includes(i)); let t = '';
+  zaehl(s, 'strecke_' + id); if (s.tut < TUT_ENDE || !offen(s, 'funde')) return ''; const da = fundeVon(s, id), rest = STRECKEN[id].funde.map((_, i) => i).filter(i => !da.includes(i)); let t = '';
   const n = Math.max(mindestens, zufall() < (.1 + .12 * guete + s.pech * .02) * (s.wetter === 'nebel' ? 2 : 1) ? 1 : 0); if (!n && rest.length) s.pech++;
   for (let k = 0; k < n && rest.length; k++) { t += steckEin(s, id, rest.splice(Math.floor(zufall() * rest.length), 1)[0]); }
   return t + tagebuchblatt(s, id);
@@ -144,8 +144,9 @@ function folgeStand(s: Spielstand, f: FolgeStand): [number, number, string, bool
   return [Math.min(n, zielWert(s, k) - f.basis), n, name, false];
 }
 function folgeStart(s: Spielstand): FolgeStand | null {
+  if (!offen(s, 'geschichten')) return null;
   const max = s.stufe < 2 ? 1 : s.stufe < 4 ? 2 : 3; if (s.folgen.filter(f => !istTalwoche(f.id)).length >= max || s.tag - s.folgeTag < 9) return null;
-  const f = FOLGEN.find(x => x.ab <= s.stufe && (!x.nach || s.fertigeFolgen.includes(x.nach)) && !s.fertigeFolgen.includes(x.id) && !s.folgen.some(y => y.id === x.id) && !s.folgen.some(y => folge(y.id).wer === x.wer)); if (!f) return null;
+  const f = FOLGEN.find(x => x.ab <= s.stufe && folgeMoeglich(s, x) && (!x.nach || s.fertigeFolgen.includes(x.nach)) && !s.fertigeFolgen.includes(x.id) && !s.folgen.some(y => y.id === x.id) && !s.folgen.some(y => folge(y.id).wer === x.wer)); if (!f) return null;
   const st: FolgeStand = { id: f.id, teil: 0, neu: true, basis: 0, ab: s.tag }; s.folgen.push(st); s.folgeTag = s.tag; return st;
 }
 /** Der Schritt wurde gelesen (und beantwortet): Lohn geben, Ziel scharf stellen oder Geschichte abschließen. */
@@ -161,7 +162,7 @@ function ereignisWahl(s: Spielstand, i: number): string { const e = ereignis(s.e
 
 function dauerMorgen(s: Spielstand, z: string[]) {
   if (s.tut < TUT_ENDE) return; if (saisonTag(s) === 1) serienEnde(s, z); folgeStart(s); if (WETTER_INFO[s.wetter]) z.push(`${WETTER_NAME[s.wetter]}: ${WETTER_INFO[s.wetter]}`);
-  if (s.tag > 3 && !s.ereignis && zufall() < .2) { const moeglich = EREIGNISSE.filter(e => e[1] <= s.stufe); let l = moeglich.filter(e => !s.ereignisse.includes(e[0])); if (!l.length) { s.ereignisse = []; l = moeglich; } s.ereignis = (l.filter(e => e[1] === s.stufe)[0] && zufall() < .5 ? waehle(l.filter(e => e[1] === s.stufe)) : waehle(l))[0]; }
+  if (s.tag > 3 && offen(s, 'geschichten') && !s.ereignis && zufall() < .2) { const moeglich = EREIGNISSE.filter(e => e[1] <= s.stufe); let l = moeglich.filter(e => !s.ereignisse.includes(e[0])); if (!l.length) { s.ereignisse = []; l = moeglich; } s.ereignis = (l.filter(e => e[1] === s.stufe)[0] && zufall() < .5 ? waehle(l.filter(e => e[1] === s.stufe)) : waehle(l))[0]; }
   if (s.tiere.includes('huehner') && zufall() < .5) { geld(s, 12); z.push('Die Hühner haben gelegt: 12 Taler für Eier.'); }
 }
 
@@ -191,5 +192,5 @@ const ERFOLGE: [string, string, string, (s: Spielstand) => boolean][] = [
 function nachlauf(s: Spielstand) {
   wesenNachlauf(s);
   for (const f of [...s.folgen]) if (!f.neu) { const [ist, soll, , gib] = folgeStand(s, f); if (!gib && ist >= soll && s.tag > f.ab) folgeWeiter(s, f); }
-  for (const e of ERFOLGE) if (!s.erfolge.includes(e[0]) && e[3](s)) { s.erfolge.push(e[0]); s.gold++; if (!s.meldung) s.meldung = `Erfolg: ${e[1]}. Dafür gibt es ein Goldhufeisen.`; }
+  neuesNachlauf(s); if (offen(s, 'erfolge')) for (const e of ERFOLGE) if (!s.erfolge.includes(e[0]) && e[3](s)) { s.erfolge.push(e[0]); s.gold++; if (!s.meldung) s.meldung = `Erfolg: ${e[1]}. Dafür gibt es ein Goldhufeisen.`; }
 }

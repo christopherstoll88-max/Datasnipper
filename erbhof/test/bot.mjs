@@ -9,10 +9,12 @@ function spieler(s,guete,o={}){
   const nat={sek:0,neu:{},tagSek:[],befehle:0},merk=(art,id)=>{const k=art+':'+id;if(!nat.neu[k])nat.neu[k]=[s.tag,nat.sek]},protokoll=[];
   const b=(...a)=>{const r=fuehreAus(s,a);nat.befehle++;if(o.protokoll)protokoll.push(a);if(!r.f&&a[0]!=='zeit')nat.sek+=a[0]==='tu'?(SEK[a[1]]||5):a[0]==='schlaf'?8:4;if(s.taler<0||![s.taler,s.ansehen,s.heu,s.gold].every(Number.isFinite))throw Error('Kaputter Stand nach '+JSON.stringify(a)+' an Tag '+s.tag);return r};
   const tu=(h,i,j)=>{if(hindernis(s,h,i,j||''))return false;const r=b('tu',h,i,guete,j||'');if(!r.f)merk('handlung',h+(h==='turnier'?j:h==='kunst'||h==='reise'||h==='fest'?(j||i):''));lesen();return !r.f};
-  const lesen=()=>{for(let z,n=0;(z=naechsteSzene(s))&&n++<9;){nat.sek+=z.text.length/LESEN;merk('szene',z.id);b('szene',z.id)}for(const f of [...s.folgen])if(f.neu){const t=folge(f.id).teile[f.teil];nat.sek+=t.text.length/LESEN;merk('geschichte',f.id+f.teil);b('folge',f.id,Math.floor(guete*10)%2)}if(s.ereignis){const e=ereignis(s.ereignis);nat.sek+=e[2].length/LESEN;merk('ereignis',e[0]);b('ereignis',s.tag%2)}
+  // Neuheiten: Wer vorbeikommt, wird angehört. Was nur gezeigt wird, schaut sich der Spieler gleich an.
+  const lerne=()=>{for(let q,n=0;(q=naechsteNeuheit(s))&&n++<5;){nat.sek+=(q.text.length+q.so.map(x=>x[1]).join('').length)/LESEN;const r=b('neues',q.id);if(r.f)throw Error('Neuheit '+q.id+': '+r.f);merk('neuheit',q.id);(nat.lern||=[]).push([q.id,s.tag,s.min]);if(q.sieh)b('gelernt',q.id)}};
+  const lesen=()=>{lerne();for(let z,n=0;(z=naechsteSzene(s))&&n++<9;){nat.sek+=z.text.length/LESEN;merk('szene',z.id);b('szene',z.id)}for(const f of [...s.folgen])if(f.neu){const t=folge(f.id).teile[f.teil];nat.sek+=t.text.length/LESEN;merk('geschichte',f.id+f.teil);b('folge',f.id,Math.floor(guete*10)%2)}if(s.ereignis){const e=ereignis(s.ereignis);nat.sek+=e[2].length/LESEN;merk('ereignis',e[0]);b('ereignis',s.tag%2)}
     for(const f of [...s.folgen])if(!f.neu){const x=folgeStand(s,f);if(x[3]&&x[0]>=x[1]&&(!folge(f.id).teile[f.teil].ziel.startsWith('gib_taler')||s.taler>x[1]+200))b('folge_gib',f.id)}while(tuerFrei(s)){merk('tuer',s.kalender);b('tuer')}};
-  const bau=(a,rest=80)=>{if(bauHindernis(s,a)||s.taler<BAUTEN[a].preis+rest)return;const i=BAUTEN[a];for(let y=0;y<WEG_Y;y++)for(let x=0;x<breite(s);x++)if(passt(s,x,y,i.w,i.h)){b('setz',a,x,y);merk('bau',a);return}};
-  const warte=m=>{const n=Math.ceil((m-s.min)/TICK);if(n>0){for(let i=n;i>0;i-=300)b('zeit',Math.min(i,300));nat.sek+=n/4}};
+  const bau=(a,rest=80)=>{if(bauHindernis(s,a)||s.taler<BAUTEN[a].preis+rest)return;const i=BAUTEN[a];for(let y=0;y<WEG_Y;y++)for(let x=0;x<breite(s);x++)if(passt(s,x,y,i.w,i.h)){if(!b('setz',a,x,y).f)merk('bau',a);return}};
+  const warte=m=>{const n=Math.ceil((m-s.min)/TICK);if(n>0){for(let i=n;i>0;i-=100){b('zeit',Math.min(i,100));lerne()}nat.sek+=n/4}};
   const will=()=>{const z=new Set();for(const f of s.folgen)if(!f.neu){const q=folge(f.id).teile[f.teil].ziel;if(q)z.add(q)}for(const a of s.aufgaben)z.add(a.k+':1');return [...z].map(x=>x.split(':'))};
   // Freier Ritt: erst zu den Fundstücken, die das Pferd erreicht, dann von Hufeisen zu Hufeisen, bis es Zeit für den Heimweg ist
   const TOR=[6.65,13.85],frei=()=>{const p=s.pferde.filter(p=>!rittHindernis(s,p.id)).sort((a,c)=>c.wert.springen-a.wert.springen)[0];if(!p||b('aufsitzen',p.id).f)return false;merk('handlung','frei');
@@ -24,7 +26,11 @@ function spieler(s,guete,o={}){
   // Ein Pferd nach dem anderen kennenlernen: probieren, kraulen, zusehen, Frau Petersen fragen
   const kenne=p=>{const l=()=>weiss(p,'leckerli')?offeneWahl(p,'bah'):offeneWahl(p,'leckerli').filter((x,i,a)=>a.length<3||WAHL.leckerli.indexOf(x)%2===0);while(nochNaschen(s,p)>0&&s.taler>60&&(!weiss(p,'leckerli')||!weiss(p,'bah')))if(b('leckerli',p.id,l()[0]).f)break;while(nochKraulen(s,p)>0&&!weiss(p,'stelle'))if(b('kraulen',p.id,offeneWahl(p,'stelle')[0]).f)break;
     if(!weiss(p,'wetter')){if(!zusehHindernis(s,p))b('zusehen',p.id);if(!frageHindernis(s,p,'wetter'))b('fragen',p.id,'wetter')}else if(!frageHindernis(s,p,'gelaende'))b('fragen',p.id,'gelaende');for(const v in WAHL)if(weiss(p,v))merk('vorliebe',p.id+v)};
-  for(const k of TUTORIAL)if(!tu(k.k,k.wo))throw Error('Tutorial hängt bei '+k.k);
+  for(const k of TUTORIAL)if(k.k==='absatteln'?b(k.k,k.wo).f:!tu(k.k,k.wo))throw Error('Tutorial hängt bei '+k.k);
+  // Was erklärt wurde und im Tagesablauf nicht vorkommt, wird einmal ausprobiert
+  const uebe=()=>{const o=s.neues?.offen||{};if('leute' in o){const l=Object.keys(MENSCHEN).find(x=>!ansprechHindernis(s,x));if(l)b('ansprechen',l)}
+    if('parcours' in o&&s.min<1000){const p=s.pferde.find(p=>!rittHindernis(s,p.id)),q=wochenParcours(s.woche.n||1);if(p&&!b('aufsitzen',p.id).f){const r=b('parcoursritt','w'+(s.woche.n||1),vorreiterSpur(q,{v:3.6}));b('absitzen',60,0);if(r.f)throw Error('Parcours: '+r.f)}}
+    if('kursbau' in o)b('parcoursmerken',0,VORBILDER[0]);if('schmuck' in o)bau('blumen',0);if('schule' in o){const p=s.pferde.find(p=>istFohlen(p)&&!schulHindernis(s,p,0));if(p)b('schule',p.id,0,'sanft',guete)}};
   const tag=()=>{
     const start=nat.sek;lesen();if(o.minAmTag){const w=1+Math.floor(nat.sek/60/o.minAmTag/7);if(w>s.woche.n)b('woche',w);const z=talwocheOffen(s)[0];if(z&&!talwocheLaeuft(s)){b('talwoche',z);lesen()}}const heu=()=>{while(s.heu<Math.min(8,heuMax(s)-5)&&s.taler>=60)if(b('heukauf').f)break};heu();
     if(s.stufe===1){for(const p of s.pferde){if(p.bed.futter<55)tu('futter',p.id);if(p.bed.wasser<50)tu('wasser',p.id)}}else if(s.pferde.some(p=>p.bed.futter<55||p.bed.wasser<45))tu('runde','');
@@ -33,7 +39,7 @@ function spieler(s,guete,o={}){
     if(s.stufe===1&&!bauHindernis(s,'halle'))bau('halle',0);
     for(const g in s.gratis)if(s.gratis[g]&&g.startsWith('bau:'))bau(g.slice(4),0);
     if(s.stufe>1){
-      const nimm=(a,m)=>{const k=s.bewerber.find(k=>k.rolle===a);if(k&&kraft(s,a).length<m&&s.taler>250){b('einstellen',k.id);merk('team',a)}};
+      const nimm=(a,m)=>{const k=s.bewerber.find(k=>k.rolle===a);if(k&&kraft(s,a).length<m&&s.taler>250&&!b('einstellen',k.id).f)merk('team',a)};
       nimm('pflege',s.stufe>4?3:s.stufe>2?2:1);nimm('lehrer',1);if(s.stufe>2){nimm('meister',1);nimm('bereiter',1);nimm('arzt',1);nimm('landwirt',1)}if(s.stufe>3)for(const a of ['verwalter','koch','planer','gaertner','kutscher'])nimm(a,1);
       for(const [f,a] of [[2,'estall'],[2,'platz'],[2,'paddock'],[2,'stueb'],[2,'parkplatz'],[2,'gutshaus'],[3,'zucht'],[3,'hengst'],[3,'laden'],[3,'koppel'],[3,'tplatz'],[3,'schmiede'],[2,'teich'],[3,'gelaende'],[3,'feld'],[4,'reitbahn'],[4,'marstall'],[4,'park'],[4,'remise'],[4,'wasch'],[2,'baum']])if(s.stufe>=f&&(a==='koppel'?zahlBau(s,a)<2:!s.bauten.some(q=>q.art===a)))bau(a,250);
       if(s.stufe===4)bau('marstall',50);
@@ -44,9 +50,9 @@ function spieler(s,guete,o={}){
       // Fast voll oder pleite: Das schwächste Pferd zieht aus. Zwanzig hungrige Pferde ohne einen Taler hält kein Mensch durch
       if((s.pferde.length>=boxen(s)-1||s.taler<60&&s.heu<10)&&s.pferde.length>6){const p=[...s.pferde].filter(p=>!verkaufHindernis(s,p)&&!(linie(p)&&s.pferde.filter(linie).length<4)).sort((a,c)=>wertung(a)-wertung(c))[0];if(p)b('verkauf',p.id)}
       const bunt=s.stufe>4&&s.tag%3===0;for(const p of s.pferde)if(p.art==='Stute'&&!istFohlen(p)){const hs=deckhengste(s),v=pferdGene(p).m&&!bunt?hs.find(v=>v.gene.m):bunt?hs.find(v=>v.gene.c)||hs[0]:s.tag%5===0?hs[s.tag%hs.length]:null;if(v&&!deckHindernis(s,p,v)){b('decken',p.id,v.name);break}}
-      for(const x in PROJEKTE)if(!projektHindernis(s,x)&&s.taler>PROJEKTE[x].preis+(s.stufe===8?9000:1500)){b('projekt',x);merk('projekt',x)}
+      for(const x in PROJEKTE)if(!projektHindernis(s,x)&&s.taler>PROJEKTE[x].preis+(s.stufe===8?9000:1500)){if(!b('projekt',x).f)merk('projekt',x)}
       if(s.stufe===3&&!s.projekte.includes('allee')&&s.taler>ALLEE_PREIS+200&&(s.stat.linie||0)>0)b('allee');
-      if(s.stufe>=3)for(const x of Object.keys(RAEUME))if(!raumHindernis(s,x)&&s.taler>RAEUME[x].preis+400&&!s.raeume.some(r=>r.stand===1)){b('restaurieren',x);merk('raum',x)}
+      if(s.stufe>=3)for(const x of Object.keys(RAEUME))if(!raumHindernis(s,x)&&s.taler>RAEUME[x].preis+400&&!s.raeume.some(r=>r.stand===1)){if(!b('restaurieren',x).f)merk('raum',x)}
       for(const x of s.raeume)if(x.stand===2&&x.moebel.length<9&&s.taler>1200)for(const a of ['sofa','tisch','bild','leuchter','teppich','kamin','pflanze','regal','spiegel'])if(s.taler>600&&x.moebel.length<9)b('moebel_kauf',x.id,a,x.stil);
       if(wochentag(s)===5)for(let i=0;i<2;i++){let best=null;const muss=s.stufe===7&&!s.stat.podest_welt?['welt','schloss']:s.stufe===3&&!s.stat.landesmeister?['land','kreis','dorf']:[],hier=muss.find(e=>!ebeneFrei(s,e));for(const e of ['welt','schloss','land','kreis','dorf'])for(const d of ['springen','dressur','gelaende'])for(const p of s.pferde)if(!turnierHindernis(s,p.id,e+'-'+d)){const w=10*(eignung(p,d)/200+(p.bed.laune+p.bindung)/1000+.3*guete)+erfahrung(s,e)-EBENEN[e].staerke;if((w>.2||e===hier&&EBENEN[e].preis)&&(!best||EBENEN[e].preis+w>best[0]))best=[EBENEN[e].preis+w,p.id,e+'-'+d]}if(best)tu('turnier',best[1],best[2]);else if(will().some(z=>z[0]==='turnier')){const p=s.pferde.find(p=>!turnierHindernis(s,p.id,'dorf-springen'));if(p)tu('turnier',p.id,'dorf-springen')}}
       for(const f of ['jubilaeum','schlossturnier','gala','eigen','schlossfest','hochzeit','schaubild','kinderfest','saison','kutschfahrt'])if(s.min<800&&!(f==='jubilaeum'&&s.taler<3200)&&tu('fest',f)){if(f==='saison')merk('saisonfest',saisonFest(s)[0]);break}
@@ -57,7 +63,7 @@ function spieler(s,guete,o={}){
     if(!kraft(s,'pflege').length||will().some(z=>z[0]==='putzen'))for(const p of s.pferde)if(p.bed.sauber<(will().some(z=>z[0]==='putzen')?90:60)){tu('putzen',p.id);if(s.stufe>1)break}
     if(s.stufe===1){for(const p of s.pferde)if(p.ort==='stall')tu('fuehren',p.id)}else if(!s.pferde.some(p=>p.ort==='koppel'))tu('raus','');
     let ritte=0;if(o.frei!==false&&s.tag%5<2&&s.min<1000&&frei())ritte++;for(const p of [...s.pferde].sort((a,c)=>c.bindung-a.bindung)){if(p.wert.gehorsam<45||will().some(z=>z[0]==='boden')&&s.min<1000)tu('boden',p.id);if(ritte<3&&p.bed.bewegung<85&&s.min<1000){const w=will().find(z=>z[0].startsWith('strecke_')),off=Object.keys(STRECKEN).filter(x=>!streckeZu(s,x)&&fundeVon(s,x).length<5),x=w&&!streckeZu(s,w[0].slice(8))?w[0].slice(8):off[s.tag%Math.max(1,off.length)]||'dorf';if(tu('ausritt',p.id,x)){ritte++;merk('strecke',x)}}}
-    if(o.wesen!==false&&s.tag%2){const p=s.pferde.find(p=>!istFohlen(p)&&!kenntGanz(p));if(p)kenne(p);const q=s.pferde[0];if(s.tag%3===0&&s.min<1000)tu('freiarbeit',q.id)}else if(umschlagAufgabe(s))kenne(s.pferde[0]);if(umschlagAufgabe(s)?.text.includes('Freiarbeit'))tu('freiarbeit',s.pferde[0].id);for(const z of s.zeug)merk('zeug',z);
+    if(o.wesen!==false&&s.tag%2){const p=s.pferde.find(p=>!istFohlen(p)&&!kenntGanz(p));if(p)kenne(p);const q=s.pferde[0];if(s.tag%3===0&&s.min<1000)tu('freiarbeit',q.id)}else if(umschlagAufgabe(s))kenne(s.pferde[0]);if(umschlagAufgabe(s)?.text.includes('Freiarbeit'))tu('freiarbeit',s.pferde[0].id);uebe();for(const z of s.zeug)merk('zeug',z);
     if(!kraft(s,'pflege').length&&s.pferde.some(p=>p.gesattelt))b('absatteln','');
     for(const q of s.bauten)if(q.art==='wiese')tu('maehen',q.id);for(const a of [...s.auftraege])if(a.art!=='heu'||s.heu>8)tu('auftrag',a.id);for(const f of s.funde)merk('fund',f);for(const f of s.blaetter)merk('blatt',f);for(const f of s.laender)merk('land',f);
     // Wer morgens blank war, kauft Heu vom ersten Verdienst des Tages. Sonst hungert die Herde, obwohl Geld hereinkommt.

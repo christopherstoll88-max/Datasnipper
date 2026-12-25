@@ -4,7 +4,7 @@
 // Jeder Befehl eines Spielers läuft hier noch einmal durch dieselben Regeln wie im Browser. Es zählt das Ergebnis des Servers.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util'; import { gzipSync } from 'node:zlib'; import { DatabaseSync } from 'node:sqlite';
-import { neuesSpiel, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, TUT_ENDE, wocheVon, RittUhr, lageSauber, inSicht, wegOk, pferdAussehen, parcoursSauber, parcoursFehler, parcoursSchwer, parcoursGleich, istPatin, patenAngebot, patenbriefAus } from './regeln.mjs';
+import { neuStart, ladeStand, fuehreAus, standSumme, entpacke, mindestZeit, karte, karteSauber, talBild, talErreicht, nameOk, GRUSS, TUT_ENDE, wocheVon, RittUhr, lageSauber, inSicht, wegOk, pferdAussehen, parcoursSauber, parcoursFehler, parcoursSchwer, parcoursGleich, istPatin, patenAngebot, patenbriefAus } from './regeln.mjs';
 
 const hier = path.dirname(fileURLToPath(import.meta.url)), PORT = +(process.env.PORT || 8080), DATEN = process.env.DATEN || path.join(hier, 'daten'), TESTSHOP = process.env.TESTSHOP === '1', VERTRAUE_PROXY = process.env.PROXY === '1', PRUEFTEMPO = +(process.env.PRUEFTEMPO || 1); // größer als 1 nur für automatische Tests
 fs.mkdirSync(DATEN, { recursive: true }); const db = new DatabaseSync(path.join(DATEN, 'erbhof.db'));
@@ -110,7 +110,7 @@ let platzNeu = false, platzNr = 0; setInterval(() => {
 const nurText = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '', farbe = (c, d) => /^#[0-9a-f]{6}$/i.test(c) ? c : d;
 const anmeldung = id => { const m = randomBytes(32).toString('base64url'); Q.sitzungNeu.run(hash(m), id, jetzt()); return m; };
 const pruefePw = pw => { if (typeof pw !== 'string' || pw.length < 8 || pw.length > 200) throw new Nein(400, 'Das Passwort braucht mindestens 8 Zeichen.'); return pw; };
-const neuerHof = (id, name, d) => { const o = { id, s: ladeStand(JSON.stringify(neuesSpiel(name, farbe(d.haar, '#8a4b24'), farbe(d.haut, '#eebf9b'), d.figur && typeof d.figur === 'object' ? d.figur : undefined))), nr: 0, lauf: null, guthaben: GUTHABEN_START, uhr: jetzt(), benutzt: jetzt() }; offen.set(id, o); sichere(o); return o; };
+const neuerHof = (id, name, d) => { const o = { id, s: ladeStand(JSON.stringify(neuStart(name, farbe(d.haar, '#8a4b24'), farbe(d.haut, '#eebf9b'), d.figur && typeof d.figur === 'object' ? d.figur : undefined))), nr: 0, lauf: null, guthaben: GUTHABEN_START, uhr: jetzt(), benutzt: jetzt() }; offen.set(id, o); sichere(o); return o; };
 const wege = {
   'GET da': () => ({ spiel: 'erbhof', testshop: TESTSHOP, hoefe: karten.size }),
   'POST konto': async (d, _k, ip) => {

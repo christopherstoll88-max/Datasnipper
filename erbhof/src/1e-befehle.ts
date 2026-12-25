@@ -24,8 +24,8 @@ const farbeOk = (c: unknown): c is string => typeof c === 'string' && c in FARBT
 const BEFEHLE: Record<string, (s: Spielstand, ...a: never[]) => Antwort> = {
   zeit: (s, n: number) => { if (s.tut < TUT_ENDE) return { f: 'Noch in der Einführung' }; for (let i = 0; i < Math.floor(zahlR(n, 0, MAX_TICKS)); i++) vergeht(s, TICK); return {}; },
   tu: (s, h: Handlung, id: string, guete: number, id2 = '') => {
-    if (!(h in HANDLUNG)) return { f: 'Unbekannt' }; if (h === 'ausritt' && s.tut < TUT_ENDE - 1) return { f: 'Erst die Arbeit, dann der Ausritt.' }; const g = hindernis(s, h, id, id2); if (g) return { f: g };
-    const t = handle(s, h, id, zahlR(guete, 0, 1), id2); return { t, w: tutorialWeiter(s) };
+    if (!(h in HANDLUNG)) return { f: 'Unbekannt' }; const g = hindernis(s, h, id, id2); if (g) return { f: g };
+    return { t: handle(s, h, id, zahlR(guete, 0, 1), id2) };
   },
   schlaf: s => s.tut < TUT_ENDE ? { f: 'Frau Petersen wartet noch.' } : s.min < 1080 ? { f: 'Schlafenszeit ist ab 18 Uhr.' } : { w: schlafen(s) },
   szene: (s, id: string) => { const z = naechsteSzene(s); if (z?.id !== id) return { f: 'Schon gesehen' }; const l = id[0] === 'u' ? umschlagGelesen(s) : ''; s.gesehen.push(id); return l ? { t: l } : {}; },
@@ -82,7 +82,8 @@ const BEFEHLE: Record<string, (s: Spielstand, ...a: never[]) => Antwort> = {
 
 function fuehreAus(s: Spielstand, b: Befehl): Antwort {
   const f = Object.prototype.hasOwnProperty.call(BEFEHLE, b[0]) ? BEFEHLE[b[0]] : null; if (!f) return { f: 'Unbekannter Befehl' };
-  wuerfel(s); s.meldung = ''; s.ergebnis = null; const a = f(s, ...(b.slice(1) as never[])); nachlauf(s); return a;
+  const g = sperre(s, b); if (g) return { f: g };
+  wuerfel(s); s.meldung = ''; s.ergebnis = null; const a = f(s, ...(b.slice(1) as never[])); if (s.tut < TUT_ENDE && tutorialWeiter(s)) a.w = true; nachlauf(s); return a;
 }
 const summe32 = (t: string): number => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return h >>> 0; };
 /** Text eines Standes mit sortierten Feldern: gleich, egal in welcher Reihenfolge er entstanden ist. */
